@@ -389,7 +389,7 @@ export function experienceOf(title: string, text: string, level?: string): Exper
         }
       }
       // « profil non expérimenté recherché », « inexpérimenté », « pas forcément expérimenté » : débutant accepté
-      if (/debutant|sans experience|aucune experience|jeune diplome|experience (n.est pas|non) (exigee|requise|obligatoire)|(non|peu) experimente|inexperiment|pas (forcement |necessairement |obligatoirement )?experimente/.test(s)) {
+      if (/debutant|sans experience|aucune experience|jeune diplome|experience (n.est pas|non) (exigee|requise|obligatoire)|(non|peu) experimente|inexperiment|pas (forcement |necessairement |obligatoirement )?experimente|entry.level|no (prior |previous )?experience (is )?(required|needed|necessary)/.test(s)) {
         keep({ min: 0, max: 2, kind: 'junior', label: 'Débutant accepté', quote: q })
         continue
       }
@@ -404,7 +404,7 @@ export function experienceOf(title: string, text: string, level?: string): Exper
         keep({ min: 2, max: 3, kind: 'junior', label: 'Deuxième expérience', quote: q })
         continue
       }
-      if (/(solide|significative|longue|forte|confirmee|reussie de plusieurs|importante) experience|experience (solide|significative|confirmee|importante|averee)|(?<!(non|peu|pas|in|forcement|necessairement) ?)experimente|profil (senior|confirme)/.test(s)) {
+      if (/(solide|significative|longue|forte|confirmee|reussie de plusieurs|importante) experience|experience (solide|significative|confirmee|importante|averee)|(?<!(non|peu|pas|in|forcement|necessairement) ?)experimente|profil (senior|confirme)|(proven|solid|strong|extensive|significant|substantial|demonstrated|several years of) (hands.on )?(experience|track record)|experienced (product|professional|in|with)/.test(s)) {
         keep({ min: 4, kind: 'mid', label: 'Expérience significative demandée', quote: q })
         continue
       }
@@ -454,17 +454,21 @@ function degreeOf(text: string, mine: number): MatchResult['degree'] {
   let req = 0
   let strict = false
   let quote = ''
-  for (const m of t.matchAll(/bac\s*\+\s*(\d)(?:\s*(?:\/|a|au|ou|-)\s*(?:bac\s*)?\+?\s*(\d))?|\b(master|mba|ingenieur|grande ecole|doctorat|\bm2\b|niveau 7|rncp 7)\b/g)) {
-    const n = m[1] ? Number(m[1]) : m[3] === 'doctorat' ? 8 : 5
+  // annonces en anglais : « Master's degree », « Bachelor's degree », « PhD », « MSc »
+  const LEVEL: Record<string, number> = { doctorat: 8, phd: 8, doctorate: 8, bachelor: 3, licence: 3, bsc: 3 }
+  for (const m of t.matchAll(/bac\s*\+\s*(\d)(?:\s*(?:\/|a|au|ou|-)\s*(?:bac\s*)?\+?\s*(\d))?|\b(master|mba|ingenieur|grande ecole|doctorat|doctorate|phd|msc|bachelor|bsc|licence|\bm2\b|niveau 7|rncp 7)\b/g)) {
+    const n = m[1] ? Number(m[1]) : (LEVEL[m[3]] ?? 5)
     if (n > 8) continue
     const ctx = t.slice(Math.max(0, m.index! - 70), m.index! + 70)
     // « ingénieur » seul est souvent un intitulé, pas un diplôme demandé
     if (m[3] === 'ingenieur' && !/diplom|ecole|formation/.test(ctx)) continue
-    if (!/exig|requis|obligatoire|minimum|imperati|indispensable|formation|diplom|titulaire|niveau|issu|cursus|vous avez|vous etes|profil|de type|souhait/.test(ctx)) continue
+    // « licence » : aussi une licence logicielle ; diplôme seulement dans un contexte de formation
+    if (m[3] === 'licence' && !/diplom|formation|niveau|titulaire|bac|universit/.test(ctx)) continue
+    if (!/exig|requis|obligatoire|minimum|imperati|indispensable|formation|diplom|titulaire|niveau|issu|cursus|vous avez|vous etes|profil|de type|souhait|degree|required|requirement|qualification|education|background|graduate|diploma|you hold|you have|must|preferred/.test(ctx)) continue
     if (n > req) {
       req = n
       quote = m[0]
-      strict = /exig|requis|obligatoire|imperati|indispensable|minimum/.test(ctx) && !/ou equivalent|ou experience|equivalence/.test(ctx)
+      strict = /exig|requis|obligatoire|imperati|indispensable|minimum|required|mandatory|must/.test(ctx) && !/ou equivalent|ou experience|equivalence|or equivalent|or related|equivalent experience|preferred/.test(ctx)
     }
   }
   const ok = mine + 1

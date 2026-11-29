@@ -284,3 +284,16 @@ it('« profil non expérimenté » : débutant accepté, pas une expérience sig
   expect(experienceOf('Chef de projet', 'Profil expérimenté en gestion de projet.').label).toBe('Expérience significative demandée')
   expect(experienceOf('Chef de projet', 'Vous êtes inexpérimenté ? Nous vous formons.').kind).toBe('junior')
 })
+
+it('annonce en anglais : diplôme et expérience', () => {
+  const p = { targets: ['Product Owner'], skills: [], degree: 2 }
+  const item = { id: 'x', title: 'Product Owner Data (H/F)', company: 'Jobgether', url: '', source: 'LinkedIn', fullText: "About the role. You will own the data product backlog.\nRequirements: Master's degree (Bac+5) in Computer Science, Data, Digital Technologies, Engineering, Business, or a related discipline. Proven experience as a Product Owner in data projects.", description: '' } as unknown as FeedItem
+  const r = matchItem(item, p)
+  expect(r.degree?.required).toBe(5)
+  expect(r.level.label).toBe('Expérience significative demandée')
+  expect(r.title.other).toBe('data')
+  expect(experienceOf('Product Owner', 'Requirements: 3+ years of experience in product management.').min).toBe(3)
+  expect(experienceOf('Analyst', 'This is an entry-level position, no prior experience required.').kind).toBe('junior')
+  // « licence » logicielle n'est pas un diplôme
+  expect(matchItem({ ...item, fullText: 'Vous gérez les licences Microsoft 365 et le parc. Profil : vous avez une bonne connaissance des licences.' } as unknown as FeedItem, p).degree).toBeUndefined()
+})

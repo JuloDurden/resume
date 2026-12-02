@@ -14,3 +14,11 @@ it('catégorie ajoutée en fin d’intitulé : même annonce', () => {
   // un intitulé plus précis reste une autre annonce
   expect(groupJobs([item({ id: 'a', title: 'Product Owner', company: 'X' }), item({ id: 'b', title: 'Product Owner Data', company: 'X' })])).toHaveLength(2)
 })
+
+it('salaire : la prime de cooptation n’est pas le salaire', async () => {
+  const { parseSalary } = await import('../lib/salary')
+  const t = '- Les basiques : mutuelle, prime de cooptation de 1000 € brut\nSalaire Annuel de 26000.0 Euros à 28000.0 Euros'
+  expect(parseSalary(t)).toEqual({ min: 26000, max: 28000 })
+  expect(parseSalary('Rémunération : 26 à 28 k€ brut annuel, titres restaurant de 9 €')).toEqual({ min: 26000, max: 28000 })
+  expect(parseSalary('Salaire : 2 200 € brut mensuel')).toEqual({ min: 26400, max: 26400 })
+})

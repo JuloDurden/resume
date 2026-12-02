@@ -17,8 +17,14 @@ export function parseSalary(text?: string): Salary | undefined {
   const t = text.replace(/ | /g, ' ')
   const re = /(\d+(?:[ .]\d{3})*(?:[.,]\d+)?)\s*(k)?\s*(?:€|euros?|eur)?\s*(?:-|à|a|et|–)\s*(\d+(?:[ .]\d{3})*(?:[.,]\d+)?)\s*(k)?\s*(?:€|euros?|eur)|(\d{1,3}(?:[ .]\d{3})*(?:[.,]\d+)?)\s*(k)\s*€?|(\d{1,3}(?:[ .]\d{3})+|\d{4,6})\s*(?:€|euros?)/gi
   const ctxOk = (i: number) => /salaire|r[ée]mun[ée]ration|brut|€|euro|k€|package|annuel|mensuel|estimation|fixe/i.test(t.slice(Math.max(0, i - 60), i + 80))
+  // tous les montants plausibles, puis le plus probable : une fourchette annoncée comme salaire plutôt qu'une prime
+  let best: { r: Salary; score: number } | undefined
   for (const m of t.matchAll(re)) {
-    if (!ctxOk(m.index ?? 0)) continue
+    const at = m.index ?? 0
+    if (!ctxOk(at)) continue
+    const before = t.slice(Math.max(0, at - 45), at).split(/[\n;•]/).pop() ?? ''
+    // « prime de cooptation de 1000 € », « titres restaurant de 9 € », « chiffre d'affaires de 2 M€ » : pas un salaire
+    if (/prime|bonus|cooptation|indemnit|ticket|titres?|tickets? resto|budget|chiffre|capital|forfait|rembours|participation|int[ée]ressement|lev[ée]e|cagnotte|ch[eè]que/i.test(before)) continue
     let a: number
     let b: number
     if (m[1] && m[3]) {
@@ -29,14 +35,18 @@ export function parseSalary(text?: string): Salary | undefined {
     a = Math.round(a)
     b = Math.round(b)
     if (!a || !b || b < a) continue
-    const monthly = /mensuel|par mois|\/\s*mois/i.test(t.slice(m.index ?? 0, (m.index ?? 0) + 80)) || b < 12000
+    const after = t.slice(at, at + 80)
+    const said = /mensuel|par mois|\/\s*mois/i.test(after)
+    const monthly = said || b < 12000
     if (b < 1000) continue // gratification horaire ou de stage
     const f = monthly ? 12 : 1
     const r = { min: a * f, max: b * f }
     if (r.max < 12000 || r.min > 300000) continue
-    return r
+    const near = t.slice(Math.max(0, at - 60), at + 80)
+    const score = (/salaire|r[ée]mun[ée]ration|package|r[ée]tribution/i.test(near) ? 3 : 0) + (/annuel|mensuel|brut|par an|\/\s*an/i.test(near) ? 1 : 0) + (a !== b ? 2 : 0) + (monthly && !said ? -2 : 0)
+    if (!best || score > best.score) best = { r, score }
   }
-  return undefined
+  return best?.r
 }
 
 export const salaryOf = (i: FeedItem) => parseSalary(i.salary) ?? parseSalary(i.fullText) ?? parseSalary(i.description)

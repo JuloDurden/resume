@@ -297,3 +297,10 @@ it('annonce en anglais : diplôme et expérience', () => {
   // « licence » logicielle n'est pas un diplôme
   expect(matchItem({ ...item, fullText: 'Vous gérez les licences Microsoft 365 et le parc. Profil : vous avez une bonne connaissance des licences.' } as unknown as FeedItem, p).degree).toBeUndefined()
 })
+
+it('« systèmes d’information » : le domaine seul ne vaut pas le métier', () => {
+  const p = { targets: ['systèmes d’information'], skills: [], degree: 2 }
+  const it1 = (title: string) => ({ id: 'x', title, company: 'X', url: '', source: 'LinkedIn', alerts: [] }) as unknown as FeedItem
+  expect(matchItem(it1('Gestionnaire de Parc Informatique (H/F)'), p).title.v).toBeLessThanOrEqual(0.4)
+  expect(matchItem(it1('Responsable des Systemes d&#x27;Information H/F'), p).title.v).toBe(1)
+})

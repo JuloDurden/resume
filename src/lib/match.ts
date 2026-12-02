@@ -30,7 +30,7 @@ const DOMAIN = new Set(
 const IGNORE = /^(h|f|x|nb|ng|hf|fh|cdi|cdd|de|la|le|les|des|du|en|et|a|au|aux|un|une|pour|chez)$/
 
 const words = (s: string) =>
-  strip(s ?? '')
+  strip((s ?? '').replace(/&#x27;|&#39;|&apos;|&rsquo;/gi, "'").replace(/&amp;/gi, '&'))
     // sigles de rayon : « F&L » (fruits et légumes), « BOF » (beurre, œufs, fromages)
     .replace(/\bf\s*&\s*l\b/g, ' fruits legumes ')
     .replace(/['’]/g, ' ')
@@ -493,7 +493,9 @@ export function matchItem(i: FeedItem, p: ProfileData, pref: LevelPref = 'any'):
     const hit = w.filter((x) => tw.has(x))
     let v = hit.length / w.length
     // seul « responsable / manager / chef / lead » en commun : n'importe quel encadrement, pas forcément le métier
-    if (hit.length && hit.every((x) => x === 'chef')) v = Math.min(v, 0.4)
+    // idem pour « informatique » seul (« Systèmes d'information » trouvé dans « Gestionnaire de parc informatique ») : le domaine, pas le métier
+    // (l'expression entière dans l'intitulé, « Responsable des systèmes d'information », reste une vraie correspondance)
+    if (hit.length && hit.every((x) => x === 'chef' || x === 'informatique') && !(hit.includes('informatique') && ` ${words(i.title).join(' ')} `.includes(` ${words(t).join(' ')} `))) v = Math.min(v, 0.4)
     if (otherDomain) v *= 0.5
     if (v > title.v) title = { v, target: t, other: otherDomain }
   }

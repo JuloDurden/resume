@@ -37,6 +37,9 @@ const STOP = new Set(
 export function stem(w: string): string {
   if (w.startsWith('informatiq')) return 'informatiq'
   if (w.startsWith('informat')) return 'informat'
+  // mêmes idées, mots différents : « gestion » / « gérer », « management » / « encadrement »
+  if (/^(gestio|gere|gerer|gerant)/.test(w)) return 'gerer'
+  if (/^(manag|encadr)/.test(w)) return 'manag'
   let s = w.replace(/(ements?|ations?|atrices?|ateurs?|ances?|ences?|ites?|euses?|eurs?|ives?|ifs?|ages?|iques?|ees?|es|er|ez|e|s)$/, '')
   if (s.length < 3) s = w
   return s.slice(0, 6)
@@ -184,12 +187,14 @@ export function skillSuggestions(ix: Index, docs: AnyDoc[], profile?: MatchProfi
   const done = new Set(profile?.skillProfile?.done ?? [])
   const out: SkillSuggestion[] = []
   const proposed = new Set<string>()
+  const covers = makeCovers(ix.sk, [...have])
+  const covered = (l: string) => have.has(l) || !!covers(ix.byLabel.get(l) ?? -1)
   for (const b of cvBullets(docs)) {
     if (done.has(b.key)) continue
     const all = matchText(ix, b.text)
-    // puce déjà couverte par le profil
-    if (!all.length || have.has(all[0].label)) continue
-    const [best, ...rest] = all.filter((h) => !have.has(h.label))
+    // puce déjà couverte par le profil (au mot près ou par un libellé équivalent)
+    if (!all.length || covered(all[0].label)) continue
+    const [best, ...rest] = all.filter((h) => !covered(h.label))
     if (proposed.has(best.label)) continue
     proposed.add(best.label)
     out.push({ key: b.key, quote: b.text, source: b.source, label: best.label, alts: rest.filter((h) => h.score >= best.score * 0.7).map((h) => h.label) })
@@ -431,9 +436,59 @@ export function buildRadar(sk: RomeSkills, titles: Record<string, string>, cente
   return { center, points, sectors }
 }
 
-/** Part des compétences d'un métier présentes dans le profil. */
-export function coverage(sk: RomeSkills, code: string, have: Set<string>) {
+/* ---------- Libellés équivalents ---------- */
+
+/**
+ * France Travail écrit souvent la même compétence de plusieurs façons (« Gestion des budgets »,
+ * « Elaborer, suivre et piloter un budget »). Renvoie, pour un libellé, la compétence du profil qui le couvre :
+ * lui-même s'il est au profil, sinon un libellé du profil dont les mots importants sont les mêmes.
+ */
+// mots trop généraux pour distinguer deux compétences (racines)
+const LOOSE = new Set(['gerer', 'analys', 'assur', 'realis', 'mettr', 'utilis', 'logici', 'informatiq', 'techn', 'method', 'outil', 'prat', 'princi', 'demarc', 'activ', 'suivr', 'suivi', 'effect', 'partic', 'elabor', 'defini', 'propos', 'contro', 'organi'])
+
+export function makeCovers(sk: RomeSkills, have: string[]): (i: number) => string | undefined {
+  const ix = skillIndex(sk)
+  const set = new Set(have)
+  const w = (ws: string[]) => ws.reduce((a, x) => a + (ix.idf.get(x) ?? 0), 0)
+  const prof = have.map((l) => {
+    const i = ix.byLabel.get(l)
+    const ws = i !== undefined ? ix.lw[i] : [...new Set(words(l))]
+    return { l, ws: new Set(ws), wt: w(ws) }
+  })
+  const cache = new Map<number, string | undefined>()
+  return (i) => {
+    if (i < 0) return undefined
+    if (cache.has(i)) return cache.get(i)
+    const label = sk.labels[i]
+    let found: string | undefined = set.has(label) ? label : undefined
+    if (!found) {
+      const lw = ix.lw[i]
+      const lt = w(lw)
+      let best = 0
+      for (const p of prof) {
+        const common = lw.filter((x) => p.ws.has(x))
+        if (!common.length) continue
+        const c = w(common)
+        // les mots porteurs de sens du libellé le plus court doivent tous se retrouver dans l'autre
+        const short = lt <= p.wt ? lw : [...p.ws]
+        const need = short.filter((x) => !LOOSE.has(x))
+        if (!need.length || need.some((x) => !common.includes(x))) continue
+        const lo = c / Math.max(0.01, Math.min(lt, p.wt))
+        const hi = c / Math.max(0.01, Math.max(lt, p.wt))
+        if (lo >= 0.6 && lo + hi > best) {
+          best = lo + hi
+          found = p.l
+        }
+      }
+    }
+    cache.set(i, found)
+    return found
+  }
+}
+
+/** Part des compétences d'un métier couvertes par le profil (libellés équivalents compris). */
+export function coverage(sk: RomeSkills, code: string, covers: (i: number) => string | undefined) {
   const ids = sk.metiers[code] ?? []
-  const n = ids.filter((i) => have.has(sk.labels[i])).length
+  const n = ids.filter((i) => covers(i)).length
   return { have: n, total: ids.length, pct: ids.length ? Math.round((n / ids.length) * 100) : 0 }
 }

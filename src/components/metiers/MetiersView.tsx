@@ -9,6 +9,7 @@ import {
   buildRadar,
   coverage,
   loadRomeSkills,
+  makeCovers,
   skillIndex,
   skillSuggestions,
   themeOf,
@@ -139,6 +140,8 @@ function wedge(a0: number, a1: number) {
 function RadarTab({ sk, ix, pending, openSkills, start, onStartUsed }: { sk: RomeSkills; ix: RomeIndex; pending: number; openSkills: () => void; start: string | null; onStartUsed: () => void }) {
   const { profile, update } = useProfile()
   const have = useMemo(() => new Set(profile?.skillProfile?.have ?? []), [profile])
+  // compétences du profil, libellés équivalents compris (France Travail écrit souvent la même chose de plusieurs façons)
+  const covers = useMemo(() => makeCovers(sk, [...have]), [sk, have])
   const targets = useMemo(() => (profile?.tracks ?? []).flatMap((t) => t.targets), [profile])
   const targetCodes = useMemo(() => new Set(targets.map((t) => searchRome(ix, t, 1)[0]?.code).filter(Boolean) as string[]), [targets, ix])
   const [trail, setTrail] = useState<string[]>(() => {
@@ -176,7 +179,7 @@ function RadarTab({ sk, ix, pending, openSkills, start, onStartUsed }: { sk: Rom
     setRot(0)
   }, [center])
   const title = (c: string) => shortTitle(ix.metiers[c] ?? c)
-  const cov = (c: string) => coverage(sk, c, have)
+  const cov = (c: string) => coverage(sk, c, covers)
   const secOf = (c: string) => radar?.points.find((p) => p.code === c)?.family ?? null
   const selK = selSec ?? (sel ? secOf(sel) : null)
   const pickJob = (c: string) => {
@@ -206,8 +209,8 @@ function RadarTab({ sk, ix, pending, openSkills, start, onStartUsed }: { sk: Rom
     return n
   }, [radar, center, sk])
   const allIds = useMemo(() => [...counts.keys()].sort((a, b) => counts.get(b)! - counts.get(a)! || sk.labels[a].localeCompare(sk.labels[b])), [counts, sk])
-  const mineHere = allIds.filter((i) => have.has(sk.labels[i])).length
-  let ids = onlyMine ? allIds.filter((i) => have.has(sk.labels[i])) : allIds
+  const mineHere = allIds.filter((i) => covers(i)).length
+  let ids = onlyMine ? allIds.filter((i) => covers(i)) : allIds
   const nq = skq.trim().toLowerCase()
   if (nq) ids = ids.filter((i) => sk.labels[i].toLowerCase().includes(nq))
   const LIM = 40
@@ -260,7 +263,7 @@ function RadarTab({ sk, ix, pending, openSkills, start, onStartUsed }: { sk: Rom
         <div className="rd-skills">
           <div className="rd-skills-head">
             <strong>Mes compétences</strong>
-            <span>{mineHere} cochées ici</span>
+            <span>{mineHere} dans ton profil</span>
           </div>
           {pending > 0 && (
             <button className="rd-pending" onClick={openSkills}>
@@ -273,20 +276,33 @@ function RadarTab({ sk, ix, pending, openSkills, start, onStartUsed }: { sk: Rom
               Toutes ({allIds.length})
             </button>
             <button className={onlyMine ? 'on' : ''} onClick={() => setOnlyMine(true)}>
-              Cochées ({mineHere})
+              Les miennes ({mineHere})
             </button>
           </div>
           <div className="rd-list">
-            {ids.slice(0, LIM).map((i) => (
-              <label key={i}>
-                <input type="checkbox" checked={have.has(sk.labels[i])} onChange={() => toggleSkill(sk.labels[i])} />
-                <span>{sk.labels[i]}</span>
-                <em title={`${counts.get(i)} métiers du radar`}>{counts.get(i)}</em>
-              </label>
-            ))}
+            {ids.slice(0, LIM).map((i) => {
+              const by = covers(i)
+              const same = by && by !== sk.labels[i]
+              return same ? (
+                <div key={i} className="rd-same" title={`Déjà dans ton profil sous le libellé « ${by} »`}>
+                  <i>≈</i>
+                  <span>
+                    {sk.labels[i]}
+                    <small>comme « {by} »</small>
+                  </span>
+                  <em>{counts.get(i)}</em>
+                </div>
+              ) : (
+                <label key={i}>
+                  <input type="checkbox" checked={!!by} onChange={() => toggleSkill(sk.labels[i])} />
+                  <span>{sk.labels[i]}</span>
+                  <em title={`${counts.get(i)} métiers du radar`}>{counts.get(i)}</em>
+                </label>
+              )
+            })}
             {ids.length > LIM && <p className="muted small">+ {ids.length - LIM} autres : utilise la recherche.</p>}
           </div>
-          <p className="muted small">Le chiffre : nombre de métiers du radar qui demandent cette compétence.</p>
+          <p className="muted small">Le chiffre : nombre de métiers du radar qui demandent cette compétence. ≈ : même compétence que l'une des tiennes, écrite autrement par France Travail.</p>
         </div>
       </aside>
 
@@ -428,7 +444,7 @@ function RadarTab({ sk, ix, pending, openSkills, start, onStartUsed }: { sk: Rom
             code={sel}
             sk={sk}
             ix={ix}
-            have={have}
+            covers={covers}
             counts={counts}
             sim={radar?.points.find((p) => p.code === sel)}
             sector={secName(secOf(sel))}
@@ -492,7 +508,7 @@ function JobDetail({
   code,
   sk,
   ix,
-  have,
+  covers,
   counts,
   sim,
   sector,
@@ -503,7 +519,7 @@ function JobDetail({
   code: string
   sk: RomeSkills
   ix: RomeIndex
-  have: Set<string>
+  covers: (i: number) => string | undefined
   counts: Map<number, number>
   sim?: { sim: number; off: boolean }
   sector: string
@@ -518,10 +534,10 @@ function JobDetail({
   }, [code])
   const { profile, update } = useProfile()
   const tracks = profile?.tracks ?? []
-  const c = coverage(sk, code, have)
+  const c = coverage(sk, code, covers)
   const ids = [...(sk.metiers[code] ?? [])].sort((a, b) => (counts.get(b) ?? 0) - (counts.get(a) ?? 0))
-  const yes = ids.filter((i) => have.has(sk.labels[i])).map((i) => sk.labels[i])
-  const no = ids.filter((i) => !have.has(sk.labels[i])).map((i) => sk.labels[i])
+  const yes = ids.filter((i) => covers(i)).map((i) => sk.labels[i])
+  const no = ids.filter((i) => !covers(i)).map((i) => sk.labels[i])
   const name = shortTitle(ix.metiers[code] ?? code)
   const addTo = (trackId: string) =>
     update((p) => ({ ...p, tracks: (p.tracks ?? []).map((t) => (t.id === trackId && !t.targets.includes(name) ? { ...t, targets: [...t.targets, name] } : t)) }))

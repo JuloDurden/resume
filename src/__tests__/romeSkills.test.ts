@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { buildRadar, matchText, skillIndex, stem, themeOf, type RomeSkills } from '../lib/romeSkills'
+import { buildRadar, makeCovers, matchText, skillIndex, stem, themeOf, type RomeSkills } from '../lib/romeSkills'
 
 const sk = JSON.parse(readFileSync('public/rome/skills.json', 'utf-8')) as RomeSkills
 const ix = skillIndex(sk)
@@ -44,5 +44,16 @@ describe('compétences ROME', () => {
     expect(r.points.length).toBeGreaterThan(15)
     expect(r.points.some((p) => p.code === 'M1881')).toBe(true)
     console.log(r.sectors.map((s) => s.name))
+  })
+})
+
+describe('libellés équivalents', () => {
+  it('reconnaît une compétence écrite autrement', () => {
+    const have = ['Gestion des budgets', 'Méthode AGILE', 'Gestion des incidents', 'Management d\'équipe', 'Gestion des stocks', 'Animer, coordonner une équipe']
+    const covers = makeCovers(sk, have)
+    const probe = ['Elaborer, suivre et piloter un budget', 'Gérer le budget IT de l\'entreprise', 'Gérer les incidents et les problèmes techniques', 'Gestion d\'équipe', 'Gérer les stocks', 'Encadrer et coordonner une équipe', 'Gestion de projet', 'Rédiger un cahier des charges, des spécifications techniques' , 'Coordonner l\'intervention d\'équipes pluridisciplinaires']
+    for (const l of probe.filter((x) => ix.byLabel.has(x))) console.log(l, '→', covers(ix.byLabel.get(l)!))
+    expect(covers(ix.byLabel.get('Elaborer, suivre et piloter un budget')!)).toBe('Gestion des budgets')
+    expect(covers(ix.byLabel.get('Rédiger un cahier des charges, des spécifications techniques')!)).toBeUndefined()
   })
 })

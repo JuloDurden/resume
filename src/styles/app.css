@@ -7504,3 +7504,8 @@ select.rc-kind {
   .rd-list { max-height: 260px; }
 }
 .rd-actions a.btn { color: inherit; text-decoration: none; }
+.rd-same { display: flex; align-items: flex-start; gap: 8px; padding: 6px 4px; font-size: 12.5px; line-height: 1.35; border-bottom: 1px solid var(--line-2); color: var(--ink-2); }
+.rd-same i { width: 16px; flex: none; text-align: center; font-style: normal; font-weight: 700; color: var(--ok); }
+.rd-same span { flex: 1; display: flex; flex-direction: column; gap: 1px; }
+.rd-same small { font-size: 11px; color: var(--ink-3); }
+.rd-same em { font-style: normal; font-size: 11px; color: var(--ink-3); }

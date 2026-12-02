@@ -19,6 +19,8 @@ export const titleKey = (t: string) =>
   strip(t)
     .replace(GENDER, ' ')
     .replace(CONTRACT, ' ')
+    // catégorie ajoutée par certains sites en fin d'intitulé : « Gestionnaire de parc (H/F) (IT) »
+    .replace(/(\s*\([a-z0-9 &\/.-]{1,24}\))+\s*$/, ' ')
     .replace(/[^a-z0-9]+/g, ' ')
     .trim()
 

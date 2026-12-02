@@ -6,6 +6,7 @@ import { useDocs } from '../../store/documents'
 import { genderForm, loadFiche, loadRomeIndex, searchRome, type RomeFiche, type RomeIndex } from '../../lib/rome'
 import {
   THEMES,
+  buildMeRadar,
   buildRadar,
   coverage,
   loadRomeSkills,
@@ -168,7 +169,21 @@ function RadarTab({ sk, ix, pending, openSkills, start, onStartUsed }: { sk: Rom
       live = false
     }
   }, [center])
-  const radar: Radar | null = useMemo(() => (mob?.code === center ? buildRadar(sk, ix.metiers, center, mob.list) : null), [sk, ix, center, mob])
+  // au centre : un métier, ou soi-même (ses compétences) dans un secteur d'activité
+  const [mode, setMode] = useState<'metier' | 'moi'>(() => (localStorage.getItem('resume-radar-mode') === 'moi' ? 'moi' : 'metier'))
+  const [secteur, setSecteur] = useState<number | null>(() => {
+    const v = localStorage.getItem('resume-radar-secteur')
+    return v && sk.secteurs[Number(v)] ? Number(v) : null
+  })
+  useEffect(() => {
+    localStorage.setItem('resume-radar-mode', mode)
+    localStorage.setItem('resume-radar-secteur', secteur === null ? '' : String(secteur))
+  }, [mode, secteur])
+  const moi = mode === 'moi'
+  const radar: Radar | null = useMemo(
+    () => (moi ? buildMeRadar(sk, ix.metiers, covers, secteur, targetCodes) : mob?.code === center ? buildRadar(sk, ix.metiers, center, mob.list) : null),
+    [moi, sk, ix, covers, secteur, targetCodes, center, mob],
+  )
   const [sel, setSel] = useState<string | null>(null)
   const [selSec, setSelSec] = useState<string | null>(null)
   const [hov, setHov] = useState<string | null>(null)
@@ -177,7 +192,7 @@ function RadarTab({ sk, ix, pending, openSkills, start, onStartUsed }: { sk: Rom
     setSel(null)
     setSelSec(null)
     setRot(0)
-  }, [center])
+  }, [center, mode, secteur])
   const title = (c: string) => shortTitle(ix.metiers[c] ?? c)
   const cov = (c: string) => coverage(sk, c, covers)
   const secOf = (c: string) => radar?.points.find((p) => p.code === c)?.family ?? null
@@ -194,7 +209,12 @@ function RadarTab({ sk, ix, pending, openSkills, start, onStartUsed }: { sk: Rom
     setSel(null)
     if (s) setRot((r) => turnTo(r, (s.a0 + s.a1) / 2))
   }
-  const goCenter = (c: string) => setTrail((t) => [...t, c])
+  const goCenter = (c: string) => {
+    if (moi) {
+      setMode('metier')
+      setTrail([c])
+    } else setTrail((t) => [...t, c])
+  }
 
   // recherche du métier au centre
   const [q, setQ] = useState('')
@@ -205,7 +225,7 @@ function RadarTab({ sk, ix, pending, openSkills, start, onStartUsed }: { sk: Rom
   const [onlyMine, setOnlyMine] = useState(false)
   const counts = useMemo(() => {
     const n = new Map<number, number>()
-    if (radar) for (const c of [center, ...radar.points.map((p) => p.code)]) for (const i of sk.metiers[c] ?? []) n.set(i, (n.get(i) ?? 0) + 1)
+    if (radar) for (const c of [...(moi ? [] : [center]), ...radar.points.map((p) => p.code)]) for (const i of sk.metiers[c] ?? []) n.set(i, (n.get(i) ?? 0) + 1)
     return n
   }, [radar, center, sk])
   const allIds = useMemo(() => [...counts.keys()].sort((a, b) => counts.get(b)! - counts.get(a)! || sk.labels[a].localeCompare(sk.labels[b])), [counts, sk])
@@ -228,15 +248,43 @@ function RadarTab({ sk, ix, pending, openSkills, start, onStartUsed }: { sk: Rom
     ? radar.points
         .filter((p) => !targetCodes.has(p.code))
         .map((p) => ({ p, c: cov(p.code) }))
-        .filter((x) => x.c.pct >= 15)
+        .filter((x) => x.c.pct >= (moi ? 5 : 15))
         .sort((a, b) => b.c.pct - a.c.pct)
-        .slice(0, 4)
+        .slice(0, moi ? 5 : 4)
     : []
   const secName = (k: string | null) => radar?.sectors.find((s) => s.key === k)?.name ?? ''
 
   return (
     <div className="radar-page">
       <aside className="rd-left">
+        <div className="rd-mode">
+          <span>Au centre</span>
+          <div>
+            <button className={!moi ? 'on' : ''} onClick={() => setMode('metier')}>
+              Un métier
+            </button>
+            <button className={moi ? 'on' : ''} onClick={() => setMode('moi')}>
+              Mes compétences
+            </button>
+          </div>
+        </div>
+        {moi ? (
+          <div className="rd-search">
+            <label htmlFor="rd-sect">Secteur d'activité</label>
+            <select id="rd-sect" className="rd-select" value={secteur ?? ''} onChange={(e) => setSecteur(e.target.value === '' ? null : Number(e.target.value))}>
+              <option value="">Tous les secteurs</option>
+              {sk.secteurs
+                .map((n, i) => [n, i] as const)
+                .sort((a, b) => a[0].localeCompare(b[0]))
+                .map(([n, i]) => (
+                  <option key={i} value={i}>
+                    {n}
+                  </option>
+                ))}
+            </select>
+            <p className="muted small">Les 20 métiers du secteur où tu as le plus de compétences. Plus un métier est près de toi, plus il t'est accessible.</p>
+          </div>
+        ) : (
         <div className="rd-search">
           <label htmlFor="rd-q">Métier au centre</label>
           <div className="rd-q">
@@ -260,10 +308,11 @@ function RadarTab({ sk, ix, pending, openSkills, start, onStartUsed }: { sk: Rom
             </div>
           )}
         </div>
+        )}
         <div className="rd-skills">
           <div className="rd-skills-head">
             <strong>Mes compétences</strong>
-            <span>{mineHere} dans ton profil</span>
+            <span>{mineHere} acquises ici</span>
           </div>
           {pending > 0 && (
             <button className="rd-pending" onClick={openSkills}>
@@ -307,7 +356,7 @@ function RadarTab({ sk, ix, pending, openSkills, start, onStartUsed }: { sk: Rom
       </aside>
 
       <div className="rd-center">
-        {trail.length > 1 && (
+        {!moi && trail.length > 1 && (
           <div className="rd-trail">
             {trail.map((c, i) => (
               <span key={`${c}${i}`}>
@@ -406,16 +455,25 @@ function RadarTab({ sk, ix, pending, openSkills, start, onStartUsed }: { sk: Rom
             </div>
           )}
           <span className="rd-ring-l" style={{ top: 178 }}>
-            très proche
+            {moi ? 'très accessible' : 'très proche'}
           </span>
           <span className="rd-ring-l" style={{ top: 123 }}>
-            proche
+            {moi ? 'accessible' : 'proche'}
           </span>
           <span className="rd-ring-l" style={{ top: 66 }}>
-            éloigné
+            {moi ? 'à compléter' : 'éloigné'}
           </span>
-          <div className="rd-core">{title(center)}</div>
-          {!radar && <div className="rd-wait">Calcul du radar...</div>}
+          <div className="rd-core">
+            {moi ? (
+              <span className="rd-me">
+                <strong>Moi</strong>
+                <small>{have.size} compétences</small>
+              </span>
+            ) : (
+              title(center)
+            )}
+          </div>
+          {!radar && <div className="rd-wait">{moi && !have.size ? 'Valide d’abord tes compétences (onglet Mes compétences).' : moi ? 'Aucun métier de ce secteur ne partage tes compétences.' : 'Calcul du radar...'}</div>}
         </div>
         <div className="rd-legend">
           <span>
@@ -446,7 +504,8 @@ function RadarTab({ sk, ix, pending, openSkills, start, onStartUsed }: { sk: Rom
             ix={ix}
             covers={covers}
             counts={counts}
-            sim={radar?.points.find((p) => p.code === sel)}
+            sim={moi ? undefined : radar?.points.find((p) => p.code === sel)}
+            moi={moi}
             sector={secName(secOf(sel))}
             onBack={() => setSel(null)}
             onCenter={() => goCenter(sel)}
@@ -473,7 +532,7 @@ function RadarTab({ sk, ix, pending, openSkills, start, onStartUsed }: { sk: Rom
         ) : (
           <div className="rd-panel">
             <h3>Pistes à creuser</h3>
-            <p className="muted small">Métiers de ce radar hors de tes métiers visés, où tu as déjà une bonne part des compétences.</p>
+            <p className="muted small">Métiers de ce {moi ? 'secteur' : 'radar'} hors de tes métiers visés, où tu as déjà une bonne part des compétences.</p>
             {pistes.map(({ p, c }) => (
               <JobCard key={p.code} title={title(p.code)} c={c} sub={`${secName(p.family)} · ${c.have} sur ${c.total} compétences`} onClick={() => pickJob(p.code)} />
             ))}
@@ -515,6 +574,7 @@ function JobDetail({
   onBack,
   onCenter,
   visee,
+  moi,
 }: {
   code: string
   sk: RomeSkills
@@ -526,6 +586,7 @@ function JobDetail({
   onBack: () => void
   onCenter: () => void
   visee: boolean
+  moi?: boolean
 }) {
   const [fiche, setFiche] = useState<RomeFiche | null>(null)
   useEffect(() => {
@@ -582,7 +643,7 @@ function JobDetail({
       </div>
       <div className="rd-actions">
         <button className="btn primary" onClick={onCenter}>
-          Mettre au centre du radar
+          {moi ? 'Explorer autour de ce métier' : 'Mettre au centre du radar'}
         </button>
         <div className="row-gap">
           <a className="btn" href={search} target="_blank" rel="noreferrer">

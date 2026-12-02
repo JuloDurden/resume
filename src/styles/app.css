@@ -7381,7 +7381,7 @@ select.rc-kind {
 .rd-hits button:hover { background: var(--brand-soft); }
 .rd-hits button span { font-size: 11.5px; color: var(--ink-3); }
 .rd-skills { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; }
-.rd-skills-head { display: flex; align-items: baseline; gap: 8px; font-size: 13px; }
+.rd-skills-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; font-size: 13px; }
 .rd-skills-head span { font-size: 12px; color: var(--ink-3); }
 .rd-pending { display: flex; align-items: center; justify-content: space-between; gap: 6px; text-align: left; border: 0; border-radius: 8px; background: var(--claude-soft); color: var(--claude); font-size: 12.5px; font-weight: 600; padding: 8px 10px; cursor: pointer; }
 .rd-filter { min-height: 34px; border: 1px solid var(--line); border-radius: 8px; padding: 0 10px; background: var(--panel); color: var(--ink); font: inherit; font-size: 13px; }
@@ -7509,3 +7509,14 @@ select.rc-kind {
 .rd-same span { flex: 1; display: flex; flex-direction: column; gap: 1px; }
 .rd-same small { font-size: 11px; color: var(--ink-3); }
 .rd-same em { font-style: normal; font-size: 11px; color: var(--ink-3); }
+.rd-mode { display: flex; flex-direction: column; gap: 6px; }
+.rd-mode > span { font-size: 13px; font-weight: 600; }
+.rd-mode > div { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.rd-mode button { min-height: 36px; border: 0; background: var(--panel); color: var(--ink-2); font-size: 12.5px; padding: 0 4px; white-space: nowrap; cursor: pointer; }
+.rd-mode button.on { background: var(--brand); color: #fff; font-weight: 600; }
+:root[data-theme='dark'] .rd-mode button.on { color: #111; }
+.rd-select { min-height: 38px; border: 1px solid var(--line); border-radius: 8px; padding: 0 8px; background: var(--panel); color: var(--ink); font: inherit; font-size: 13.5px; }
+.rd-search p { margin: 0; line-height: 1.4; }
+.rd-me { display: flex; flex-direction: column; align-items: center; line-height: 1.2; }
+.rd-me strong { font-size: 14px; }
+.rd-me small { font-weight: 400; font-size: 10.5px; opacity: 0.85; }

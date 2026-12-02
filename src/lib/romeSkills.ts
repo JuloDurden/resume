@@ -13,6 +13,9 @@ export interface RomeSkills {
   lg: number[]
   /** compétences de chaque métier (index dans labels) */
   metiers: Record<string, number[]>
+  /** secteurs d'activité (fiches France Travail) et ceux de chaque métier (index dans secteurs) */
+  secteurs: string[]
+  ms: Record<string, number[]>
 }
 
 let skillsP: Promise<RomeSkills> | null = null
@@ -324,6 +327,15 @@ export const FAMILY_NAMES: Record<string, string> = {
   M15: 'Ressources humaines',
   M16: 'Secrétariat, assistance',
   M17: 'Marketing, commercial',
+  D11: 'Commerce de bouche',
+  D12: 'Commerce spécialisé',
+  D13: 'Direction de magasin',
+  D14: 'Force de vente',
+  D15: 'Grande distribution',
+  N1: 'Logistique, entrepôt',
+  N2: 'Transport aérien',
+  N3: 'Transport maritime, fluvial',
+  N4: 'Transport routier, ferroviaire',
   A: 'Agriculture',
   B: 'Artisanat',
   C: 'Banque, assurance',
@@ -351,42 +363,32 @@ const COLORS: Record<string, [string, string]> = {
   X: ['#dcdfe4', '#b7bdc7'],
 }
 const SPARE: [string, string][] = [
+  ['#f6d5ab', '#eeb26a'],
+  ['#c8e6c1', '#93cf86'],
+  ['#d9cbf0', '#b39ae3'],
+  ['#f4c2c2', '#e98f8f'],
+  ['#b9e3de', '#7dcac1'],
+  ['#efe0a0', '#e0c65a'],
   ['#e6d3e6', '#cfa7cf'],
-  ['#d8e2d0', '#b3c7a3'],
-  ['#e9dccb', '#d4b996'],
   ['#d5e4ea', '#a3c3d1'],
 ]
 const SI_ORDER = ['proj', 'prod', 'dir', 'sec', 'infra', 'data', 'dev']
 
 export function familyOf(code: string, title: string): string {
+  if (code === 'M1826') return 'prod'
   if (code.startsWith('M18')) return SI_FAMILIES.find(([, re]) => re.test(title))?.[0] ?? 'dev'
-  return code.startsWith('M') ? code.slice(0, 3) : code[0]
+  // commerce et transport : sous-domaines (grande distribution, force de vente... ; transport routier, aérien...)
+  if (code.startsWith('M') || code.startsWith('D')) return code.slice(0, 3)
+  if (code.startsWith('N')) return code.slice(0, 2)
+  return code[0]
 }
 
 const RADIUS = 220
 const C = 300
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a)
 
-/** Les ~20 métiers aux compétences les plus proches du centre, plus ses métiers proches selon France Travail. */
-export function buildRadar(sk: RomeSkills, titles: Record<string, string>, center: string, mobilites: string[] = [], size = 20): Radar | null {
-  const mine = sk.metiers[center]
-  if (!mine?.length) return null
-  const a = new Set(mine)
-  const jac = (code: string) => {
-    const b = sk.metiers[code] ?? []
-    let inter = 0
-    for (const x of b) if (a.has(x)) inter++
-    const uni = a.size + b.length - inter
-    return uni ? inter / uni : 0
-  }
-  const sims = Object.keys(sk.metiers)
-    .filter((c) => c !== center)
-    .map((c) => [c, jac(c)] as const)
-    .sort((x, y) => y[1] - x[1])
-  const picked = sims.slice(0, size).filter(([, s]) => s > 0)
-  const off = new Set(mobilites)
-  for (const c of mobilites) if (sk.metiers[c] && !picked.some(([p]) => p === c) && picked.length < size + 3) picked.push([c, jac(c)])
-  if (!picked.length) return null
+/** Place les métiers en secteurs (familles) et en distance (1 - score relatif au meilleur). */
+function layout(picked: (readonly [string, number])[], titles: Record<string, string>, off: Set<string>): { points: RadarPoint[]; sectors: RadarSector[] } {
   const max = Math.max(...picked.map(([, s]) => s)) || 1
   const groups = new Map<string, (readonly [string, number])[]>()
   for (const p of picked) {
@@ -433,8 +435,32 @@ export function buildRadar(sk: RomeSkills, titles: Record<string, string>, cente
     const [color, dark] = COLORS[k] ?? SPARE[spare++ % SPARE.length]
     sectors.push({ key: k, name: FAMILY_NAMES[k] ?? k, a0, a1, color, dark })
   })
-  return { center, points, sectors }
+  return { points, sectors }
 }
+
+/** Les ~20 métiers aux compétences les plus proches du centre, plus ses métiers proches selon France Travail. */
+export function buildRadar(sk: RomeSkills, titles: Record<string, string>, center: string, mobilites: string[] = [], size = 20): Radar | null {
+  const mine = sk.metiers[center]
+  if (!mine?.length) return null
+  const a = new Set(mine)
+  const jac = (code: string) => {
+    const b = sk.metiers[code] ?? []
+    let inter = 0
+    for (const x of b) if (a.has(x)) inter++
+    const uni = a.size + b.length - inter
+    return uni ? inter / uni : 0
+  }
+  const sims = Object.keys(sk.metiers)
+    .filter((c) => c !== center)
+    .map((c) => [c, jac(c)] as const)
+    .sort((x, y) => y[1] - x[1])
+  const picked = sims.slice(0, size).filter(([, s]) => s > 0)
+  const off = new Set(mobilites)
+  for (const c of mobilites) if (sk.metiers[c] && !picked.some(([p]) => p === c) && picked.length < size + 3) picked.push([c, jac(c)])
+  if (!picked.length) return null
+  return { center, ...layout(picked, titles, off) }
+}
+
 
 /* ---------- Libellés équivalents ---------- */
 
@@ -484,6 +510,23 @@ export function makeCovers(sk: RomeSkills, have: string[]): (i: number) => strin
     cache.set(i, found)
     return found
   }
+}
+
+
+/**
+ * Radar centré sur le profil : les métiers d'un secteur d'activité (ou de tous) où l'on a la plus grande part des compétences.
+ * Si la majorité d'entre eux sont déjà des métiers visés, ceux-ci sont retirés pour laisser place à des découvertes.
+ */
+export function buildMeRadar(sk: RomeSkills, titles: Record<string, string>, covers: (i: number) => string | undefined, secteur: number | null, visees: Set<string>, size = 20): Radar | null {
+  const pool = Object.keys(sk.metiers).filter((c) => secteur === null || (sk.ms[c] ?? []).includes(secteur))
+  const scored = pool
+    .map((c) => [c, coverage(sk, c, covers).pct / 100] as const)
+    .filter(([, s]) => s > 0)
+    .sort((x, y) => y[1] - x[1])
+  let picked = scored.slice(0, size)
+  if (picked.filter(([c]) => visees.has(c)).length > size / 2) picked = scored.filter(([c]) => !visees.has(c)).slice(0, size)
+  if (!picked.length) return null
+  return { center: 'moi', ...layout(picked, titles, new Set()) }
 }
 
 /** Part des compétences d'un métier couvertes par le profil (libellés équivalents compris). */

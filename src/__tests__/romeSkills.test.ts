@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { buildRadar, makeCovers, matchText, skillIndex, stem, themeOf, type RomeSkills } from '../lib/romeSkills'
+import { buildMeRadar, buildRadar, makeCovers, matchText, skillIndex, stem, themeOf, type RomeSkills } from '../lib/romeSkills'
 
 const sk = JSON.parse(readFileSync('public/rome/skills.json', 'utf-8')) as RomeSkills
 const ix = skillIndex(sk)
@@ -55,5 +55,27 @@ describe('libellés équivalents', () => {
     for (const l of probe.filter((x) => ix.byLabel.has(x))) console.log(l, '→', covers(ix.byLabel.get(l)!))
     expect(covers(ix.byLabel.get('Elaborer, suivre et piloter un budget')!)).toBe('Gestion des budgets')
     expect(covers(ix.byLabel.get('Rédiger un cahier des charges, des spécifications techniques')!)).toBeUndefined()
+  })
+})
+
+describe('radar centré sur le profil', () => {
+  const titles: Record<string, string> = JSON.parse(readFileSync('public/rome/index.json', 'utf-8')).metiers
+  const have = sk.metiers['D1513'].slice(0, 25).map((i) => sk.labels[i]).concat(['Gestion des incidents', 'Méthode AGILE'])
+  it('les métiers d’un secteur où l’on a le plus de compétences', () => {
+    const covers = makeCovers(sk, have)
+    const commerce = sk.secteurs.indexOf('Commerce et distribution')
+    const r = buildMeRadar(sk, titles, covers, commerce, new Set())!
+    expect(r.points.every((p) => sk.ms[p.code].includes(commerce))).toBe(true)
+    expect([...r.points].sort((a, b) => b.sim - a.sim)[0].code).toBe('D1513')
+    console.log(r.sectors.map((s) => s.name))
+  })
+  it('retire les métiers visés quand ils sont majoritaires', () => {
+    const covers = makeCovers(sk, have)
+    const all = buildMeRadar(sk, titles, covers, null, new Set())!
+    const most = new Set(all.points.slice(0, 15).map((p) => p.code))
+    const r = buildMeRadar(sk, titles, covers, null, most)!
+    expect(r.points.some((p) => most.has(p.code))).toBe(false)
+    const few = new Set(all.points.slice(0, 3).map((p) => p.code))
+    expect(buildMeRadar(sk, titles, covers, null, few)!.points.some((p) => few.has(p.code))).toBe(true)
   })
 })

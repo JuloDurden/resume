@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { Calculator, Car, ChevronDown, Plus, Settings, Wrench, Globe, BellRing, Briefcase, RefreshCw, FileUp, FilePlus2, FileSignature, FileJson, Files } from 'lucide-react'
+import { Calculator, Car, Radar, ChevronDown, Plus, Settings, Wrench, Globe, BellRing, Briefcase, RefreshCw, FileUp, FilePlus2, FileSignature, FileJson, Files } from 'lucide-react'
 import type { ResumeDoc } from '../types'
 import { uid } from '../lib/ids'
 import { useDocs } from '../store/documents'
@@ -11,6 +11,7 @@ import { DocsBrowser } from '../components/dashboard/DocsBrowser'
 import { SitesView } from '../components/dashboard/SitesView'
 import { OffersView } from '../components/dashboard/OffersView'
 import { JobsView } from '../components/dashboard/JobsView'
+import { MetiersView, usePendingSkills } from '../components/metiers/MetiersView'
 import { useFeed } from '../store/feed'
 import { PdfImportModal } from '../components/PdfImportModal'
 import { SyncButton } from '../components/SyncModal'
@@ -227,10 +228,11 @@ export default function Dashboard() {
   const hydrated = useDocs((s) => s.hydrated)
   const lastBackup = useDocs((s) => s.lastBackup)
   const [filter, setFilter] = useState<'all' | 'reference' | 'resume' | 'letter'>('all')
-  const [view, setView] = useState<'docs' | 'offers' | 'jobs' | 'sites'>(() => {
+  const [view, setView] = useState<'docs' | 'offers' | 'jobs' | 'metiers' | 'sites'>(() => {
     const v = localStorage.getItem('resume-dash-view')
-    return v === 'offers' || v === 'jobs' || v === 'sites' ? v : 'docs'
+    return v === 'offers' || v === 'jobs' || v === 'sites' || v === 'metiers' ? v : 'docs'
   })
+  const pendingSkills = usePendingSkills()
   const newJobs = useFeed((s) => (s.feed?.items ?? []).filter((i) => i.firstSeen && new Date(i.firstSeen).getTime() > s.seenAt).length)
   const offersCount = useDocs((s) => Object.keys(s.offers).length)
   useEffect(() => localStorage.setItem('resume-dash-view', view), [view])
@@ -368,6 +370,9 @@ export default function Dashboard() {
         <button className={view === 'jobs' ? 'on' : ''} onClick={() => setView('jobs')}>
           <BellRing size={16} /> Annonces {newJobs > 0 && view !== 'jobs' && <em className="badge-new">{newJobs}</em>}
         </button>
+        <button className={view === 'metiers' ? 'on' : ''} onClick={() => setView('metiers')}>
+          <Radar size={16} /> Métiers {pendingSkills > 0 && view !== 'metiers' && <em className="badge-new">{pendingSkills}</em>}
+        </button>
         <button className={view === 'sites' ? 'on' : ''} onClick={() => setView('sites')}>
           <Globe size={16} /> Sites et entreprises
         </button>
@@ -375,6 +380,8 @@ export default function Dashboard() {
 
       {view === 'sites' ? (
         <SitesView />
+      ) : view === 'metiers' ? (
+        <MetiersView />
       ) : view === 'jobs' ? (
         <JobsView onShowOffers={() => setView('offers')} />
       ) : view === 'offers' ? (

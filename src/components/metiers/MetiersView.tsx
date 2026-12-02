@@ -1,0 +1,858 @@
+// Page Métiers : radar des métiers proches par les compétences, profil de compétences tiré des CV, métiers visés.
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ChevronRight, ExternalLink, Search, Star, X } from 'lucide-react'
+import type { MatchProfile } from '../../types'
+import { useDocs } from '../../store/documents'
+import { genderForm, loadFiche, loadRomeIndex, searchRome, type RomeFiche, type RomeIndex } from '../../lib/rome'
+import {
+  THEMES,
+  buildRadar,
+  coverage,
+  loadRomeSkills,
+  skillIndex,
+  skillSuggestions,
+  themeOf,
+  type Radar,
+  type RomeSkills,
+  type SkillSuggestion,
+} from '../../lib/romeSkills'
+import { openSettings } from '../SettingsModal'
+import { Menu, MenuItem, toast } from '../ui'
+
+type Tab = 'radar' | 'skills' | 'targets'
+
+/** Intitulé court pour le radar : masculin, « des systèmes d'information » → « SI ». */
+export function shortTitle(t: string) {
+  return genderForm(t, 'm')
+    .replace(/ (des|de|du) [Ss]ystèmes? d'[Ii]nformation/g, ' SI')
+    .replace(/ [Ss]ystème d'[Ii]nformation/g, ' SI')
+    .replace(/Ma[iî]trise d'[Oo]uvrage/g, 'MOA')
+    .replace(/ma[iî]trise d'œuvre/gi, 'MOE')
+    .replace(/\s*\((SI|MOA SI|MOA|DSI|RSSI)\)/, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+const pctColor = (p: number) => (p >= 30 ? '#2f8a4c' : p >= 15 ? '#c2770c' : '#a3abb5')
+
+function useRomeData() {
+  const [sk, setSk] = useState<RomeSkills | null>(null)
+  const [ix, setIx] = useState<RomeIndex | null>(null)
+  const [err, setErr] = useState('')
+  useEffect(() => {
+    Promise.all([loadRomeSkills(), loadRomeIndex()])
+      .then(([a, b]) => {
+        setSk(a)
+        setIx(b)
+      })
+      .catch((e) => setErr(String(e?.message ?? e)))
+  }, [])
+  return { sk, ix, err }
+}
+
+function useProfile() {
+  const profile = useDocs((s) => s.watch.profile)
+  const setProfile = useDocs((s) => s.setProfile)
+  const update = (fn: (p: MatchProfile) => MatchProfile) => {
+    const cur = useDocs.getState().watch.profile ?? { targets: [], degree: 0 }
+    setProfile(fn(cur))
+  }
+  return { profile, update }
+}
+
+const sp = (p: MatchProfile) => p.skillProfile ?? { have: [], done: [] }
+
+/** Suggestions de compétences à valider (calculées une fois les données ROME chargées). */
+export function useSkillSuggestions(sk: RomeSkills | null) {
+  const docs = useDocs((s) => s.docs)
+  const profile = useDocs((s) => s.watch.profile)
+  return useMemo(() => (sk ? skillSuggestions(skillIndex(sk), Object.values(docs), profile) : []), [sk, docs, profile])
+}
+
+/** Nombre de suggestions en attente, pour la pastille de l'onglet (données chargées en arrière-plan). */
+export function usePendingSkills() {
+  const [sk, setSk] = useState<RomeSkills | null>(null)
+  useEffect(() => {
+    const t = setTimeout(() => loadRomeSkills().then(setSk).catch(() => {}), 4000)
+    return () => clearTimeout(t)
+  }, [])
+  return useSkillSuggestions(sk).length
+}
+
+export function MetiersView() {
+  const [tab, setTab] = useState<Tab>(() => (localStorage.getItem('resume-metiers-tab') as Tab) || 'radar')
+  useEffect(() => localStorage.setItem('resume-metiers-tab', tab), [tab])
+  const { sk, ix, err } = useRomeData()
+  const pending = useSkillSuggestions(sk)
+  const [center, setCenter] = useState<string | null>(null)
+  return (
+    <div className="metiers">
+      <div className="mt-tabs">
+        <button className={tab === 'radar' ? 'on' : ''} onClick={() => setTab('radar')}>
+          Radar
+        </button>
+        <button className={tab === 'skills' ? 'on' : ''} onClick={() => setTab('skills')}>
+          Mes compétences {pending.length > 0 && <em className="badge-new">{pending.length}</em>}
+        </button>
+        <button className={tab === 'targets' ? 'on' : ''} onClick={() => setTab('targets')}>
+          Métiers visés
+        </button>
+      </div>
+      {err ? (
+        <p className="notice warn">{err}</p>
+      ) : !sk || !ix ? (
+        <div className="loading">Chargement du référentiel des métiers...</div>
+      ) : tab === 'radar' ? (
+        <RadarTab sk={sk} ix={ix} pending={pending.length} openSkills={() => setTab('skills')} start={center} onStartUsed={() => setCenter(null)} />
+      ) : tab === 'skills' ? (
+        <SkillsTab sk={sk} pending={pending} />
+      ) : (
+        <TargetsTab
+          ix={ix}
+          onRadar={(code) => {
+            setCenter(code)
+            setTab('radar')
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+/* ---------- Radar ---------- */
+
+const turnTo = (rot: number, a: number) => {
+  const d = ((((90 - (a + rot)) % 360) + 540) % 360) - 180
+  return rot + d
+}
+
+function wedge(a0: number, a1: number) {
+  const pts = ['50% 50%']
+  const n = Math.max(2, Math.ceil((a1 - a0) / 4))
+  for (let i = 0; i <= n; i++) {
+    const a = ((a0 + 0.35 + ((a1 - a0 - 0.7) * i) / n) * Math.PI) / 180
+    pts.push(`${(50 + 50 * Math.sin(a)).toFixed(2)}% ${(50 - 50 * Math.cos(a)).toFixed(2)}%`)
+  }
+  return `polygon(${pts.join(', ')})`
+}
+
+function RadarTab({ sk, ix, pending, openSkills, start, onStartUsed }: { sk: RomeSkills; ix: RomeIndex; pending: number; openSkills: () => void; start: string | null; onStartUsed: () => void }) {
+  const { profile, update } = useProfile()
+  const have = useMemo(() => new Set(profile?.skillProfile?.have ?? []), [profile])
+  const targets = useMemo(() => (profile?.tracks ?? []).flatMap((t) => t.targets), [profile])
+  const targetCodes = useMemo(() => new Set(targets.map((t) => searchRome(ix, t, 1)[0]?.code).filter(Boolean) as string[]), [targets, ix])
+  const [trail, setTrail] = useState<string[]>(() => {
+    const saved = localStorage.getItem('resume-radar-center')
+    if (saved && sk.metiers[saved]) return [saved]
+    const first = targets[0] ? searchRome(ix, targets[0], 1)[0]?.code : undefined
+    return [first ?? 'M1806']
+  })
+  useEffect(() => {
+    if (start) {
+      setTrail([start])
+      onStartUsed()
+    }
+  }, [start, onStartUsed])
+  const center = trail[trail.length - 1]
+  useEffect(() => localStorage.setItem('resume-radar-center', trail[0]), [trail])
+  const [mob, setMob] = useState<{ code: string; list: string[] } | null>(null)
+  useEffect(() => {
+    let live = true
+    loadFiche(center)
+      .then((f) => live && setMob({ code: center, list: f.mobilites.map((m) => m.code) }))
+      .catch(() => live && setMob({ code: center, list: [] }))
+    return () => {
+      live = false
+    }
+  }, [center])
+  const radar: Radar | null = useMemo(() => (mob?.code === center ? buildRadar(sk, ix.metiers, center, mob.list) : null), [sk, ix, center, mob])
+  const [sel, setSel] = useState<string | null>(null)
+  const [selSec, setSelSec] = useState<string | null>(null)
+  const [hov, setHov] = useState<string | null>(null)
+  const [rot, setRot] = useState(0)
+  useEffect(() => {
+    setSel(null)
+    setSelSec(null)
+    setRot(0)
+  }, [center])
+  const title = (c: string) => shortTitle(ix.metiers[c] ?? c)
+  const cov = (c: string) => coverage(sk, c, have)
+  const secOf = (c: string) => radar?.points.find((p) => p.code === c)?.family ?? null
+  const selK = selSec ?? (sel ? secOf(sel) : null)
+  const pickJob = (c: string) => {
+    const p = radar?.points.find((x) => x.code === c)
+    setSel(c)
+    setSelSec(null)
+    if (p) setRot((r) => turnTo(r, p.angle))
+  }
+  const pickSec = (k: string) => {
+    const s = radar?.sectors.find((x) => x.key === k)
+    setSelSec(k)
+    setSel(null)
+    if (s) setRot((r) => turnTo(r, (s.a0 + s.a1) / 2))
+  }
+  const goCenter = (c: string) => setTrail((t) => [...t, c])
+
+  // recherche du métier au centre
+  const [q, setQ] = useState('')
+  const hits = q.trim().length >= 3 ? searchRome(ix, q, 6) : []
+
+  // compétences des métiers du radar, les plus demandées d'abord
+  const [skq, setSkq] = useState('')
+  const [onlyMine, setOnlyMine] = useState(false)
+  const counts = useMemo(() => {
+    const n = new Map<number, number>()
+    if (radar) for (const c of [center, ...radar.points.map((p) => p.code)]) for (const i of sk.metiers[c] ?? []) n.set(i, (n.get(i) ?? 0) + 1)
+    return n
+  }, [radar, center, sk])
+  const allIds = useMemo(() => [...counts.keys()].sort((a, b) => counts.get(b)! - counts.get(a)! || sk.labels[a].localeCompare(sk.labels[b])), [counts, sk])
+  const mineHere = allIds.filter((i) => have.has(sk.labels[i])).length
+  let ids = onlyMine ? allIds.filter((i) => have.has(sk.labels[i])) : allIds
+  const nq = skq.trim().toLowerCase()
+  if (nq) ids = ids.filter((i) => sk.labels[i].toLowerCase().includes(nq))
+  const LIM = 40
+  const toggleSkill = (l: string) =>
+    update((p) => {
+      const cur = sp(p)
+      return { ...p, skillProfile: { ...cur, have: cur.have.includes(l) ? cur.have.filter((x) => x !== l) : [...cur.have, l] } }
+    })
+
+  const top = radar ? [...radar.points].sort((a, b) => b.sim - a.sim).slice(0, 3).map((p) => p.code) : []
+  const focus = hov ?? selK
+  const up = { transform: `rotate(${-rot}deg)`, transition: 'transform .7s cubic-bezier(.4,0,.2,1), opacity .2s' }
+
+  const pistes = radar
+    ? radar.points
+        .filter((p) => !targetCodes.has(p.code))
+        .map((p) => ({ p, c: cov(p.code) }))
+        .filter((x) => x.c.pct >= 15)
+        .sort((a, b) => b.c.pct - a.c.pct)
+        .slice(0, 4)
+    : []
+  const secName = (k: string | null) => radar?.sectors.find((s) => s.key === k)?.name ?? ''
+
+  return (
+    <div className="radar-page">
+      <aside className="rd-left">
+        <div className="rd-search">
+          <label htmlFor="rd-q">Métier au centre</label>
+          <div className="rd-q">
+            <Search size={15} />
+            <input id="rd-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder={title(center)} autoComplete="off" />
+          </div>
+          {hits.length > 0 && (
+            <div className="rd-hits">
+              {hits.map((h) => (
+                <button
+                  key={h.code}
+                  onClick={() => {
+                    setTrail([h.code])
+                    setQ('')
+                  }}
+                >
+                  <strong>{shortTitle(h.intitule)}</strong>
+                  {h.matches[0] && <span>{h.matches.slice(0, 2).join(' · ')}</span>}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="rd-skills">
+          <div className="rd-skills-head">
+            <strong>Mes compétences</strong>
+            <span>{mineHere} cochées ici</span>
+          </div>
+          {pending > 0 && (
+            <button className="rd-pending" onClick={openSkills}>
+              {pending} compétence{pending > 1 ? 's' : ''} repérée{pending > 1 ? 's' : ''} dans tes CV à valider <ChevronRight size={14} />
+            </button>
+          )}
+          <input className="rd-filter" value={skq} onChange={(e) => setSkq(e.target.value)} placeholder="Rechercher une compétence" aria-label="Rechercher une compétence" />
+          <div className="rd-chips">
+            <button className={!onlyMine ? 'on' : ''} onClick={() => setOnlyMine(false)}>
+              Toutes ({allIds.length})
+            </button>
+            <button className={onlyMine ? 'on' : ''} onClick={() => setOnlyMine(true)}>
+              Cochées ({mineHere})
+            </button>
+          </div>
+          <div className="rd-list">
+            {ids.slice(0, LIM).map((i) => (
+              <label key={i}>
+                <input type="checkbox" checked={have.has(sk.labels[i])} onChange={() => toggleSkill(sk.labels[i])} />
+                <span>{sk.labels[i]}</span>
+                <em title={`${counts.get(i)} métiers du radar`}>{counts.get(i)}</em>
+              </label>
+            ))}
+            {ids.length > LIM && <p className="muted small">+ {ids.length - LIM} autres : utilise la recherche.</p>}
+          </div>
+          <p className="muted small">Le chiffre : nombre de métiers du radar qui demandent cette compétence.</p>
+        </div>
+      </aside>
+
+      <div className="rd-center">
+        {trail.length > 1 && (
+          <div className="rd-trail">
+            {trail.map((c, i) => (
+              <span key={`${c}${i}`}>
+                {i > 0 && <ChevronRight size={13} />}
+                {i === trail.length - 1 ? <strong>{title(c)}</strong> : <button onClick={() => setTrail(trail.slice(0, i + 1))}>{title(c)}</button>}
+              </span>
+            ))}
+          </div>
+        )}
+        <div className="radar-box">
+          <div className="rd-disc" />
+          {radar && (
+            <div className="rd-rotor" style={{ transform: `rotate(${rot}deg)` }}>
+              {radar.sectors.map((s) => {
+                const hot = hov === s.key || selK === s.key
+                const lift = selK === s.key
+                const dim = (hov || selK) && !hot
+                const m = (((s.a0 + s.a1) / 2) * Math.PI) / 180
+                return (
+                  <div
+                    key={s.key}
+                    className="rd-shell"
+                    style={{
+                      zIndex: lift ? 2 : 1,
+                      filter: lift ? 'drop-shadow(0 6px 10px rgba(15,36,64,.35))' : 'none',
+                      transform: lift ? `translate(${(8 * Math.sin(m)).toFixed(1)}px, ${(-8 * Math.cos(m)).toFixed(1)}px) scale(1.03)` : 'none',
+                    }}
+                  >
+                    <div
+                      className="rd-wedge"
+                      title={s.name}
+                      onClick={() => pickSec(s.key)}
+                      onMouseEnter={() => setHov(s.key)}
+                      onMouseLeave={() => setHov(null)}
+                      style={{
+                        clipPath: wedge(s.a0, s.a1),
+                        background: lift ? `radial-gradient(circle at 50% 50%, ${s.color} 0%, ${s.dark} 100%)` : hot ? s.dark : s.color,
+                        opacity: dim ? 0.4 : 1,
+                      }}
+                    />
+                  </div>
+                )
+              })}
+              <svg className="rd-rings" width="600" height="600" viewBox="0 0 600 600" aria-hidden="true">
+                <circle cx="300" cy="300" r="110" />
+                <circle cx="300" cy="300" r="165" />
+              </svg>
+              {radar.sectors.map((s) => {
+                const hot = hov === s.key || selK === s.key
+                const m = (((s.a0 + s.a1) / 2) * Math.PI) / 180
+                const lx = 300 + (232 + 46 * Math.abs(Math.sin(m))) * Math.sin(m)
+                const ly = 300 - (234 + 16 * Math.abs(Math.cos(m))) * Math.cos(m)
+                return (
+                  <button
+                    key={s.key}
+                    className={`rd-slabel${hot ? ' hot' : ''}`}
+                    onClick={() => pickSec(s.key)}
+                    onMouseEnter={() => setHov(s.key)}
+                    onMouseLeave={() => setHov(null)}
+                    style={{ left: lx - 46, top: ly - 16, visibility: selSec === s.key ? 'hidden' : 'visible', background: hot ? s.dark : 'transparent', ...up }}
+                  >
+                    {s.name}
+                  </button>
+                )
+              })}
+              {radar.points.map((p) => {
+                const c = cov(p.code)
+                const isSel = sel === p.code
+                const size = isSel ? 24 : 18
+                const r = (rot * Math.PI) / 180
+                const sx = 300 + (p.x - 300) * Math.cos(r) - (p.y - 300) * Math.sin(r)
+                const vis = targetCodes.has(p.code)
+                const show = isSel || (focus ? p.family === focus : top.includes(p.code))
+                return (
+                  <div
+                    key={p.code}
+                    className="rd-pt"
+                    style={{ left: p.x - size / 2, top: p.y - size / 2, width: size, height: size, zIndex: isSel ? 6 : 4, opacity: selK && !isSel && p.family !== selK ? 0.45 : 1, ...up }}
+                  >
+                    <button
+                      aria-label={ix.metiers[p.code]}
+                      title={`${title(p.code)} · tu as ${c.pct} % de ses compétences`}
+                      onClick={() => pickJob(p.code)}
+                      style={{
+                        background: pctColor(c.pct),
+                        boxShadow: `${p.off ? '0 0 0 2px var(--brand-ink, #1f3a5f)' : '0 1px 3px rgba(0,0,0,.35)'}${isSel ? ', 0 0 0 7px rgba(31,58,95,.25)' : ''}`,
+                      }}
+                    />
+                    <span className={`rd-plabel${show ? ' show' : ''}${vis ? ' vis' : ''}`} style={sx >= 300 ? { left: size + 4 } : { right: size + 4 }}>
+                      {vis ? '★ ' : ''}
+                      {title(p.code)}
+                    </span>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+          <span className="rd-ring-l" style={{ top: 178 }}>
+            très proche
+          </span>
+          <span className="rd-ring-l" style={{ top: 123 }}>
+            proche
+          </span>
+          <span className="rd-ring-l" style={{ top: 66 }}>
+            éloigné
+          </span>
+          <div className="rd-core">{title(center)}</div>
+          {!radar && <div className="rd-wait">Calcul du radar...</div>}
+        </div>
+        <div className="rd-legend">
+          <span>
+            <i style={{ background: '#2f8a4c' }} />
+            tu as 30 % de ses compétences ou plus
+          </span>
+          <span>
+            <i style={{ background: '#c2770c' }} />
+            15 à 30 %
+          </span>
+          <span>
+            <i style={{ background: '#a3abb5' }} />
+            moins
+          </span>
+          <span>
+            <i className="off" />
+            métier proche (France Travail)
+          </span>
+          <span>★ métier visé</span>
+        </div>
+      </div>
+
+      <aside className="rd-right">
+        {sel ? (
+          <JobDetail
+            code={sel}
+            sk={sk}
+            ix={ix}
+            have={have}
+            counts={counts}
+            sim={radar?.points.find((p) => p.code === sel)}
+            sector={secName(secOf(sel))}
+            onBack={() => setSel(null)}
+            onCenter={() => goCenter(sel)}
+            visee={targetCodes.has(sel)}
+          />
+        ) : selSec ? (
+          <div className="rd-panel">
+            <button className="link small" onClick={() => setSelSec(null)}>
+              ← Pistes à creuser
+            </button>
+            <h3 className="rd-sec-title">
+              <i style={{ background: radar?.sectors.find((s) => s.key === selSec)?.dark }} />
+              {secName(selSec)}
+            </h3>
+            <p className="muted small">Métiers de ce secteur, ceux où tu as le plus de compétences en premier.</p>
+            {radar?.points
+              .filter((p) => p.family === selSec)
+              .map((p) => ({ p, c: cov(p.code) }))
+              .sort((a, b) => b.c.pct - a.c.pct)
+              .map(({ p, c }) => (
+                <JobCard key={p.code} title={title(p.code)} c={c} sub={`${c.have} sur ${c.total} compétences · ${Math.round(p.sim * 100)} % en commun avec le centre`} onClick={() => pickJob(p.code)} />
+              ))}
+          </div>
+        ) : (
+          <div className="rd-panel">
+            <h3>Pistes à creuser</h3>
+            <p className="muted small">Métiers de ce radar hors de tes métiers visés, où tu as déjà une bonne part des compétences.</p>
+            {pistes.map(({ p, c }) => (
+              <JobCard key={p.code} title={title(p.code)} c={c} sub={`${secName(p.family)} · ${c.have} sur ${c.total} compétences`} onClick={() => pickJob(p.code)} />
+            ))}
+            {!pistes.length && (
+              <p className="muted small">
+                {have.size ? 'Aucune piste ici pour l’instant. Change de métier au centre ou complète tes compétences.' : 'Valide tes compétences (onglet Mes compétences) pour voir apparaître des pistes.'}
+              </p>
+            )}
+            <p className="muted small">Clique sur un point ou un secteur du radar pour le détail.</p>
+          </div>
+        )}
+      </aside>
+    </div>
+  )
+}
+
+function JobCard({ title, c, sub, onClick }: { title: string; c: { pct: number }; sub: string; onClick: () => void }) {
+  return (
+    <button className="rd-card" onClick={onClick}>
+      <span className="rd-badge" style={{ background: pctColor(c.pct) }}>
+        {c.pct} %
+      </span>
+      <span className="rd-card-t">
+        <strong>{title}</strong>
+        <span>{sub}</span>
+      </span>
+    </button>
+  )
+}
+
+function JobDetail({
+  code,
+  sk,
+  ix,
+  have,
+  counts,
+  sim,
+  sector,
+  onBack,
+  onCenter,
+  visee,
+}: {
+  code: string
+  sk: RomeSkills
+  ix: RomeIndex
+  have: Set<string>
+  counts: Map<number, number>
+  sim?: { sim: number; off: boolean }
+  sector: string
+  onBack: () => void
+  onCenter: () => void
+  visee: boolean
+}) {
+  const [fiche, setFiche] = useState<RomeFiche | null>(null)
+  useEffect(() => {
+    setFiche(null)
+    loadFiche(code).then(setFiche).catch(() => {})
+  }, [code])
+  const { profile, update } = useProfile()
+  const tracks = profile?.tracks ?? []
+  const c = coverage(sk, code, have)
+  const ids = [...(sk.metiers[code] ?? [])].sort((a, b) => (counts.get(b) ?? 0) - (counts.get(a) ?? 0))
+  const yes = ids.filter((i) => have.has(sk.labels[i])).map((i) => sk.labels[i])
+  const no = ids.filter((i) => !have.has(sk.labels[i])).map((i) => sk.labels[i])
+  const name = shortTitle(ix.metiers[code] ?? code)
+  const addTo = (trackId: string) =>
+    update((p) => ({ ...p, tracks: (p.tracks ?? []).map((t) => (t.id === trackId && !t.targets.includes(name) ? { ...t, targets: [...t.targets, name] } : t)) }))
+  const search = `https://candidat.francetravail.fr/offres/recherche?motsCles=${encodeURIComponent(name)}`
+  return (
+    <div className="rd-panel">
+      <button className="link small" onClick={onBack}>
+        ← Pistes à creuser
+      </button>
+      <span className="muted small">
+        {code} · {sector}
+      </span>
+      <h3>{name}</h3>
+      <div className="rd-pills">
+        <span className="rd-pill strong" style={{ background: pctColor(c.pct) }}>
+          tu as {c.have} compétences sur {c.total} ({c.pct} %)
+        </span>
+        {sim && <span className="rd-pill">{Math.round(sim.sim * 100)} % en commun avec le centre</span>}
+        {sim?.off && <span className="rd-pill ring">métier proche (France Travail)</span>}
+      </div>
+      {fiche && (
+        <p className="small rd-ap">
+          <strong>Intitulés d'annonces :</strong> {fiche.appellations.slice(0, 5).map((a) => genderForm(a, 'm')).join(' · ')}
+        </p>
+      )}
+      <div className="rd-cols">
+        <div>
+          <strong className="rd-yes">✓ Tu as</strong>
+          {yes.slice(0, 6).map((l) => (
+            <span key={l}>{l}</span>
+          ))}
+          {yes.length > 6 && <em>et {yes.length - 6} autres</em>}
+          {!yes.length && <em>aucune pour l'instant</em>}
+        </div>
+        <div>
+          <strong className="rd-no">À acquérir ou à cocher</strong>
+          {no.slice(0, 6).map((l) => (
+            <span key={l}>{l}</span>
+          ))}
+          {no.length > 6 && <em>et {no.length - 6} autres</em>}
+        </div>
+      </div>
+      <div className="rd-actions">
+        <button className="btn primary" onClick={onCenter}>
+          Mettre au centre du radar
+        </button>
+        <div className="row-gap">
+          <a className="btn" href={search} target="_blank" rel="noreferrer">
+            <ExternalLink size={14} /> Chercher des annonces
+          </a>
+          {visee ? (
+            <span className="btn on" aria-disabled>
+              <Star size={14} /> Dans mes métiers visés
+            </span>
+          ) : !tracks.length ? (
+            <button className="btn" onClick={() => openSettings('profile')}>
+              Ajouter à mes métiers visés
+            </button>
+          ) : tracks.length === 1 ? (
+            <button
+              className="btn"
+              onClick={() => {
+                addTo(tracks[0].id)
+                toast.ok(`« ${name} » ajouté à tes métiers visés`)
+              }}
+            >
+              <Star size={14} /> Ajouter à mes métiers visés
+            </button>
+          ) : (
+            <Menu
+              align="right"
+              trigger={(t) => (
+                <button className="btn" onClick={t}>
+                  <Star size={14} /> Ajouter à mes métiers visés
+                </button>
+              )}
+            >
+              {(close) =>
+                tracks.map((t) => (
+                  <MenuItem
+                    key={t.id}
+                    onClick={() => {
+                      close()
+                      addTo(t.id)
+                      toast.ok(`« ${name} » ajouté au profil ${t.name}`)
+                    }}
+                  >
+                    {t.name}
+                  </MenuItem>
+                ))
+              }
+            </Menu>
+          )}
+        </div>
+      </div>
+      {fiche?.definition && <p className="small muted rd-def">{fiche.definition.slice(0, 320)}{fiche.definition.length > 320 ? '…' : ''}</p>}
+    </div>
+  )
+}
+
+/* ---------- Mes compétences ---------- */
+
+function SkillsTab({ sk, pending }: { sk: RomeSkills; pending: SkillSuggestion[] }) {
+  const { profile, update } = useProfile()
+  const have = profile?.skillProfile?.have ?? []
+  const [src, setSrc] = useState('all')
+  const [chosen, setChosen] = useState<Record<string, string>>({})
+  const [last, setLast] = useState<{ s: SkillSuggestion; label: string; kind: 'ok' | 'no' } | null>(null)
+  const [fresh, setFresh] = useState<string | null>(null)
+  const [open, setOpen] = useState<Record<string, boolean>>({})
+  const [q, setQ] = useState('')
+  const timer = useRef<number | undefined>(undefined)
+  const sources = [...new Set(pending.map((p) => p.source))]
+  const shown = pending.filter((p) => src === 'all' || p.source === src)
+  useEffect(() => {
+    if (src !== 'all' && !pending.some((p) => p.source === src)) setSrc('all')
+  }, [pending, src])
+
+  const decide = (s: SkillSuggestion, kind: 'ok' | 'no') => {
+    const label = chosen[s.key] ?? s.label
+    update((p) => {
+      const cur = sp(p)
+      return { ...p, skillProfile: { have: kind === 'ok' && !cur.have.includes(label) ? [...cur.have, label] : cur.have, done: [...cur.done, s.key] } }
+    })
+    if (kind === 'ok') setFresh(label)
+    setLast({ s, label, kind })
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => setLast(null), 6000)
+  }
+  const undo = () => {
+    if (!last) return
+    update((p) => {
+      const cur = sp(p)
+      return { ...p, skillProfile: { have: last.kind === 'ok' ? cur.have.filter((x) => x !== last.label) : cur.have, done: cur.done.filter((k) => k !== last.s.key) } }
+    })
+    setLast(null)
+  }
+  const remove = (l: string) => update((p) => ({ ...p, skillProfile: { ...sp(p), have: sp(p).have.filter((x) => x !== l) } }))
+  const add = (l: string) => {
+    update((p) => ({ ...p, skillProfile: { ...sp(p), have: [...sp(p).have.filter((x) => x !== l), l] } }))
+    setFresh(l)
+    setQ('')
+  }
+
+  const by = new Map<string, string[]>()
+  for (const l of have) {
+    const t = themeOf(sk, l)
+    by.set(t, [...(by.get(t) ?? []), l])
+  }
+  const freshTheme = fresh ? themeOf(sk, fresh) : null
+  const isOpen = (t: string) => open[t] ?? t === freshTheme
+  const hits = useMemo(() => {
+    const n = q.trim().toLowerCase()
+    if (n.length < 3) return []
+    const hs = new Set(have)
+    const out: string[] = []
+    for (const l of sk.labels) {
+      if (l.toLowerCase().includes(n) && !hs.has(l)) out.push(l)
+      if (out.length >= 40) break
+    }
+    return out.sort((a, b) => a.length - b.length).slice(0, 8)
+  }, [q, sk, have])
+
+  return (
+    <div className="skills-page">
+      <section className="sk-pending">
+        <div className="sk-head">
+          <h3>À valider</h3>
+          <span className="muted small">compétences repérées dans tes CV, traduites en libellés France Travail</span>
+        </div>
+        {sources.length > 1 && (
+          <div className="rd-chips">
+            <button className={src === 'all' ? 'on' : ''} onClick={() => setSrc('all')}>
+              Tous ({pending.length})
+            </button>
+            {sources.map((s) => (
+              <button key={s} className={src === s ? 'on' : ''} onClick={() => setSrc(s)}>
+                {s} ({pending.filter((p) => p.source === s).length})
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="sk-cards">
+          {shown.slice(0, 30).map((s) => {
+            const label = chosen[s.key] ?? s.label
+            const alts = [s.label, ...s.alts].filter((a) => a !== label)
+            return (
+              <div key={s.key} className="sk-card">
+                <div className="sk-body">
+                  <span className="sk-quote">
+                    « {s.quote} » <em>· {s.source}</em>
+                  </span>
+                  <strong className="sk-label">
+                    <span>→</span>
+                    {label}
+                  </strong>
+                  {alts.length > 0 && (
+                    <div className="sk-alts">
+                      <span>ou plutôt :</span>
+                      {alts.map((a) => (
+                        <button key={a} onClick={() => setChosen((c) => ({ ...c, [s.key]: a }))}>
+                          {a}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <div className="sk-acts">
+                  <button className="btn ok" onClick={() => decide(s, 'ok')}>
+                    ✓ Valider
+                  </button>
+                  <button className="btn" onClick={() => decide(s, 'no')}>
+                    Écarter
+                  </button>
+                </div>
+              </div>
+            )
+          })}
+          {shown.length > 30 && <p className="muted small">+ {shown.length - 30} autres après celles-ci.</p>}
+          {!pending.length && <p className="sk-empty">Tout est trié. Les compétences de tes prochains CV apparaîtront ici.</p>}
+        </div>
+        {last && (
+          <div className="sk-undo">
+            {last.kind === 'ok' ? 'Ajoutée à ton profil' : 'Écartée'} : {last.label.length > 50 ? `${last.label.slice(0, 48)}…` : last.label}
+            <button onClick={undo}>Annuler</button>
+          </div>
+        )}
+      </section>
+
+      <section className="sk-profile">
+        <div className="sk-head">
+          <h3>Mon profil</h3>
+          <span className="muted small grow">{have.length} compétences</span>
+          <button className="link small" onClick={() => setOpen(Object.fromEntries(THEMES.map((t) => [t, true])))}>
+            Tout déplier
+          </button>
+          <span className="muted">·</span>
+          <button
+            className="link small"
+            onClick={() => {
+              setOpen(Object.fromEntries(THEMES.map((t) => [t, false])))
+              setFresh(null)
+            }}
+          >
+            Tout replier
+          </button>
+        </div>
+        <div className="sk-add">
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ajouter une compétence (ex. planning, budget, stocks)" aria-label="Ajouter une compétence" />
+          {hits.length > 0 && (
+            <div className="rd-hits">
+              {hits.map((h) => (
+                <button key={h} onClick={() => add(h)}>
+                  {h}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="sk-groups">
+          {THEMES.filter((t) => by.has(t)).map((t) => (
+            <div key={t} className="sk-group">
+              <button className="sk-ghead" onClick={() => setOpen((o) => ({ ...o, [t]: !isOpen(t) }))}>
+                <ChevronRight size={15} className={isOpen(t) ? 'open' : ''} />
+                <span>{t}</span>
+                <em>{by.get(t)!.length}</em>
+              </button>
+              {isOpen(t) && (
+                <div className="sk-chips">
+                  {by.get(t)!.map((l) => (
+                    <span key={l} className={l === fresh ? 'fresh' : ''}>
+                      {l}
+                      <button aria-label="Retirer" title="Retirer de mon profil" onClick={() => remove(l)}>
+                        <X size={12} />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+          {!have.length && <p className="muted small">Valide des suggestions ou ajoute tes compétences ici.</p>}
+        </div>
+        <p className="muted small sk-foot">Ton profil colore le radar et fait ressortir les pistes. Il n'apparaît jamais tel quel sur un CV.</p>
+      </section>
+    </div>
+  )
+}
+
+/* ---------- Métiers visés ---------- */
+
+function TargetsTab({ ix, onRadar }: { ix: RomeIndex; onRadar: (code: string) => void }) {
+  const { profile, update } = useProfile()
+  const tracks = profile?.tracks ?? []
+  const remove = (id: string, t: string) => update((p) => ({ ...p, tracks: (p.tracks ?? []).map((x) => (x.id === id ? { ...x, targets: x.targets.filter((y) => y !== t) } : x)) }))
+  if (!tracks.length)
+    return (
+      <div className="empty-state">
+        <p>Tes métiers visés se rangent par profil de recherche (IT, management...).</p>
+        <button className="btn primary" onClick={() => openSettings('profile')}>
+          Créer un profil de recherche
+        </button>
+      </div>
+    )
+  return (
+    <div className="targets-page">
+      {tracks.map((t) => (
+        <section key={t.id} className="tg-track">
+          <h3>{t.name}</h3>
+          <div className="tg-list">
+            {t.targets.map((x) => {
+              const code = searchRome(ix, x, 1)[0]?.code
+              return (
+                <span key={x} className="tg-item">
+                  <span>{x}</span>
+                  {code && (
+                    <button className="link small" onClick={() => onRadar(code)}>
+                      voir sur le radar
+                    </button>
+                  )}
+                  <button className="icon-btn sm" aria-label="Retirer" title="Retirer des métiers visés" onClick={() => remove(t.id, x)}>
+                    <X size={13} />
+                  </button>
+                </span>
+              )
+            })}
+            {!t.targets.length && <p className="muted small">Aucun métier visé : ajoute-en depuis le radar.</p>}
+          </div>
+        </section>
+      ))}
+      <p className="muted small">Ces métiers servent aussi à noter les annonces. Les profils se règlent dans Réglages, Profil de recherche.</p>
+    </div>
+  )
+}

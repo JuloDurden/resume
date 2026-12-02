@@ -576,6 +576,8 @@ export interface MatchProfile {
   tracks?: MatchTrack[]
   /** parcours : chaque expérience des CV (clé entreprise|année de début) rattachée à un métier ROME, ses compétences et ses profils */
   experiences?: Record<string, ExperienceLink>
+  /** profil de compétences (libellés ROME) : validées, et puces des CV déjà traitées (validées ou écartées) */
+  skillProfile?: { have: string[]; done: string[] }
 }
 
 export interface MatchTrack {

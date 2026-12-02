@@ -1,0 +1,48 @@
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import { buildRadar, matchText, skillIndex, stem, themeOf, type RomeSkills } from '../lib/romeSkills'
+
+const sk = JSON.parse(readFileSync('public/rome/skills.json', 'utf-8')) as RomeSkills
+const ix = skillIndex(sk)
+const best = (t: string) => matchText(ix, t)[0]?.label
+
+describe('compétences ROME', () => {
+  it('racines', () => {
+    expect(stem('recrutement')).toBe(stem('recruter'))
+    expect(stem('informatique')).not.toBe(stem('information'))
+  })
+  it('rapproche les puces des libellés', () => {
+    const cases = [
+      'Pilotage du support utilisateurs N1/N2 et suivi des tickets sous Zendesk',
+      "Rédaction d'une base de connaissances de 200 articles pour le support",
+      'Recette fonctionnelle des évolutions avant chaque mise en production',
+      "Gestion du backlog et rédaction des user stories avec l'équipe de développement",
+      "Encadrement d'une équipe de 12 personnes : plannings, objectifs et entretiens annuels",
+      "Suivi du chiffre d'affaires et de la marge du rayon",
+      'Gestion des commandes et des stocks de produits frais',
+      'Recrutement et intégration des saisonniers',
+      'Traitement des réclamations clients',
+      'Coordination des prestataires informatiques',
+      'Animation des cérémonies Scrum : sprint planning, revue et rétrospective',
+      "Formation des utilisateurs aux nouveaux outils",
+      "Gestion du budget informatique",
+      "Déploiement de Zendesk et d'une base de connaissances de 200 articles",
+      'Jira',
+      'Gestion de projet',
+      'Mise en place des plannings de l’équipe',
+    ]
+    for (const c of cases) console.log(c, '\n   →', matchText(ix, c).map((h) => `${h.label} (${h.score.toFixed(2)})`).join(' | '))
+    expect(best('Suivi des tickets sous Zendesk')).toBe('Utilisation de logiciels de gestion de tickets')
+    expect(best('Recrutement et intégration des saisonniers')).toMatch(/saisonniers|Recruter/)
+  })
+  it('thèmes', () => {
+    expect(themeOf(sk, 'Contrôler la mise en rayon des articles')).toBe('Achats, stocks')
+  })
+  it('radar', () => {
+    const titles: Record<string, string> = JSON.parse(readFileSync('public/rome/index.json', 'utf-8')).metiers
+    const r = buildRadar(sk, titles, 'M1864', ['M1814'])!
+    expect(r.points.length).toBeGreaterThan(15)
+    expect(r.points.some((p) => p.code === 'M1881')).toBe(true)
+    console.log(r.sectors.map((s) => s.name))
+  })
+})

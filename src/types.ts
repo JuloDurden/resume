@@ -92,6 +92,8 @@ export interface Identity {
   otherLabel?: string
   /** signature manuscrite des lettres (PNG transparent) */
   signature?: string
+  /** coordonnées et liens absents par défaut des CV et lettres (« website » : site daté) */
+  hidden?: ContactLink['kind'][]
 }
 
 export interface Header {

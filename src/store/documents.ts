@@ -173,8 +173,12 @@ export const useDocs = create<DocsState>()(
         setState((s) => {
           const now = Date.now()
           const docs = { ...s.docs }
+          // coordonnées masquées ou réaffichées depuis le dernier enregistrement : reportées dans les documents
+          const before = s.watch.identity?.hidden ?? []
+          const after = identity.hidden ?? []
+          const vis = { hide: after.filter((k) => !before.includes(k)), show: before.filter((k) => !after.includes(k)) }
           for (const [id, d] of Object.entries(s.docs)) {
-            const n = applyIdentity(d, identity)
+            const n = applyIdentity(d, identity, false, vis)
             if (n !== d) docs[id] = { ...n, updatedAt: now }
           }
           return { docs, watch: { ...s.watch, identity, identityAt: now } }

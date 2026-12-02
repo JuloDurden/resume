@@ -15,6 +15,13 @@ export const IDENTITY_KEY: Record<ContactLink['kind'], keyof Identity> = {
   other: 'other',
 }
 
+/** Type de coordonnée proposé pour un ajout : une coordonnée de l'identité pas encore dans le document, affichée par défaut. */
+export function nextContactKind(id: Identity | undefined, present: ContactLink['kind'][]): ContactLink['kind'] {
+  const kinds = Object.keys(IDENTITY_KEY) as ContactLink['kind'][]
+  const free = kinds.filter((k) => !present.includes(k))
+  return free.find((k) => identityValue(id, k) && !id?.hidden?.includes(k)) ?? free.find((k) => !identityValue(id, k)) ?? 'info'
+}
+
 /** Valeur de l'identité pour un type de coordonnée (vide si non renseignée). */
 export const identityValue = (id: Identity | undefined, kind: ContactLink['kind']) => (id?.[IDENTITY_KEY[kind]] as string | undefined)?.trim() || undefined
 
@@ -38,10 +45,14 @@ export function identityFromDocs(docs: AnyDoc[]): Identity {
  * coordonnées présentes ou non) restent ceux du document ; seules les valeurs changent.
  * `fill` ajoute aussi les coordonnées absentes (nouveau document).
  */
-export function applyIdentity<T extends AnyDoc>(doc: T, id: Identity | undefined, fill = false): T {
+export function applyIdentity<T extends AnyDoc>(doc: T, id: Identity | undefined, fill = false, vis?: { hide: ContactLink['kind'][]; show: ContactLink['kind'][] }): T {
   if (!id) return doc
   let changed = false
-  const contacts = doc.header.contacts.map((c) => {
+  const hidden = id.hidden ?? []
+  // coordonnées masquées dans les Réglages : retirées des documents (seulement au moment où on les masque)
+  const kept = vis?.hide.length ? doc.header.contacts.filter((c) => !vis.hide.includes(c.kind)) : doc.header.contacts
+  if (kept.length !== doc.header.contacts.length) changed = true
+  const contacts = kept.map((c) => {
     const v = identityValue(id, c.kind)
     const label = c.kind === 'other' && id.otherLabel !== undefined ? id.otherLabel || undefined : c.label
     if ((v && v !== c.value) || label !== c.label) {
@@ -50,12 +61,16 @@ export function applyIdentity<T extends AnyDoc>(doc: T, id: Identity | undefined
     }
     return c
   })
-  if (fill) {
+  if (fill || vis?.show.length) {
     // rangement par défaut : coordonnées, puis information, puis liens
     const rowOf: Record<ContactLink['kind'], number> = { email: 0, phone: 0, location: 0, info: 1, linkedin: 2, github: 2, website: 2, other: 2 }
+    const rows = new Set(contacts.map((c) => c.row ?? 0))
     for (const kind of Object.keys(IDENTITY_KEY) as ContactLink['kind'][]) {
+      if (fill ? hidden.includes(kind) : !vis!.show.includes(kind)) continue
       const v = identityValue(id, kind)
       if (v && !contacts.some((c) => c.kind === kind)) {
+        // ligne des liens existante (ou la dernière) pour un lien réaffiché
+        if (!fill && !rows.has(rowOf[kind])) rowOf[kind] = Math.max(0, ...rows)
         contacts.push({ id: uid(), kind, value: v, row: rowOf[kind], ...(kind === 'other' && id.otherLabel ? { label: id.otherLabel } : {}) })
         changed = true
       }

@@ -29,4 +29,16 @@ describe('identité', () => {
   it('renvoie le même objet si rien ne change', () => {
     expect(applyIdentity(cv, { email: 'old@x.fr' })).toBe(cv)
   })
+  it('coordonnées masquées : absentes des nouveaux documents, retirées puis remises sur demande', async () => {
+    const { nextContactKind } = await import('../lib/identity')
+    const id = { email: 'j@x.fr', linkedin: 'in/j', github: 'gh/j', website: 'https://site', hidden: ['website' as const] }
+    const blank = { ...cv, header: { ...cv.header, contacts: [] } } as unknown as ResumeDoc
+    expect(applyIdentity(blank, id, true).header.contacts.map((c) => c.kind).sort()).toEqual(['email', 'github', 'linkedin'])
+    const withSite = applyIdentity(blank, { ...id, hidden: [] }, true)
+    expect(applyIdentity(withSite, id, false, { hide: ['website'], show: [] }).header.contacts.some((c) => c.kind === 'website')).toBe(false)
+    const back = applyIdentity(applyIdentity(withSite, id, false, { hide: ['website'], show: [] }), { ...id, hidden: [] }, false, { hide: [], show: ['website'] })
+    expect(back.header.contacts.find((c) => c.kind === 'website')).toMatchObject({ value: 'https://site', row: 2 })
+    // nouvelle ligne : jamais le site masqué
+    expect(nextContactKind(id, ['email', 'linkedin', 'github'])).not.toBe('website')
+  })
 })

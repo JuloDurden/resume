@@ -1,8 +1,8 @@
 // Réglages : sauvegarde GitHub, données, relances, interface.
 import { useRef, useState } from 'react'
-import { BellRing, Cloud, Database, Download, Monitor, Moon, Palette, Sun, Target, Upload, UserRound } from 'lucide-react'
+import { BellRing, Check, Cloud, EyeOff, Database, Download, Monitor, Moon, Palette, Sun, Target, Upload, UserRound } from 'lucide-react'
 import { useEffect } from 'react'
-import type { Identity } from '../types'
+import type { ContactLink, Identity } from '../types'
 import { identityFromDocs } from '../lib/identity'
 import { HomeInput } from './dashboard/MatchTools'
 import { MatchProfileModal } from './dashboard/MatchTools'
@@ -204,6 +204,17 @@ export function ThemeToggle() {
   )
 }
 
+const SHOW_KINDS: [ContactLink['kind'], string][] = [
+  ['email', 'Email'],
+  ['phone', 'Téléphone'],
+  ['location', 'Localisation'],
+  ['info', 'Information'],
+  ['linkedin', 'LinkedIn'],
+  ['github', 'GitHub'],
+  ['website', 'Site web'],
+  ['other', 'Autre lien'],
+]
+
 /** Identité : saisie une fois, reportée dans l'en-tête de tous les CV et lettres. */
 function IdentityPanel() {
   const saved = useDocs((s) => s.watch.identity)
@@ -214,7 +225,7 @@ function IdentityPanel() {
   const n = Object.keys(docs).length
   const dirty = JSON.stringify(v) !== JSON.stringify(saved ?? null)
   const save = () => {
-    const clean = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, typeof x === 'string' ? x.trim() || undefined : x])) as Identity
+    const clean = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, typeof x === 'string' ? x.trim() || undefined : Array.isArray(x) && !x.length ? undefined : x])) as Identity
     setIdentity(clean)
     toast.ok(`Identité enregistrée et reportée dans ${n} document(s)`)
   }
@@ -241,6 +252,19 @@ function IdentityPanel() {
         {f('other', 'Autre lien', 'https://…')}
         {f('otherLabel', 'Texte affiché pour l\'autre lien', 'Portfolio')}
       </div>
+      <Field label="Affichés sur les CV et lettres" hint="Décochez ce que vous ne voulez pas voir apparaître par défaut (par exemple un site daté). À l'enregistrement, les coordonnées décochées sont retirées de vos documents et les recochées y reviennent. Un document peut toujours en ajouter une à la main.">
+        <div className="id-show">
+          {SHOW_KINDS.map(([k, label]) => {
+            const on = !(v.hidden ?? []).includes(k)
+            const empty = !((v[k === 'info' ? 'info' : k] as string | undefined)?.trim())
+            return (
+              <button key={k} type="button" className={`id-chip${on ? ' on' : ''}`} disabled={empty} title={empty ? 'Non renseigné' : on ? 'Affiché : cliquer pour masquer' : 'Masqué : cliquer pour afficher'} onClick={() => set({ hidden: on ? [...(v.hidden ?? []), k] : (v.hidden ?? []).filter((x) => x !== k) })}>
+                {on ? <Check size={13} /> : <EyeOff size={13} />} {label}
+              </button>
+            )
+          })}
+        </div>
+      </Field>
       <div className="grid-2">
         <Field label="Photo">
           <PhotoInput value={v.photo} onChange={(x) => set({ photo: x })} />

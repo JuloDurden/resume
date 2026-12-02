@@ -5412,6 +5412,12 @@ button.followup-badge {
 .fuel-found button:hover { border-color: var(--brand-2); }
 .fuel-found button > span:nth-of-type(1) { flex: 1; }
 
+/* ---------- identité : coordonnées affichées par défaut ---------- */
+.id-show { display: flex; flex-wrap: wrap; gap: 6px; }
+.id-chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: transparent; font: inherit; font-size: 13px; color: var(--ink-3); cursor: pointer; text-decoration: line-through; }
+.id-chip.on { background: var(--brand-soft); border-color: transparent; color: var(--ink); text-decoration: none; }
+.id-chip:disabled { opacity: 0.45; cursor: default; text-decoration: none; }
+
 /* ---------- largeur des pages ---------- */
 :root[data-width='wide'] .dashboard { max-width: 1600px; }
 :root[data-width='full'] .dashboard { max-width: none; }

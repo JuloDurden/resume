@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp, Lock, Plus, Trash2 } from 'lucide-react'
 import { useDocs } from '../../store/documents'
-import { identityValue } from '../../lib/identity'
+import { identityValue, nextContactKind } from '../../lib/identity'
 import { openSettings } from '../SettingsModal'
 import { Toggle } from '../ui'
 import type { ContactLink, Header } from '../../types'
@@ -36,7 +36,8 @@ export function HeaderForm({ header, onChange, showPhoto = true }: { header: Hea
   const rows = toRows(header.contacts)
   const addTo = (ri: number) => {
     const r = rows.map((x) => [...x])
-    const kind: ContactLink['kind'] = ri > 0 && ri >= rows.length ? 'website' : 'info'
+    // une coordonnée pas encore présente (jamais une masquée dans les Réglages, comme le site web) ; à changer dans la liste
+    const kind = nextContactKind(identity, header.contacts.map((c) => c.kind))
     const c: ContactLink = { id: uid(), kind, value: identityValue(identity, kind) ?? '' }
     if (ri >= r.length) r.push([c])
     else r[ri].push(c)

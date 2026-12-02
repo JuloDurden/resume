@@ -2210,6 +2210,37 @@ h3 {
 .oc-doc:hover .thumb {
   box-shadow: 0 0 0 2px var(--brand-2);
 }
+.oc-doc-wrap {
+  position: relative;
+}
+.oc-doc-del {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: rgba(17, 24, 39, 0.75);
+  color: #fff;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.oc-doc-wrap:hover .oc-doc-del,
+.oc-doc-del:focus-visible {
+  opacity: 1;
+}
+.oc-doc-del:hover {
+  background: #b42318;
+}
+@media (hover: none) {
+  .oc-doc-del {
+    opacity: 1;
+  }
+}
 .oc-add {
   display: flex;
   flex-direction: column;
@@ -6182,6 +6213,20 @@ button.followup-badge {
 }
 .doc-cell {
   position: relative;
+}
+.doc-cell .cell-tools {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  display: flex;
+  gap: 4px;
+}
+.doc-cell .cell-tools .cell-eye {
+  position: static;
+}
+.doc-cell .cell-eye.danger:hover {
+  background: #b42318;
 }
 .doc-cell .cell-check,
 .doc-cell .cell-eye {

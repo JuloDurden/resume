@@ -27,6 +27,7 @@ import { OfferLogo } from '../editor/AtsPanel'
 import { useRomeDrawer } from '../RomeDrawer'
 import { Menu, MenuItem, Modal, Segmented, Select, confirmAction, toast } from '../ui'
 import { openPath } from './DocCard'
+import { useDocHover } from './DocsBrowser'
 
 type Filter = 'all' | Stage
 type View = 'cards' | 'columns' | 'stats'
@@ -189,6 +190,14 @@ function OfferRow({ offer, docs, resumes, onEdit, open, onOpen, narrow, mails, o
   const sent = offer.statusAt?.applied
   const status = offer.status ?? 'todo'
   const sortedDocs = [...docs].sort((a, b) => Number(b.kind === 'resume') - Number(a.kind === 'resume') || b.updatedAt - a.updatedAt)
+  // aperçu au survol, comme sur la page Documents
+  const docHover = useDocHover()
+  const removeDoc = (d: AnyDoc) => {
+    if (!confirmAction(`Supprimer « ${d.name} » ? Le document est supprimé, pas seulement détaché de la candidature.`)) return
+    docHover.hide()
+    useDocs.getState().remove(d.id)
+    toast.ok('Document supprimé')
+  }
 
   const createLetter = () => {
     const l: LetterDoc = newLetter(linkedCv?.templateId ?? 'epure', !linkedCv, linkedCv, docName(offer))
@@ -285,7 +294,7 @@ function OfferRow({ offer, docs, resumes, onEdit, open, onOpen, narrow, mails, o
         </button>
         <span className="or-docs">
           {sortedDocs.slice(0, 3).map((d) => (
-            <button key={d.id} className={`or-doc ${d.kind}`} onClick={() => navigate(openPath(d))} title={d.name}>
+            <button key={d.id} className={`or-doc ${d.kind}`} onClick={() => navigate(openPath(d))} {...docHover.bind(d)}>
               {d.kind === 'resume' ? 'CV' : 'Lettre'}
             </button>
           ))}
@@ -539,10 +548,15 @@ function OfferRow({ offer, docs, resumes, onEdit, open, onOpen, narrow, mails, o
               <section>
                 <div className="oc-docs">
                   {sortedDocs.map((d) => (
-                    <button key={d.id} className="oc-doc" onClick={() => navigate(openPath(d))} title={d.name}>
-                      <DocThumb doc={d} width={86} />
-                      <span className={`kind-badge ${d.kind}`}>{d.kind === 'resume' ? 'CV' : 'Lettre'}</span>
-                    </button>
+                    <div key={d.id} className="oc-doc-wrap">
+                      <button className="oc-doc" onClick={() => navigate(openPath(d))} {...docHover.bind(d)}>
+                        <DocThumb doc={d} width={86} />
+                        <span className={`kind-badge ${d.kind}`}>{d.kind === 'resume' ? 'CV' : 'Lettre'}</span>
+                      </button>
+                      <button className="oc-doc-del" onClick={() => removeDoc(d)} title={`Supprimer ${d.name}`} aria-label={`Supprimer ${d.name}`}>
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
                   ))}
                 </div>
                 <Menu
@@ -623,6 +637,7 @@ function OfferRow({ offer, docs, resumes, onEdit, open, onOpen, narrow, mails, o
       {analysing && <CompanyAnalysisModal offer={offer} onClose={() => setAnalysing(false)} />}
       {ivPlan && <InterviewPlanner offer={offer} addNext={ivPlan === 'add'} onClose={() => setIvPlan(false)} />}
       {reportFor && <InterviewReport offer={offer} slotId={reportFor} onClose={() => setReportFor(null)} onNext={() => setIvPlan('add')} />}
+      {docHover.node}
     </article>
   )
 }

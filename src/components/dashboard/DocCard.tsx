@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Bookmark, BookmarkMinus, Briefcase, Copy, FileJson, FilePlus2, MoreVertical, Pencil, Trash2 } from 'lucide-react'
+import { Bookmark, BookmarkMinus, Briefcase, Copy, FileJson, FilePlus2, MoreVertical, Pencil } from 'lucide-react'
 import type { AnyDoc } from '../../types'
 import { useDocs } from '../../store/documents'
 import { docTitle } from '../../lib/offers'
 import { download, offersOf, safeFileName, toJson } from '../../lib/export'
 import { DocThumb } from '../DocThumb'
 import { OfferLogo } from '../editor/AtsPanel'
-import { Menu, MenuItem, Modal, Select, confirmAction, toast } from '../ui'
+import { Menu, MenuItem, Modal, Select, toast } from '../ui'
 
 const fmt = (t: number) => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 
@@ -53,7 +53,7 @@ export function LinkOfferModal({ doc, onClose }: { doc: AnyDoc; onClose: () => v
 export function DocCard({ doc, width = 210, compact }: { doc: AnyDoc; width?: number; compact?: boolean }) {
   const navigate = useNavigate()
   const offer = useDocs((s) => (doc.offerId ? s.offers[doc.offerId] : undefined))
-  const { remove, duplicate, update } = useDocs.getState()
+  const { duplicate, update } = useDocs.getState()
   const [linking, setLinking] = useState(false)
   const { title, company } = docTitle(doc, offer)
   return (
@@ -153,16 +153,6 @@ export function DocCard({ doc, width = 210, compact }: { doc: AnyDoc; width?: nu
                 }}
               >
                 Exporter en JSON
-              </MenuItem>
-              <MenuItem
-                danger
-                icon={<Trash2 size={14} />}
-                onClick={() => {
-                  close()
-                  if (confirmAction(`Supprimer définitivement « ${doc.name} » ?`)) remove(doc.id)
-                }}
-              >
-                Supprimer
               </MenuItem>
             </>
           )}

@@ -57,6 +57,30 @@ export function DocPreviewModal({ doc, onClose }: { doc: AnyDoc; onClose: () => 
   )
 }
 
+/** Aperçu au survol, réutilisable ailleurs (cartes de candidature) : handlers à poser sur l'élément, et l'aperçu à afficher. */
+export function useDocHover() {
+  const [hover, setHover] = useState<{ doc: AnyDoc; rect: DOMRect } | null>(null)
+  const timer = useRef(0)
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+  const bind = (d: AnyDoc) => ({
+    onMouseEnter: (e: React.MouseEvent<HTMLElement>) => {
+      if (!matchMedia('(hover: hover)').matches) return
+      const el = e.currentTarget
+      window.clearTimeout(timer.current)
+      timer.current = window.setTimeout(() => setHover({ doc: d, rect: el.getBoundingClientRect() }), 350)
+    },
+    onMouseLeave: () => {
+      window.clearTimeout(timer.current)
+      setHover(null)
+    },
+  })
+  const hide = () => {
+    window.clearTimeout(timer.current)
+    setHover(null)
+  }
+  return { bind, hide, node: hover ? <HoverPreview doc={hover.doc} rect={hover.rect} /> : null }
+}
+
 /** Grande miniature au survol d'une carte (après un court délai). */
 function HoverPreview({ doc, rect }: { doc: AnyDoc; rect: DOMRect }) {
   const W = 360
@@ -316,9 +340,14 @@ export function DocsBrowser({ docs, left }: { docs: AnyDoc[]; left?: React.React
           }}
         >
           <input type="checkbox" className="cell-check" checked={sel.has(d.id)} onChange={() => {}} onClick={(e) => toggle(d.id, e.shiftKey)} aria-label={`Sélectionner ${d.name}`} />
-          <button className="cell-eye" onClick={() => setPreview(d)} title="Aperçu" aria-label={`Aperçu de ${d.name}`}>
-            <Eye size={14} />
-          </button>
+          <span className="cell-tools">
+            <button className="cell-eye" onClick={() => setPreview(d)} title="Aperçu" aria-label={`Aperçu de ${d.name}`}>
+              <Eye size={14} />
+            </button>
+            <button className="cell-eye danger" onClick={() => del([d])} title="Supprimer" aria-label={`Supprimer ${d.name}`}>
+              <Trash2 size={14} />
+            </button>
+          </span>
           {groupBy === 'profile' && (
             <span className="cell-classify">
               <ClassifyMenu d={d} />

@@ -4,6 +4,7 @@ import { ChevronRight, ExternalLink, Search, Star, X } from 'lucide-react'
 import type { MatchProfile, ResumeDoc } from '../../types'
 import { experiencePool, fmtYears } from '../../lib/tracks'
 import { useDocs } from '../../store/documents'
+import { useFeed } from '../../store/feed'
 import { genderForm, loadFiche, loadRomeIndex, normalize, searchRome, type RomeFiche, type RomeIndex } from '../../lib/rome'
 import {
   THEMES,
@@ -12,6 +13,7 @@ import {
   coverage,
   loadRomeSkills,
   makeCovers,
+  titleKey,
   rankJobs,
   fitLevel,
   type Exercised,
@@ -40,15 +42,17 @@ export function shortTitle(t: string) {
     .trim()
 }
 
-// intitulé visé → code ROME : intitulé court exact d'abord (ceux ajoutés depuis l'app), sinon recherche
+// intitulé visé → code ROME : intitulé court exact (ceux ajoutés depuis l'app), sinon ROMEO (IA de France Travail, via la veille), sinon recherche
 const exactCache = new WeakMap<RomeIndex, Map<string, string>>()
+let romeoMap: Record<string, { c: string; l: string; s: number }[]> = {}
 export function targetCode(ix: RomeIndex, t: string): string | undefined {
   let m = exactCache.get(ix)
   if (!m) {
     m = new Map(Object.entries(ix.metiers).map(([c, x]) => [normalize(shortTitle(x)), c]))
     exactCache.set(ix, m)
   }
-  return m.get(normalize(t)) ?? searchRome(ix, t, 1)[0]?.code
+  const best = romeoMap[titleKey(t)]?.[0]
+  return m.get(normalize(t)) ?? (best && best.s >= 0.5 && ix.metiers[best.c] ? best.c : undefined) ?? searchRome(ix, t, 1)[0]?.code
 }
 
 const pctColor = (p: number) => (p >= 30 ? '#2f8a4c' : p >= 15 ? '#c2770c' : '#a3abb5')
@@ -98,6 +102,9 @@ export function usePendingSkills() {
 }
 
 export function MetiersView() {
+  // propositions de ROMEO reçues avec la veille : servent à reconnaître les métiers visés écrits librement
+  const romeo = useFeed((s) => s.feed?.romeo?.map)
+  romeoMap = romeo ?? {}
   const [tab, setTab] = useState<Tab>(() => {
     const v = localStorage.getItem('resume-metiers-tab')
     return v === 'jobs' || v === 'skills' ? v : v === 'targets' ? 'jobs' : 'radar'
@@ -164,7 +171,8 @@ function RadarTab({ sk, ix, pending, openSkills, start, onStartUsed }: { sk: Rom
   // compétences du profil, libellés équivalents compris (France Travail écrit souvent la même chose de plusieurs façons)
   const covers = useMemo(() => makeCovers(sk, [...have]), [sk, have])
   const targets = useMemo(() => (profile?.tracks ?? []).flatMap((t) => t.targets), [profile])
-  const targetCodes = useMemo(() => new Set(targets.map((t) => targetCode(ix, t)).filter(Boolean) as string[]), [targets, ix])
+  const romeoTick = useFeed((s) => s.feed?.romeo?.at)
+  const targetCodes = useMemo(() => new Set(targets.map((t) => targetCode(ix, t)).filter(Boolean) as string[]), [targets, ix, romeoTick]) // eslint-disable-line react-hooks/exhaustive-deps
   const [trail, setTrail] = useState<string[]>(() => {
     if (start && sk.metiers[start]) return [start]
     const saved = localStorage.getItem('resume-radar-center')
@@ -980,7 +988,8 @@ function MyJobsTab({ sk, ix, onRadar }: { sk: RomeSkills; ix: RomeIndex; onRadar
   const best = useMemo(() => ranks.find((r) => !r.same)?.score ?? ranks[0]?.score ?? 1, [ranks])
   const tracks = profile?.tracks ?? []
   const codeOf = (t: string) => targetCode(ix, t)
-  const visees = useMemo(() => new Set(tracks.flatMap((t) => t.targets.map(codeOf)).filter(Boolean) as string[]), [tracks, ix]) // eslint-disable-line react-hooks/exhaustive-deps
+  const romeoTick = useFeed((s) => s.feed?.romeo?.at)
+  const visees = useMemo(() => new Set(tracks.flatMap((t) => t.targets.map(codeOf)).filter(Boolean) as string[]), [tracks, ix, romeoTick]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const [openVis, setOpenVis] = useStored('resume-mm-vis', true)
   const [closed, setClosed] = useStored<Record<string, boolean>>('resume-mm-tracks', {})

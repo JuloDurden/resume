@@ -48,7 +48,7 @@ function salaryLog(items) {
 }
 
 async function save(status, items) {
-  const feed = { updatedAt: new Date().toISOString(), status, errors, notes, alerts: alerts.length, sources, salaryLog: salaryLog(items), replies, fuel, lbb, items }
+  const feed = { updatedAt: new Date().toISOString(), status, errors, notes, alerts: alerts.length, sources, salaryLog: salaryLog(items), replies, fuel, lbb, romeo, items }
   await writeFile('data/feed.json', JSON.stringify(feed, null, 1) + '\n')
   console.log(`${status} : ${items.length} annonce(s), ${errors.length} erreur(s)`)
   for (const e of [...notes, ...errors]) console.log(' -', e)
@@ -680,6 +680,29 @@ async function inspect(i) {
 }
 // les annonces retirées ne restent que si elles sont en favori ou en candidature (signalées « expirée »)
 for (let k = items.length - 1; k >= 0; k--) if (items[k].closed && !marked(items[k].id)) items.splice(k, 1)
+
+// ROMEO : métier ROME des métiers visés (pour l'application) et des annonces (filtre « Mes métiers »)
+let romeo = prev.romeo
+try {
+  const { readRomeo, titleKey } = await import('./romeo.mjs')
+  const targets = (watch.profile?.tracks ?? []).flatMap((t) => t.targets ?? [])
+  romeo = await readRomeo({ titles: [...targets, ...items.map((i) => i.title)], prev: prev.romeo })
+  if (romeo?.map) {
+    // on ne garde que les intitulés encore utiles
+    const keep = new Set([...targets, ...items.map((i) => i.title)].map(titleKey))
+    romeo = { ...romeo, map: Object.fromEntries(Object.entries(romeo.map).filter(([k]) => keep.has(k))) }
+    for (const i of items) {
+      const best = romeo.map[titleKey(i.title)]?.[0]
+      if (!i.rome && best && best.s >= 0.6) {
+        i.rome = best.c
+        i.romeLabel = best.l
+      }
+    }
+  }
+  if (romeo?.error && romeo.error !== prev.romeo?.error) errors.push(romeo.error)
+} catch (e) {
+  notes.push(`ROMEO indisponible : ${e.message}`)
+}
 
 // en erreur seulement si aucune source n'a répondu
 await save(errors.length && !fetched && !notes.some((n) => n.includes('déjà lu')) ? 'error' : 'ok', items)

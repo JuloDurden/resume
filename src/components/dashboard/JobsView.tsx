@@ -1268,9 +1268,11 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
     }
     return c
   }, [gitems, watch.marks, matches]) // eslint-disable-line react-hooks/exhaustive-deps
+  // métiers visés et suggérés (page Métiers) : les annonces rattachées à l'un d'eux (ROME de l'annonce, ou ROMEO)
+  const myRomes = new Set((watch.profile?.lbbRomes ?? []).map((r) => r.code))
   const filtered = gitems.filter((i) => {
     if (tabOf(i.id) !== filter) return false
-    if (alert !== 'all' && !i.alerts.includes(alert)) return false
+    if (alert === 'metiers' ? !(i.rome && myRomes.has(i.rome)) : alert !== 'all' && !i.alerts.includes(alert)) return false
     if (nq && !`${i.title} ${i.company ?? ''} ${i.location ?? ''}`.toLowerCase().includes(nq)) return false
     return true
   })
@@ -1445,6 +1447,7 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
               </div>
               <select className="input select alert-select" value={alert} onChange={(e) => setAlert(e.target.value)} title="Filtrer par alerte">
                 <option value="all">Toutes les alertes</option>
+                {myRomes.size > 0 && <option value="metiers">★ Mes métiers (visés et suggérés)</option>}
                 {gitems.some((i) => i.alerts.includes('email')) && <option value="email">Alertes email</option>}
                 {watch.alerts.map((a) => (
                   <option key={a.id} value={a.id}>

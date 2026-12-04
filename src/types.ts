@@ -679,6 +679,8 @@ export interface Feed {
   /** prix moyen du carburant autour de l'adresse de départ des trajets */
   /** La Bonne Boîte : entreprises à fort potentiel d'embauche pour les métiers de lbbRomes */
   lbb?: { at: string; romes: string[]; km: number; error?: string; items: LbbCompany[] }
+  /** ROMEO : métiers ROME proposés pour chaque intitulé (clé : titleKey), c = code, l = libellé, s = score 0-1 */
+  romeo?: { at: string; error?: string; map: Record<string, { c: string; l: string; s: number }[]> }
   fuel?: { at: number; maj?: string; n: number; near: { lat: number; lon: number }; prices: { gazole: number; sp95: number; e10: number } }
   items: FeedItem[]
 }

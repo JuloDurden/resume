@@ -594,3 +594,13 @@ export function fitLevel(score: number, best: number): { label: 'Très bon' | 'B
   const ratio = best ? Math.min(1, score / best) : 0
   return ratio >= 0.7 ? { label: 'Très bon', color: '#2f8a4c', ratio } : ratio >= 0.4 ? { label: 'Bon', color: '#3a7bd5', ratio } : { label: 'Correct', color: '#c2770c', ratio }
 }
+
+/** Clé d'un intitulé pour ROMEO (identique à veille/romeo.mjs). */
+export const titleKey = (t: string) =>
+  String(t ?? '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .slice(0, 120)

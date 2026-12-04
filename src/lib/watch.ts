@@ -8,6 +8,7 @@ import repliesScript from '../../veille/replies.mjs?raw'
 import careerScript from '../../veille/career.mjs?raw'
 import browserScript from '../../veille/browser.mjs?raw'
 import lbbScript from '../../veille/lbb.mjs?raw'
+import romeoScript from '../../veille/romeo.mjs?raw'
 
 /** Types de contrat de l'API France Travail. */
 export const CONTRACTS: { value: string; label: string }[] = [
@@ -108,6 +109,7 @@ const FILES: [string, string][] = [
   ['veille/career.mjs', careerScript],
   ['veille/browser.mjs', browserScript],
   ['veille/lbb.mjs', lbbScript],
+  ['veille/romeo.mjs', romeoScript],
   ['.github/workflows/veille.yml', workflow],
 ]
 

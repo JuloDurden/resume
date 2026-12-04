@@ -45,6 +45,7 @@ export function shortTitle(t: string) {
 // intitulé visé → code ROME : intitulé court exact (ceux ajoutés depuis l'app), sinon ROMEO (IA de France Travail, via la veille), sinon recherche
 const exactCache = new WeakMap<RomeIndex, Map<string, string>>()
 let romeoMap: Record<string, { c: string; l: string; s: number }[]> = {}
+let chosenMap: Record<string, string> = {}
 export function targetCode(ix: RomeIndex, t: string): string | undefined {
   let m = exactCache.get(ix)
   if (!m) {
@@ -52,6 +53,8 @@ export function targetCode(ix: RomeIndex, t: string): string | undefined {
     exactCache.set(ix, m)
   }
   const best = romeoMap[titleKey(t)]?.[0]
+  const chosen = chosenMap[titleKey(t)]
+  if (chosen && ix.metiers[chosen]) return chosen
   return m.get(normalize(t)) ?? (best && best.s >= 0.5 && ix.metiers[best.c] ? best.c : undefined) ?? searchRome(ix, t, 1)[0]?.code
 }
 
@@ -105,6 +108,8 @@ export function MetiersView() {
   // propositions de ROMEO reçues avec la veille : servent à reconnaître les métiers visés écrits librement
   const romeo = useFeed((s) => s.feed?.romeo?.map)
   romeoMap = romeo ?? {}
+  // corrections faites dans Mes métiers : prioritaires sur ROMEO
+  chosenMap = useDocs((s) => s.watch.profile?.targetRome) ?? {}
   const [tab, setTab] = useState<Tab>(() => {
     const v = localStorage.getItem('resume-metiers-tab')
     return v === 'jobs' || v === 'skills' ? v : v === 'targets' ? 'jobs' : 'radar'
@@ -172,7 +177,7 @@ function RadarTab({ sk, ix, pending, openSkills, start, onStartUsed }: { sk: Rom
   const covers = useMemo(() => makeCovers(sk, [...have]), [sk, have])
   const targets = useMemo(() => (profile?.tracks ?? []).flatMap((t) => t.targets), [profile])
   const romeoTick = useFeed((s) => s.feed?.romeo?.at)
-  const targetCodes = useMemo(() => new Set(targets.map((t) => targetCode(ix, t)).filter(Boolean) as string[]), [targets, ix, romeoTick]) // eslint-disable-line react-hooks/exhaustive-deps
+  const targetCodes = useMemo(() => new Set(targets.map((t) => targetCode(ix, t)).filter(Boolean) as string[]), [targets, ix, romeoTick, profile?.targetRome]) // eslint-disable-line react-hooks/exhaustive-deps
   const [trail, setTrail] = useState<string[]>(() => {
     if (start && sk.metiers[start]) return [start]
     const saved = localStorage.getItem('resume-radar-center')
@@ -989,7 +994,7 @@ function MyJobsTab({ sk, ix, onRadar }: { sk: RomeSkills; ix: RomeIndex; onRadar
   const tracks = profile?.tracks ?? []
   const codeOf = (t: string) => targetCode(ix, t)
   const romeoTick = useFeed((s) => s.feed?.romeo?.at)
-  const visees = useMemo(() => new Set(tracks.flatMap((t) => t.targets.map(codeOf)).filter(Boolean) as string[]), [tracks, ix, romeoTick]) // eslint-disable-line react-hooks/exhaustive-deps
+  const visees = useMemo(() => new Set(tracks.flatMap((t) => t.targets.map(codeOf)).filter(Boolean) as string[]), [tracks, ix, romeoTick, profile?.targetRome]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const [openVis, setOpenVis] = useStored('resume-mm-vis', true)
   const [closed, setClosed] = useStored<Record<string, boolean>>('resume-mm-tracks', {})
@@ -998,6 +1003,14 @@ function MyJobsTab({ sk, ix, onRadar }: { sk: RomeSkills; ix: RomeIndex; onRadar
   const [hideExp, setHideExp] = useStored('resume-mm-hide-exp', false)
   const [open, setOpen] = useState<string | null>(null)
   const [adding, setAdding] = useState<string | null>(null)
+  const [fixing, setFixing] = useState<string | null>(null)
+  const [fq, setFq] = useState('')
+  const fixHits = fixing && fq.trim().length >= 3 ? searchRome(ix, fq, 6) : []
+  const choose = (target: string, code: string) => {
+    update((p) => ({ ...p, targetRome: { ...(p.targetRome ?? {}), [titleKey(target)]: code } }))
+    setFixing(null)
+    setFq('')
+  }
   const [q, setQ] = useState('')
 
   const addTarget = (trackId: string, name: string) =>
@@ -1149,6 +1162,35 @@ function MyJobsTab({ sk, ix, onRadar }: { sk: RomeSkills; ix: RomeIndex; onRadar
                               <Star size={15} fill="currentColor" />
                             </button>
                           </div>
+                          {(!code || normalize(shortTitle(ix.metiers[code])) !== normalize(x)) && (
+                          <div className="mm-card-rome">
+                            {code && <span title={`Métier France Travail retenu pour « ${x} »`}>→ {shortTitle(ix.metiers[code])}</span>}
+                            <button
+                              className="link small"
+                              onClick={() => {
+                                setFixing(fixing === `${t.id}|${x}` ? null : `${t.id}|${x}`)
+                                setFq('')
+                              }}
+                            >
+                              {code ? 'corriger' : 'choisir le métier'}
+                            </button>
+                          </div>
+                          )}
+                          {fixing === `${t.id}|${x}` && (
+                            <div className="mm-search mm-fix">
+                              <input autoFocus value={fq} onChange={(e) => setFq(e.target.value)} placeholder="Bon métier (ex. responsable production informatique)" aria-label="Bon métier" />
+                              {fixHits.length > 0 && (
+                                <div className="rd-hits">
+                                  {fixHits.map((h) => (
+                                    <button key={h.code} onClick={() => choose(x, h.code)}>
+                                      <strong>{shortTitle(h.intitule)}</strong>
+                                      {h.matches[0] && <span>{h.matches.slice(0, 2).join(' · ')}</span>}
+                                    </button>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          )}
                           <div className="mm-card-bottom">
                             <Bar r={r} />
                             <small>{why(r)}</small>

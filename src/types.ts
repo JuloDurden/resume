@@ -580,6 +580,8 @@ export interface MatchProfile {
   skillProfile?: { have: string[]; done: string[] }
   /** métiers (visés et suggérés) dont la veille cherche les entreprises qui recrutent (La Bonne Boîte) */
   lbbRomes?: { code: string; label: string }[]
+  /** métier ROME choisi pour un métier visé écrit librement (clé : titleKey de l'intitulé), prioritaire sur ROMEO */
+  targetRome?: Record<string, string>
 }
 
 export interface MatchTrack {

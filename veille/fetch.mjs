@@ -2,7 +2,7 @@
 // gratuites et écrit les annonces dans data/feed.json.
 //  - Choisir le Service Public (données ouvertes data.gouv.fr, sans clé) : offres de la fonction publique
 //  - Jooble (agrégateur, clé gratuite sur demande) : secret JOOBLE_KEY
-//  - France Travail « Offres d'emploi v2 » (accès sur demande) : secrets FT_CLIENT_ID et FT_CLIENT_SECRET
+//  - France Travail : secrets FT_CLIENT_ID et FT_CLIENT_SECRET (La Bonne Boîte, ROMEO ; « Offres d'emploi v2 » seulement avec FT_OFFRES=1)
 //  - Alertes emploi reçues dans Gmail (LinkedIn, Hellowork, Indeed, APEC...) : secrets GMAIL_USER et
 //    GMAIL_APP_PASSWORD, lecture seule (veille/mail.mjs, modules imapflow et mailparser)
 // Puis vérifie que les annonces existent toujours et retire celles qui ont été supprimées.
@@ -447,7 +447,8 @@ else {
       }
       await sleep(400)
     }
-  if (process.env.FT_CLIENT_ID && process.env.FT_CLIENT_SECRET) {
+  // l'API « Offres d'emploi v2 » est réservée aux entreprises et collectivités : seulement si FT_OFFRES=1
+  if (process.env.FT_CLIENT_ID && process.env.FT_CLIENT_SECRET && process.env.FT_OFFRES === '1') {
     try {
       const tk = await ftToken()
       for (const a of alerts) {

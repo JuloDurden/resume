@@ -578,6 +578,8 @@ export interface MatchProfile {
   experiences?: Record<string, ExperienceLink>
   /** profil de compétences (libellés ROME) : validées, et puces des CV déjà traitées (validées ou écartées) */
   skillProfile?: { have: string[]; done: string[] }
+  /** métiers (visés et suggérés) dont la veille cherche les entreprises qui recrutent (La Bonne Boîte) */
+  lbbRomes?: { code: string; label: string }[]
 }
 
 export interface MatchTrack {
@@ -646,6 +648,22 @@ export interface FeedItem {
   description?: string
 }
 
+export interface LbbCompany {
+  siret: string
+  name: string
+  naf?: string
+  nafLabel?: string
+  /** métiers pour lesquels l'entreprise recrute probablement */
+  romes: string[]
+  lat: number
+  lon: number
+  city?: string
+  /** potentiel d'embauche, 0 à 100 */
+  potential: number
+  high: boolean
+  size?: string
+}
+
 export interface Feed {
   updatedAt: string
   status: 'ok' | 'error'
@@ -659,6 +677,8 @@ export interface Feed {
   /** emails de candidature lus dans Gmail : réponses des employeurs et relances envoyées */
   replies?: MailReply[]
   /** prix moyen du carburant autour de l'adresse de départ des trajets */
+  /** La Bonne Boîte : entreprises à fort potentiel d'embauche pour les métiers de lbbRomes */
+  lbb?: { at: string; romes: string[]; km: number; error?: string; items: LbbCompany[] }
   fuel?: { at: number; maj?: string; n: number; near: { lat: number; lon: number }; prices: { gazole: number; sp95: number; e10: number } }
   items: FeedItem[]
 }

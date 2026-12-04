@@ -7585,3 +7585,10 @@ select.rc-kind {
   .mm-row-main { grid-template-columns: 26px minmax(0, 1fr) auto; }
   .mm-row-main .mm-fit, .mm-row-main .mm-why { display: none; }
 }
+
+/* La Bonne Boîte : entreprises qui recrutent probablement pour mes métiers */
+.pin.hiring span { box-shadow: 0 0 0 3px #2f8a4c, 0 1px 3px rgba(0, 0, 0, 0.3); }
+.cmap-hiring { color: #2f8a4c; font-weight: 600; }
+.cmap-hire { display: flex; flex-direction: column; gap: 3px; border-left: 3px solid #2f8a4c; background: #e8f4ec; border-radius: 6px; padding: 8px 10px; margin: 8px 0; font-size: 13px; color: #14532d; }
+.cmap-hire .muted { color: #3f6b4e; }
+:root[data-theme='dark'] .cmap-hire { background: rgba(47, 138, 76, 0.15); color: #b8e3c6; }

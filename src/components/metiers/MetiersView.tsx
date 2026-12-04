@@ -1003,6 +1003,19 @@ function MyJobsTab({ sk, ix, onRadar }: { sk: RomeSkills; ix: RomeIndex; onRadar
   const count = (k: string) => levels.filter((x) => x === k).length
   const summary = `${levels.length} métier${levels.length > 1 ? 's' : ''}${levels.length ? ' · ' + (['Très bon', 'Bon', 'Correct'] as const).filter((k) => count(k)).map((k) => `${count(k)} ${k.toLowerCase()}`).join(', ') : ''}`
 
+  // métiers dont la veille cherche les entreprises qui recrutent (La Bonne Boîte) : les visés, puis les meilleures suggestions
+  useEffect(() => {
+    if (!ranks.length) return
+    const want = [...visees].filter((c) => sk.metiers[c])
+    for (const r of ranks) {
+      if (want.length >= Math.max(12, visees.size)) break
+      if (!visees.has(r.code) && want.length < visees.size + 6) want.push(r.code)
+    }
+    const cur = (profile?.lbbRomes ?? []).map((x) => x.code)
+    if (want.length && want.join(',') !== cur.join(','))
+      update((p) => ({ ...p, lbbRomes: want.map((code) => ({ code, label: shortTitle(ix.metiers[code] ?? code) })) }))
+  }, [ranks, visees]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const suggestions = ranks.filter((r) => !visees.has(r.code) && !(hideExp && r.same) && (sect === null || (sk.ms[r.code] ?? []).includes(sect))).slice(0, n)
   const secteurs = (c: string) => (sk.ms[c] ?? []).slice(0, 2).map((i) => sk.secteurs[i]).join(' · ')
   const hits = adding && q.trim().length >= 3 ? searchRome(ix, q, 6) : []

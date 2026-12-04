@@ -60,6 +60,8 @@ interface Item {
   offers: Offer[]
   /** position approchée (centre de la commune) */
   approx?: boolean
+  /** La Bonne Boîte : recrute probablement pour ces métiers (potentiel d'embauche 0-100) */
+  hiring?: { potential: number; high: boolean; jobs: string[] }
 }
 
 const KIND_LABEL: Record<Kind, string> = { offer: 'Candidature', follow: 'Suivie', found: 'Découverte', no: 'Pas intéressé' }
@@ -113,6 +115,8 @@ export function CompanyMap({ switcher }: { switcher?: React.ReactNode } = {}) {
   const [kinds, setKinds] = useLocal<Kind[]>('resume-map-kinds', ['offer', 'follow', 'found'])
   const [panel, setPanel] = useLocal('resume-map-panel', true)
   const [showFilters, setShowFilters] = useLocal('resume-map-filters-open', false)
+  const [onlyHiring, setOnlyHiring] = useLocal('resume-map-hiring', false)
+  const lbb = useFeed((s) => s.feed?.lbb)
   const [pages, setPages] = useState(2)
   const [q, setQ] = useState('')
   const [found, setFound] = useState<Map<string, Place & { sector: string }>>(new Map())
@@ -129,12 +133,13 @@ export function CompanyMap({ switcher }: { switcher?: React.ReactNode } = {}) {
   const defRadius = Math.min(profile?.maxKm ?? 30, MAX_RADIUS)
   const DEF_KINDS: Kind[] = ['offer', 'follow', 'found']
   // filtres modifiés par rapport aux réglages par défaut
-  const changed = [radius !== defRadius, kinds.length !== DEF_KINDS.length || DEF_KINDS.some((k) => !kinds.includes(k)), off.some((s) => sectors.includes(s)), minSize !== 11].filter(Boolean).length
+  const changed = [onlyHiring, radius !== defRadius, kinds.length !== DEF_KINDS.length || DEF_KINDS.some((k) => !kinds.includes(k)), off.some((s) => sectors.includes(s)), minSize !== 11].filter(Boolean).length
   const resetFilters = () => {
     setRadius(defRadius)
     setKinds(DEF_KINDS)
     setOff([])
     setMinSize(11)
+    setOnlyHiring(false)
   }
 
   /* ---------- secteurs proposés au premier passage, d'après les candidatures ---------- */
@@ -249,10 +254,33 @@ export function CompanyMap({ switcher }: { switcher?: React.ReactNode } = {}) {
     const taken = new Set(out.map((it) => it.company?.siren ?? it.place?.siren).filter(Boolean))
     for (const p of all) {
       if (taken.has(p.siren) || out.some((it) => sameCompany(it.name, p.name))) continue
+      taken.add(p.siren)
       out.push(mk({ key: `f:${p.siren}`, name: p.name, lat: p.lat, lon: p.lon, kind: 'found', sector: p.sector || undefined, size: p.size, place: p, offers: [] }))
     }
+    // La Bonne Boîte : entreprises qui recrutent probablement pour les métiers visés et suggérés
+    const jobName = new Map((profile?.lbbRomes ?? []).map((r) => [r.code, r.label]))
+    const hiring = new Map<string, NonNullable<Item['hiring']> & { c: NonNullable<typeof lbb>['items'][number] }>()
+    for (const c of lbb?.items ?? []) {
+      const siren = c.siret.slice(0, 9)
+      const cur = hiring.get(siren)
+      const jobs = c.romes.map((r) => jobName.get(r) ?? r)
+      if (cur) {
+        cur.potential = Math.max(cur.potential, c.potential)
+        cur.high ||= c.high
+        for (const j of jobs) if (!cur.jobs.includes(j)) cur.jobs.push(j)
+      } else hiring.set(siren, { potential: c.potential, high: c.high, jobs, c })
+    }
+    for (const it of out) {
+      const h = hiring.get(it.company?.siren ?? it.place?.siren ?? '')
+      if (h) it.hiring = { potential: h.potential, high: h.high, jobs: h.jobs }
+    }
+    for (const [siren, h] of hiring) {
+      if (taken.has(siren) || out.some((it) => sameCompany(it.name, h.c.name))) continue
+      const place: Place = { siren, name: h.c.name, naf: h.c.naf ?? '', lat: h.c.lat, lon: h.c.lon, city: h.c.city, sites: 1 }
+      out.push(mk({ key: `f:${siren}`, name: h.c.name, lat: h.c.lat, lon: h.c.lon, kind: 'found', sector: h.c.nafLabel, size: h.c.size, place, offers: [], hiring: { potential: h.potential, high: h.high, jobs: h.jobs } }))
+    }
     return out
-  }, [companies, found, extra, offers, sectors, home]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [companies, found, extra, offers, sectors, home, lbb, profile?.lbbRomes]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const needle = q.trim().toLowerCase()
   const visible = useMemo(
@@ -260,14 +288,16 @@ export function CompanyMap({ switcher }: { switcher?: React.ReactNode } = {}) {
       items.filter((it) => {
         if (!kinds.includes(it.kind)) return false
         if (needle && !it.name.toLowerCase().includes(needle) && !(it.place?.city ?? '').toLowerCase().includes(needle)) return false
+        if (onlyHiring && !it.hiring) return false
         if (it.kind === 'found') {
           if (it.dist > radius) return false
+          if (it.hiring) return true
           if (it.sector && !active.includes(it.sector) && !extra.some((p) => p.siren === it.place?.siren)) return false
           if (minSize && rankOf(it) < minSize) return false
         }
         return true
       }),
-    [items, kinds, needle, radius, activeKey, minSize, extra], // eslint-disable-line react-hooks/exhaustive-deps
+    [items, kinds, needle, radius, activeKey, minSize, extra, onlyHiring], // eslint-disable-line react-hooks/exhaustive-deps
   )
   const inView = useMemo(() => {
     const order: Record<Kind, number> = { offer: 0, follow: 1, found: 2, no: 3 }
@@ -368,7 +398,7 @@ export function CompanyMap({ switcher }: { switcher?: React.ReactNode } = {}) {
     const clustered: L.Marker[] = []
     for (const it of visible) {
       const mk = L.marker([it.lat, it.lon], {
-        icon: L.divIcon({ className: `pin pin-${it.kind}${it.approx ? ' approx' : ''}`, html: '<span></span>', iconSize: [16, 16] }),
+        icon: L.divIcon({ className: `pin pin-${it.kind}${it.approx ? ' approx' : ''}${it.hiring ? ' hiring' : ''}`, html: '<span></span>', iconSize: [16, 16] }),
         riseOnHover: true,
         keyboard: false,
       })
@@ -548,6 +578,12 @@ export function CompanyMap({ switcher }: { switcher?: React.ReactNode } = {}) {
                       <p className="small muted">{seeding ? 'Recherche des secteurs de vos candidatures…' : 'Aucun secteur choisi : ajoutez-en dans Réglages, Profil.'}</p>
                     )}
                   </div>
+                  {!!lbb?.items.length && (
+                    <div className="cmap-row">
+                      <span className="muted small cmap-lbl">Métiers</span>
+                      <Toggle label="Seulement celles qui recrutent pour mes métiers" checked={onlyHiring} onChange={setOnlyHiring} />
+                    </div>
+                  )}
                   <div className="cmap-row">
                     <span className="muted small cmap-lbl">Taille</span>
                     <Segmented value={minSize} onChange={setMinSize} options={FOLLOW_SIZE} />
@@ -571,6 +607,7 @@ export function CompanyMap({ switcher }: { switcher?: React.ReactNode } = {}) {
                     <span className="cmap-item-main">
                       <span className="cmap-name">{it.name}</span>
                       <span className="muted small">{[it.sector, `${Math.round(it.dist)} km`, it.offers.length ? `${it.offers.length} candidature${it.offers.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ')}</span>
+                      {it.hiring && <span className="cmap-hiring small">Recrute probablement : {it.hiring.jobs.slice(0, 2).join(', ')}{it.hiring.jobs.length > 2 ? '…' : ''}</span>}
                     </span>
                     <ChevronRight size={14} className="muted" />
                   </button>
@@ -588,7 +625,9 @@ export function CompanyMap({ switcher }: { switcher?: React.ReactNode } = {}) {
                   </span>
                 ) : (
                   <>
-                    <span className="muted">{found.size} trouvées dans vos secteurs, les plus grandes d'abord</span>
+                    <span className="muted">
+                      {found.size} trouvées dans vos secteurs{lbb?.items.length ? ` · ${lbb.items.length} qui recrutent pour tes métiers` : ''}
+                    </span>
                     <button className="btn sm ghost" onClick={() => setPages((p) => p + 2)}>
                       Charger plus
                     </button>
@@ -684,6 +723,13 @@ function PlaceSheet({ it, onBack, onFollow, onUnfollow, onNo, onRestore, onPatch
         <span className={`cmap-badge k-${it.kind}`}>{KIND_LABEL[it.kind]}</span>
         {it.sector && <span className="cmap-badge">{it.sector}</span>}
       </div>
+      {it.hiring && (
+        <div className="cmap-hire">
+          <strong>Recrute probablement {it.hiring.high ? '(fort potentiel)' : ''}</strong>
+          <span>{it.hiring.jobs.join(' · ')}</span>
+          <span className="muted small">Potentiel d'embauche sur 6 mois : {it.hiring.potential}/100, d'après La Bonne Boîte (France Travail). Bonne cible pour une candidature spontanée.</span>
+        </div>
+      )}
       <ul className="cmap-facts small">
         <li>
           <MapPin size={13} /> {c?.address ?? it.place?.address ?? c?.city ?? it.place?.city ?? 'Lieu de l’offre'} · {Math.round(it.dist)} km{it.approx ? ' (centre de la commune)' : ''}

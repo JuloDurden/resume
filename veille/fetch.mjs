@@ -48,7 +48,7 @@ function salaryLog(items) {
 }
 
 async function save(status, items) {
-  const feed = { updatedAt: new Date().toISOString(), status, errors, notes, alerts: alerts.length, sources, salaryLog: salaryLog(items), replies, fuel, items }
+  const feed = { updatedAt: new Date().toISOString(), status, errors, notes, alerts: alerts.length, sources, salaryLog: salaryLog(items), replies, fuel, lbb, items }
   await writeFile('data/feed.json', JSON.stringify(feed, null, 1) + '\n')
   console.log(`${status} : ${items.length} annonce(s), ${errors.length} erreur(s)`)
   for (const e of [...notes, ...errors]) console.log(' -', e)
@@ -384,6 +384,17 @@ if (hasMail) {
   } catch (e) {
     errors.push(`Gmail (réponses) : ${e.message}`)
   }
+}
+
+// La Bonne Boîte : entreprises qui recrutent probablement pour les métiers visés et suggérés (une fois par jour)
+let lbb = prev.lbb
+try {
+  const { readLbb } = await import('./lbb.mjs')
+  const home = watch.profile?.home ?? watch.profile?.commuteFrom ?? { lat: 43.61, lon: 3.8742 }
+  lbb = await readLbb({ romes: watch.profile?.lbbRomes ?? [], home, km: Math.min(watch.profile?.maxKm ?? 30, 50), prev: prev.lbb })
+  if (lbb?.error && lbb.error !== prev.lbb?.error) errors.push(lbb.error)
+} catch (e) {
+  notes.push(`La Bonne Boîte indisponible : ${e.message}`)
 }
 
 // prix moyen du carburant autour de l'adresse de départ des trajets (données ouvertes « Prix des carburants »)

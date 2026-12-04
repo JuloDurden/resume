@@ -535,3 +535,62 @@ export function coverage(sk: RomeSkills, code: string, covers: (i: number) => st
   const n = ids.filter((i) => covers(i)).length
   return { have: n, total: ids.length, pct: ids.length ? Math.round((n / ids.length) * 100) : 0 }
 }
+
+/* ---------- Classement des métiers où postuler ---------- */
+
+export interface Exercised {
+  code: string
+  /** intitulé de l'expérience (CV) */
+  label: string
+  years: number
+}
+
+export interface JobRank {
+  code: string
+  /** 0-1 : compétences (2/3) et expérience (1/3) */
+  score: number
+  cov: { have: number; total: number; pct: number }
+  /** métier exercé le plus proche (ou ce métier lui-même) */
+  near?: Exercised
+  same: boolean
+}
+
+/**
+ * Tous les métiers classés selon la part de leurs compétences présentes au profil (2/3)
+ * et leur proximité avec les métiers exercés, pondérée par la durée (1/3, plein poids à 10 ans).
+ */
+export function rankJobs(sk: RomeSkills, covers: (i: number) => string | undefined, exercised: Exercised[]): JobRank[] {
+  const sets = new Map(exercised.map((e) => [e.code, new Set(sk.metiers[e.code] ?? [])]))
+  const jac = (a: Set<number>, b: number[]) => {
+    let inter = 0
+    for (const x of b) if (a.has(x)) inter++
+    const uni = a.size + b.length - inter
+    return uni ? inter / uni : 0
+  }
+  const rows = Object.keys(sk.metiers)
+    .filter((c) => sk.metiers[c].length)
+    .map((code) => {
+      const cov = coverage(sk, code, covers)
+      let exp = 0
+      let near: Exercised | undefined
+      for (const e of exercised) {
+        const s = (e.code === code ? 1 : Math.min(1, jac(sets.get(e.code)!, sk.metiers[code]) / 0.3)) * Math.min(1, e.years / 10)
+        if (s > exp) {
+          exp = s
+          near = e
+        }
+      }
+      return { code, cov, exp, near: exp >= 0.15 ? near : undefined, same: near?.code === code && exp > 0 }
+    })
+  const maxPct = Math.max(1, ...rows.map((r) => r.cov.pct))
+  return rows
+    .map(({ exp, ...r }) => ({ ...r, score: 0.65 * (r.cov.pct / maxPct) + 0.35 * exp }))
+    .filter((r) => r.score > 0)
+    .sort((a, b) => b.score - a.score)
+}
+
+/** Niveau d'adéquation, relatif au meilleur métier non exercé. */
+export function fitLevel(score: number, best: number): { label: 'Très bon' | 'Bon' | 'Correct'; color: string; ratio: number } {
+  const ratio = best ? Math.min(1, score / best) : 0
+  return ratio >= 0.7 ? { label: 'Très bon', color: '#2f8a4c', ratio } : ratio >= 0.4 ? { label: 'Bon', color: '#3a7bd5', ratio } : { label: 'Correct', color: '#c2770c', ratio }
+}

@@ -1,9 +1,10 @@
 // Page Métiers : radar des métiers proches par les compétences, profil de compétences tiré des CV, métiers visés.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronRight, ExternalLink, Search, Star, X } from 'lucide-react'
-import type { MatchProfile } from '../../types'
+import type { MatchProfile, ResumeDoc } from '../../types'
+import { experiencePool, fmtYears } from '../../lib/tracks'
 import { useDocs } from '../../store/documents'
-import { genderForm, loadFiche, loadRomeIndex, searchRome, type RomeFiche, type RomeIndex } from '../../lib/rome'
+import { genderForm, loadFiche, loadRomeIndex, normalize, searchRome, type RomeFiche, type RomeIndex } from '../../lib/rome'
 import {
   THEMES,
   buildMeRadar,
@@ -11,6 +12,10 @@ import {
   coverage,
   loadRomeSkills,
   makeCovers,
+  rankJobs,
+  fitLevel,
+  type Exercised,
+  type JobRank,
   skillIndex,
   skillSuggestions,
   themeOf,
@@ -21,7 +26,7 @@ import {
 import { openSettings } from '../SettingsModal'
 import { Menu, MenuItem, toast } from '../ui'
 
-type Tab = 'radar' | 'skills' | 'targets'
+type Tab = 'radar' | 'jobs' | 'skills'
 
 /** Intitulé court pour le radar : masculin, « des systèmes d'information » → « SI ». */
 export function shortTitle(t: string) {
@@ -33,6 +38,17 @@ export function shortTitle(t: string) {
     .replace(/\s*\((SI|MOA SI|MOA|DSI|RSSI)\)/, '')
     .replace(/\s+/g, ' ')
     .trim()
+}
+
+// intitulé visé → code ROME : intitulé court exact d'abord (ceux ajoutés depuis l'app), sinon recherche
+const exactCache = new WeakMap<RomeIndex, Map<string, string>>()
+export function targetCode(ix: RomeIndex, t: string): string | undefined {
+  let m = exactCache.get(ix)
+  if (!m) {
+    m = new Map(Object.entries(ix.metiers).map(([c, x]) => [normalize(shortTitle(x)), c]))
+    exactCache.set(ix, m)
+  }
+  return m.get(normalize(t)) ?? searchRome(ix, t, 1)[0]?.code
 }
 
 const pctColor = (p: number) => (p >= 30 ? '#2f8a4c' : p >= 15 ? '#c2770c' : '#a3abb5')
@@ -82,7 +98,10 @@ export function usePendingSkills() {
 }
 
 export function MetiersView() {
-  const [tab, setTab] = useState<Tab>(() => (localStorage.getItem('resume-metiers-tab') as Tab) || 'radar')
+  const [tab, setTab] = useState<Tab>(() => {
+    const v = localStorage.getItem('resume-metiers-tab')
+    return v === 'jobs' || v === 'skills' ? v : v === 'targets' ? 'jobs' : 'radar'
+  })
   useEffect(() => localStorage.setItem('resume-metiers-tab', tab), [tab])
   const { sk, ix, err } = useRomeData()
   const pending = useSkillSuggestions(sk)
@@ -93,11 +112,11 @@ export function MetiersView() {
         <button className={tab === 'radar' ? 'on' : ''} onClick={() => setTab('radar')}>
           Radar
         </button>
+        <button className={tab === 'jobs' ? 'on' : ''} onClick={() => setTab('jobs')}>
+          Mes métiers
+        </button>
         <button className={tab === 'skills' ? 'on' : ''} onClick={() => setTab('skills')}>
           Mes compétences {pending.length > 0 && <em className="badge-new">{pending.length}</em>}
-        </button>
-        <button className={tab === 'targets' ? 'on' : ''} onClick={() => setTab('targets')}>
-          Métiers visés
         </button>
       </div>
       {err ? (
@@ -109,7 +128,8 @@ export function MetiersView() {
       ) : tab === 'skills' ? (
         <SkillsTab sk={sk} pending={pending} />
       ) : (
-        <TargetsTab
+        <MyJobsTab
+          sk={sk}
           ix={ix}
           onRadar={(code) => {
             setCenter(code)
@@ -144,15 +164,19 @@ function RadarTab({ sk, ix, pending, openSkills, start, onStartUsed }: { sk: Rom
   // compétences du profil, libellés équivalents compris (France Travail écrit souvent la même chose de plusieurs façons)
   const covers = useMemo(() => makeCovers(sk, [...have]), [sk, have])
   const targets = useMemo(() => (profile?.tracks ?? []).flatMap((t) => t.targets), [profile])
-  const targetCodes = useMemo(() => new Set(targets.map((t) => searchRome(ix, t, 1)[0]?.code).filter(Boolean) as string[]), [targets, ix])
+  const targetCodes = useMemo(() => new Set(targets.map((t) => targetCode(ix, t)).filter(Boolean) as string[]), [targets, ix])
   const [trail, setTrail] = useState<string[]>(() => {
+    if (start && sk.metiers[start]) return [start]
     const saved = localStorage.getItem('resume-radar-center')
     if (saved && sk.metiers[saved]) return [saved]
-    const first = targets[0] ? searchRome(ix, targets[0], 1)[0]?.code : undefined
+    const first = targets[0] ? targetCode(ix, targets[0]) : undefined
     return [first ?? 'M1806']
   })
+  // « voir sur le radar » depuis Mes métiers : ce métier au centre, en mode métier
+  const [mode, setMode] = useState<'metier' | 'moi'>(() => (start ? 'metier' : localStorage.getItem('resume-radar-mode') === 'moi' ? 'moi' : 'metier'))
   useEffect(() => {
     if (start) {
+      setMode('metier')
       setTrail([start])
       onStartUsed()
     }
@@ -170,7 +194,6 @@ function RadarTab({ sk, ix, pending, openSkills, start, onStartUsed }: { sk: Rom
     }
   }, [center])
   // au centre : un métier, ou soi-même (ses compétences) dans un secteur d'activité
-  const [mode, setMode] = useState<'metier' | 'moi'>(() => (localStorage.getItem('resume-radar-mode') === 'moi' ? 'moi' : 'metier'))
   const [secteur, setSecteur] = useState<number | null>(() => {
     const v = localStorage.getItem('resume-radar-secteur')
     return v && sk.secteurs[Number(v)] ? Number(v) : null
@@ -888,48 +911,333 @@ function SkillsTab({ sk, pending }: { sk: RomeSkills; pending: SkillSuggestion[]
   )
 }
 
-/* ---------- Métiers visés ---------- */
+/* ---------- Mes métiers : métiers visés et suggestions ---------- */
 
-function TargetsTab({ ix, onRadar }: { ix: RomeIndex; onRadar: (code: string) => void }) {
-  const { profile, update } = useProfile()
-  const tracks = profile?.tracks ?? []
-  const remove = (id: string, t: string) => update((p) => ({ ...p, tracks: (p.tracks ?? []).map((x) => (x.id === id ? { ...x, targets: x.targets.filter((y) => y !== t) } : x)) }))
-  if (!tracks.length)
-    return (
-      <div className="empty-state">
-        <p>Tes métiers visés se rangent par profil de recherche (IT, management...).</p>
-        <button className="btn primary" onClick={() => openSettings('profile')}>
-          Créer un profil de recherche
-        </button>
-      </div>
-    )
+const ftSearch = (name: string) => `https://candidat.francetravail.fr/offres/recherche?motsCles=${encodeURIComponent(name)}`
+
+const RadarIcon = () => (
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+    <circle cx="12" cy="12" r="9" />
+    <circle cx="12" cy="12" r="5" />
+    <path d="M12 12l6-6" />
+  </svg>
+)
+
+function useStored<T>(key: string, init: T): [T, (v: T) => void] {
+  const [v, setV] = useState<T>(() => {
+    try {
+      const raw = localStorage.getItem(key)
+      return raw ? (JSON.parse(raw) as T) : init
+    } catch {
+      return init
+    }
+  })
+  const set = (x: T) => {
+    setV(x)
+    try {
+      localStorage.setItem(key, JSON.stringify(x))
+    } catch {
+      /* stockage indisponible */
+    }
+  }
+  return [v, set]
+}
+
+function Appellations({ code }: { code: string }) {
+  const [list, setList] = useState<string[] | null>(null)
+  useEffect(() => {
+    loadFiche(code)
+      .then((f) => setList(f.appellations.slice(0, 4).map((a) => genderForm(a, 'm'))))
+      .catch(() => setList([]))
+  }, [code])
   return (
-    <div className="targets-page">
-      {tracks.map((t) => (
-        <section key={t.id} className="tg-track">
-          <h3>{t.name}</h3>
-          <div className="tg-list">
-            {t.targets.map((x) => {
-              const code = searchRome(ix, x, 1)[0]?.code
-              return (
-                <span key={x} className="tg-item">
-                  <span>{x}</span>
-                  {code && (
-                    <button className="link small" onClick={() => onRadar(code)}>
-                      voir sur le radar
-                    </button>
-                  )}
-                  <button className="icon-btn sm" aria-label="Retirer" title="Retirer des métiers visés" onClick={() => remove(t.id, x)}>
-                    <X size={13} />
+    <div>
+      <strong>Intitulés d'annonces</strong>
+      {list === null ? <em>chargement...</em> : list.map((a) => <span key={a}>{a}</span>)}
+    </div>
+  )
+}
+
+function MyJobsTab({ sk, ix, onRadar }: { sk: RomeSkills; ix: RomeIndex; onRadar: (code: string) => void }) {
+  const { profile, update } = useProfile()
+  const docs = useDocs((s) => s.docs)
+  const have = useMemo(() => profile?.skillProfile?.have ?? [], [profile])
+  const covers = useMemo(() => makeCovers(sk, have), [sk, have])
+  // métiers exercés : expériences des CV (Réglages > Parcours, sinon intitulé rapproché du ROME), durée cumulée par métier
+  const exercised = useMemo(() => {
+    const pool = experiencePool(Object.values(docs).filter((d): d is ResumeDoc => d.kind === 'resume'))
+    const by = new Map<string, Exercised>()
+    for (const e of pool) {
+      const code = profile?.experiences?.[e.key]?.rome ?? searchRome(ix, e.title, 1)[0]?.code
+      if (!code || !sk.metiers[code]) continue
+      const cur = by.get(code)
+      by.set(code, { code, label: cur?.label ?? e.title, years: (cur?.years ?? 0) + e.months / 12 })
+    }
+    return [...by.values()]
+  }, [docs, profile, ix, sk])
+  const ranks = useMemo(() => rankJobs(sk, covers, exercised), [sk, covers, exercised])
+  const byCode = useMemo(() => new Map(ranks.map((r) => [r.code, r])), [ranks])
+  const best = useMemo(() => ranks.find((r) => !r.same)?.score ?? ranks[0]?.score ?? 1, [ranks])
+  const tracks = profile?.tracks ?? []
+  const codeOf = (t: string) => targetCode(ix, t)
+  const visees = useMemo(() => new Set(tracks.flatMap((t) => t.targets.map(codeOf)).filter(Boolean) as string[]), [tracks, ix]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const [openVis, setOpenVis] = useStored('resume-mm-vis', true)
+  const [closed, setClosed] = useStored<Record<string, boolean>>('resume-mm-tracks', {})
+  const [sect, setSect] = useStored<number | null>('resume-mm-secteur', null)
+  const [n, setN] = useStored('resume-mm-n', 10)
+  const [hideExp, setHideExp] = useStored('resume-mm-hide-exp', false)
+  const [open, setOpen] = useState<string | null>(null)
+  const [adding, setAdding] = useState<string | null>(null)
+  const [q, setQ] = useState('')
+
+  const addTarget = (trackId: string, name: string) =>
+    update((p) => ({ ...p, tracks: (p.tracks ?? []).map((t) => (t.id === trackId && !t.targets.includes(name) ? { ...t, targets: [...t.targets, name] } : t)) }))
+  const removeTarget = (trackId: string, name: string) =>
+    update((p) => ({ ...p, tracks: (p.tracks ?? []).map((t) => (t.id === trackId ? { ...t, targets: t.targets.filter((x) => x !== name) } : t)) }))
+
+  const why = (r?: JobRank) =>
+    r ? `${r.cov.have}/${r.cov.total} compétences${r.same ? ` · exercé ${fmtYears(r.near!.years)}` : r.near ? ' · proche de ton expérience' : ''}` : 'aucune compétence en commun pour l’instant'
+
+  const levels = tracks.flatMap((t) => t.targets.map((x) => byCode.get(codeOf(x) ?? '')).map((r) => (r ? fitLevel(r.score, best).label : 'Correct')))
+  const count = (k: string) => levels.filter((x) => x === k).length
+  const summary = `${levels.length} métier${levels.length > 1 ? 's' : ''}${levels.length ? ' · ' + (['Très bon', 'Bon', 'Correct'] as const).filter((k) => count(k)).map((k) => `${count(k)} ${k.toLowerCase()}`).join(', ') : ''}`
+
+  const suggestions = ranks.filter((r) => !visees.has(r.code) && !(hideExp && r.same) && (sect === null || (sk.ms[r.code] ?? []).includes(sect))).slice(0, n)
+  const secteurs = (c: string) => (sk.ms[c] ?? []).slice(0, 2).map((i) => sk.secteurs[i]).join(' · ')
+  const hits = adding && q.trim().length >= 3 ? searchRome(ix, q, 6) : []
+
+  const Bar = ({ r }: { r?: JobRank }) => {
+    const l = fitLevel(r?.score ?? 0, best)
+    return (
+      <span className="mm-fit">
+        <span className="mm-bar">
+          <span style={{ width: `${Math.max(8, Math.round(l.ratio * 100))}%`, background: l.color }} />
+        </span>
+        <span style={{ color: l.color }}>{l.label}</span>
+      </span>
+    )
+  }
+
+  const Vise = ({ code }: { code: string }) => {
+    const name = shortTitle(ix.metiers[code] ?? code)
+    const btn = (onClick?: () => void) => (
+      <button className="mm-ic" title="Ajouter à mes métiers visés" aria-label="Ajouter à mes métiers visés" onClick={onClick}>
+        <Star size={15} />
+      </button>
+    )
+    if (!tracks.length) return btn(() => openSettings('profile'))
+    if (tracks.length === 1)
+      return btn(() => {
+        addTarget(tracks[0].id, name)
+        toast.ok(`« ${name} » ajouté à tes métiers visés`)
+      })
+    return (
+      <Menu align="right" trigger={(t) => btn(t)}>
+        {(close) =>
+          tracks.map((t) => (
+            <MenuItem
+              key={t.id}
+              onClick={() => {
+                close()
+                addTarget(t.id, name)
+                toast.ok(`« ${name} » ajouté au profil ${t.name}`)
+              }}
+            >
+              {t.name}
+            </MenuItem>
+          ))
+        }
+      </Menu>
+    )
+  }
+
+  return (
+    <div className="myjobs">
+      <section className="mm-vis">
+        <button className="mm-head" onClick={() => setOpenVis(!openVis)}>
+          <ChevronRight size={18} className={openVis ? 'open' : ''} />
+          <h3>
+            <Star size={17} className="mm-star" /> Mes métiers visés
+          </h3>
+          <span className="muted small">{summary}</span>
+        </button>
+        {openVis &&
+          (tracks.length ? (
+            tracks.map((t) => (
+              <div key={t.id} className="mm-track">
+                <div className="mm-track-head">
+                  <button className="mm-thead" onClick={() => setClosed({ ...closed, [t.id]: !closed[t.id] })}>
+                    <ChevronRight size={14} className={closed[t.id] ? '' : 'open'} />
+                    {t.name} <em>· {t.targets.length} métier{t.targets.length > 1 ? 's' : ''}</em>
                   </button>
-                </span>
-              )
-            })}
-            {!t.targets.length && <p className="muted small">Aucun métier visé : ajoute-en depuis le radar.</p>}
+                  <button
+                    className="mm-add"
+                    onClick={() => {
+                      setAdding(adding === t.id ? null : t.id)
+                      setQ('')
+                    }}
+                  >
+                    + Ajouter un métier
+                  </button>
+                  {adding === t.id && (
+                    <div className="mm-search">
+                      <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Intitulé du métier" aria-label="Intitulé du métier" />
+                      {hits.length > 0 && (
+                        <div className="rd-hits">
+                          {hits.map((h) => (
+                            <button
+                              key={h.code}
+                              onClick={() => {
+                                addTarget(t.id, shortTitle(h.intitule))
+                                setAdding(null)
+                              }}
+                            >
+                              <strong>{shortTitle(h.intitule)}</strong>
+                              {h.matches[0] && <span>{h.matches.slice(0, 2).join(' · ')}</span>}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+                {!closed[t.id] && (
+                  <div className="mm-cards">
+                    {t.targets.map((x) => {
+                      const code = codeOf(x)
+                      const r = code ? byCode.get(code) : undefined
+                      return (
+                        <div key={x} className="mm-card">
+                          <div className="mm-card-top">
+                            <span className="mm-card-t">
+                              <strong title={x}>{x}</strong>
+                              <small>{code ? secteurs(code) || ix.metiers[code] : 'métier non reconnu dans le ROME'}</small>
+                            </span>
+                            {code && (
+                              <button className="mm-ic" title="Voir sur le radar" aria-label="Voir sur le radar" onClick={() => onRadar(code)}>
+                                <RadarIcon />
+                              </button>
+                            )}
+                            <a className="mm-ic" title="Chercher des annonces" aria-label="Chercher des annonces" href={ftSearch(x)} target="_blank" rel="noreferrer">
+                              <Search size={15} />
+                            </a>
+                            <button className="mm-ic on" title="Retirer de mes métiers visés" aria-label="Retirer de mes métiers visés" onClick={() => removeTarget(t.id, x)}>
+                              <Star size={15} fill="currentColor" />
+                            </button>
+                          </div>
+                          <div className="mm-card-bottom">
+                            <Bar r={r} />
+                            <small>{why(r)}</small>
+                          </div>
+                        </div>
+                      )
+                    })}
+                    {!t.targets.length && <p className="muted small">Aucun métier visé : ajoute-en ici ou depuis les suggestions (☆).</p>}
+                  </div>
+                )}
+              </div>
+            ))
+          ) : (
+            <div className="empty-state">
+              <p>Tes métiers visés se rangent par profil de recherche (IT, management...).</p>
+              <button className="btn primary" onClick={() => openSettings('profile')}>
+                Créer un profil de recherche
+              </button>
+            </div>
+          ))}
+      </section>
+
+      <section className="mm-sug">
+        <div className="mm-sug-head">
+          <div className="grow">
+            <h3>Suggestions</h3>
+            <span className="muted small">
+              Métiers à découvrir selon tes compétences ({have.length}) et ton expérience. ☆ pour les viser.
+            </span>
           </div>
-        </section>
-      ))}
-      <p className="muted small">Ces métiers servent aussi à noter les annonces. Les profils se règlent dans Réglages, Profil de recherche.</p>
+          <select className="rd-select" value={sect ?? ''} onChange={(e) => setSect(e.target.value === '' ? null : Number(e.target.value))} aria-label="Secteur d'activité">
+            <option value="">Tous les secteurs</option>
+            {sk.secteurs
+              .map((nm, i) => [nm, i] as const)
+              .sort((a, b) => a[0].localeCompare(b[0]))
+              .map(([nm, i]) => (
+                <option key={i} value={i}>
+                  {nm}
+                </option>
+              ))}
+          </select>
+          <div className="mm-seg">
+            <button className={n === 10 ? 'on' : ''} onClick={() => setN(10)}>
+              Top 10
+            </button>
+            <button className={n === 20 ? 'on' : ''} onClick={() => setN(20)}>
+              Top 20
+            </button>
+          </div>
+          <button className={`mm-tog${hideExp ? ' on' : ''}`} onClick={() => setHideExp(!hideExp)}>
+            {hideExp ? '✓ Métiers exercés masqués' : 'Masquer mes métiers exercés'}
+          </button>
+        </div>
+        {!have.length && <p className="notice">Valide tes compétences (onglet Mes compétences) pour des suggestions fiables.</p>}
+        {suggestions.map((r, i) => {
+          const name = shortTitle(ix.metiers[r.code] ?? r.code)
+          const isOpen = open === r.code
+          const ids = sk.metiers[r.code] ?? []
+          const yes = ids.filter((x) => covers(x)).map((x) => sk.labels[x])
+          const no = ids.filter((x) => !covers(x)).map((x) => sk.labels[x])
+          return (
+            <div key={r.code} className={`mm-row${isOpen ? ' open' : ''}`}>
+              <div className="mm-row-main" onClick={() => setOpen(isOpen ? null : r.code)}>
+                <span className="mm-rank">{i + 1}</span>
+                <span className="mm-card-t">
+                  <strong>{name}</strong>
+                  <small>{secteurs(r.code)}</small>
+                </span>
+                <Bar r={r} />
+                <span className="mm-why">
+                  <span className="mm-chip ok">
+                    {r.cov.have} compétences sur {r.cov.total}
+                  </span>
+                  {r.same ? (
+                    <span className="mm-chip exp">déjà exercé ({fmtYears(r.near!.years)})</span>
+                  ) : r.near ? (
+                    <span className="mm-chip exp">proche de : {r.near.label}</span>
+                  ) : null}
+                </span>
+                <span className="mm-acts" onClick={(e) => e.stopPropagation()}>
+                  <button className="mm-ic box" title="Voir sur le radar" aria-label="Voir sur le radar" onClick={() => onRadar(r.code)}>
+                    <RadarIcon />
+                  </button>
+                  <a className="mm-ic box" title="Chercher des annonces" aria-label="Chercher des annonces" href={ftSearch(name)} target="_blank" rel="noreferrer">
+                    <Search size={15} />
+                  </a>
+                  <Vise code={r.code} />
+                </span>
+              </div>
+              {isOpen && (
+                <div className="mm-detail">
+                  <Appellations code={r.code} />
+                  <div>
+                    <strong className="rd-yes">✓ Tu as</strong>
+                    {yes.slice(0, 6).map((l) => (
+                      <span key={l}>{l}</span>
+                    ))}
+                    {yes.length > 6 && <em>et {yes.length - 6} autres</em>}
+                  </div>
+                  <div>
+                    <strong className="rd-no">À acquérir</strong>
+                    {no.slice(0, 6).map((l) => (
+                      <span key={l}>{l}</span>
+                    ))}
+                    {no.length > 6 && <em>et {no.length - 6} autres</em>}
+                  </div>
+                </div>
+              )}
+            </div>
+          )
+        })}
+      </section>
     </div>
   )
 }

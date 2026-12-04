@@ -1016,9 +1016,10 @@ function MyJobsTab({ sk, ix, onRadar }: { sk: RomeSkills; ix: RomeIndex; onRadar
   useEffect(() => {
     if (!ranks.length) return
     const want = [...visees].filter((c) => sk.metiers[c])
+    const top = want.length
     for (const r of ranks) {
-      if (want.length >= Math.max(12, visees.size)) break
-      if (!visees.has(r.code) && want.length < visees.size + 6) want.push(r.code)
+      if (want.length >= top + 6) break
+      if (!visees.has(r.code)) want.push(r.code)
     }
     const cur = (profile?.lbbRomes ?? []).map((x) => x.code)
     if (want.length && want.join(',') !== cur.join(','))

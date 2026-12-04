@@ -50,7 +50,7 @@ export async function readLbb({ romes, home, km, prev }) {
   try {
     let tk
     const by = new Map()
-    for (const r of romes.slice(0, 15)) {
+    for (const r of romes.slice(0, 25)) {
       const q = new URLSearchParams({ rome: r.code, latitude: String(home.lat), longitude: String(home.lon), distance: String(Math.min(200, Math.max(5, Math.round(km)))), page_size: '100', sort_by: 'hiring_potential', sort_direction: 'desc' })
       let res
       if (!tk) ({ tk, res } = await firstCall(`${API}?${q}`))

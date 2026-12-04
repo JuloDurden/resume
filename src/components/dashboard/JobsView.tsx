@@ -26,6 +26,12 @@ import { Menu, MenuItem, Modal, Segmented, toast } from '../ui'
 
 type Filter = 'new' | 'fav' | 'applied' | 'hidden' | 'out'
 
+/** Recherche France Travail d'un métier autour de Montpellier (code commune 34172), rayon proche du périmètre choisi. */
+export function ftJobsUrl(label: string, km = 30) {
+  const rayon = [10, 20, 30, 40, 50, 100].find((r) => r >= km) ?? 100
+  return `https://candidat.francetravail.fr/offres/recherche?motsCles=${encodeURIComponent(label)}&lieux=34172&rayon=${rayon}&offresPartenaires=true&tri=0`
+}
+
 /** Types de contrat transmis en anglais par certains sites (données structurées schema.org). */
 const CONTRACT_LABEL: Record<string, string> = { FULL_TIME: 'Temps plein', PART_TIME: 'Temps partiel', CONTRACTOR: 'Freelance', TEMPORARY: 'CDD ou intérim', INTERN: 'Stage', PER_DIEM: 'À la journée', VOLUNTEER: 'Bénévolat', OTHER: 'Autre contrat' }
 
@@ -1080,6 +1086,24 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
   }, [veille])
   const [filter, setFilter] = useState<Filter>('new')
   const [alert, setAlert] = useState<string>('all')
+  // métier choisi depuis la page Métiers (loupe) : annonces de la veille rattachées à ce métier
+  const [metier, setMetier] = useState<{ code: string; label: string } | null>(() => {
+    try {
+      const v = sessionStorage.getItem('resume-jobs-metier')
+      sessionStorage.removeItem('resume-jobs-metier')
+      return v ? JSON.parse(v) : null
+    } catch {
+      return null
+    }
+  })
+  useEffect(() => {
+    const on = (e: Event) => {
+      sessionStorage.removeItem('resume-jobs-metier')
+      setMetier((e as CustomEvent<{ code: string; label: string }>).detail)
+    }
+    window.addEventListener('resume-jobs-metier', on)
+    return () => window.removeEventListener('resume-jobs-metier', on)
+  }, [])
   const [q, setQ] = useState('')
   const [sort, setSort] = useState<'date' | 'score'>(() => {
     try {
@@ -1270,7 +1294,15 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
   }, [gitems, watch.marks, matches]) // eslint-disable-line react-hooks/exhaustive-deps
   // métiers visés et suggérés (page Métiers) : les annonces rattachées à l'un d'eux (ROME de l'annonce, ou ROMEO)
   const myRomes = new Set((watch.profile?.lbbRomes ?? []).map((r) => r.code))
+  const metierWords = metier ? norm(metier.label).split(/\s+/).filter((w) => w.length > 3) : []
+  const ofMetier = (i: FeedItem) => !!metier && (i.rome === metier.code || (metierWords.length > 0 && metierWords.every((w) => norm(i.title).includes(w))))
   const filtered = gitems.filter((i) => {
+    if (metier) {
+      // toutes les annonces de ce métier, sauf celles masquées ou hors périmètre
+      if (!ofMetier(i) || tabOf(i.id) === 'hidden' || tabOf(i.id) === 'out') return false
+      if (nq && !`${i.title} ${i.company ?? ''} ${i.location ?? ''}`.toLowerCase().includes(nq)) return false
+      return true
+    }
     if (tabOf(i.id) !== filter) return false
     if (alert === 'metiers' ? !(i.rome && myRomes.has(i.rome)) : alert !== 'all' && !i.alerts.includes(alert)) return false
     if (nq && !`${i.title} ${i.company ?? ''} ${i.location ?? ''}`.toLowerCase().includes(nq)) return false
@@ -1489,6 +1521,19 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
                 ]}
               />
             </div>
+            {metier && (
+              <div className="jobs-metier">
+                <span>
+                  Annonces pour <strong>{metier.label}</strong> : {filtered.length}
+                </span>
+                <a className="btn sm ghost" href={ftJobsUrl(metier.label, watch.profile?.maxKm)} target="_blank" rel="noreferrer" title="Recherche France Travail autour de Montpellier, dans ton rayon de recherche">
+                  <ExternalLink size={13} /> Chercher aussi sur France Travail (Montpellier et alentours)
+                </a>
+                <button className="icon-btn xs" title="Retirer ce filtre" aria-label="Retirer ce filtre" onClick={() => setMetier(null)}>
+                  <X size={14} />
+                </button>
+              </div>
+            )}
             <ExcludeBar
               terms={quick}
               onChange={setQuick}
@@ -1603,7 +1648,7 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
             </div>
           ) : (
             <div className="empty-state">
-              <p>{filter === 'new' ? 'Toutes les annonces ont été triées.' : filter === 'out' ? 'Aucune offre hors de votre périmètre.' : 'Rien ici pour le moment.'}</p>
+              <p>{metier ? 'Aucune annonce de la veille pour ce métier pour l’instant : utilise le lien France Travail ci-dessus.' : filter === 'new' ? 'Toutes les annonces ont été triées.' : filter === 'out' ? 'Aucune offre hors de votre périmètre.' : 'Rien ici pour le moment.'}</p>
             </div>
           )}
 

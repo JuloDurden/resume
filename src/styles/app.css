@@ -7596,3 +7596,6 @@ select.rc-kind {
 .mm-card-rome span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .mm-card-rome .link { flex: none; }
 .mm-fix { width: 100%; }
+.jobs-metier { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; background: var(--brand-soft); border: 1px solid var(--brand-2); border-radius: 10px; padding: 8px 10px 8px 14px; font-size: 13.5px; margin: 8px 0; }
+.jobs-metier > span { flex: 1; min-width: 200px; }
+.mm-fix .rd-hits { max-height: 320px; overflow: auto; }

@@ -242,7 +242,13 @@ export default function Dashboard() {
       setView('offers')
     }
     window.addEventListener('resume-open-offer', on, true)
-    return () => window.removeEventListener('resume-open-offer', on, true)
+    // loupe d'un métier (page Métiers) : Annonces filtrées sur ce métier
+    const onJobs = () => setView('jobs')
+    window.addEventListener('resume-jobs-metier', onJobs, true)
+    return () => {
+      window.removeEventListener('resume-open-offer', on, true)
+      window.removeEventListener('resume-jobs-metier', onJobs, true)
+    }
   }, [])
   const [modal, setModal] = useState<'resume' | 'letter' | 'pdf' | null>(null)
   const setSettings = openSettings

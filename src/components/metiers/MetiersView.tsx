@@ -1,6 +1,6 @@
 // Page Métiers : radar des métiers proches par les compétences, profil de compétences tiré des CV, métiers visés.
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronRight, ExternalLink, Search, Star, X } from 'lucide-react'
+import { ChevronRight, Search, Star, X } from 'lucide-react'
 import type { MatchProfile, ResumeDoc } from '../../types'
 import { experiencePool, fmtYears } from '../../lib/tracks'
 import { useDocs } from '../../store/documents'
@@ -638,7 +638,6 @@ function JobDetail({
   const name = shortTitle(ix.metiers[code] ?? code)
   const addTo = (trackId: string) =>
     update((p) => ({ ...p, tracks: (p.tracks ?? []).map((t) => (t.id === trackId && !t.targets.includes(name) ? { ...t, targets: [...t.targets, name] } : t)) }))
-  const search = `https://candidat.francetravail.fr/offres/recherche?motsCles=${encodeURIComponent(name)}`
   return (
     <div className="rd-panel">
       <button className="link small" onClick={onBack}>
@@ -682,9 +681,9 @@ function JobDetail({
           {moi ? 'Explorer autour de ce métier' : 'Mettre au centre du radar'}
         </button>
         <div className="row-gap">
-          <a className="btn" href={search} target="_blank" rel="noreferrer">
-            <ExternalLink size={14} /> Chercher des annonces
-          </a>
+          <button className="btn" onClick={() => searchJobs(code, name)}>
+            <Search size={14} /> Voir les annonces
+          </button>
           {visee ? (
             <span className="btn on" aria-disabled>
               <Star size={14} /> Dans mes métiers visés
@@ -926,7 +925,11 @@ function SkillsTab({ sk, pending }: { sk: RomeSkills; pending: SkillSuggestion[]
 
 /* ---------- Mes métiers : métiers visés et suggestions ---------- */
 
-const ftSearch = (name: string) => `https://candidat.francetravail.fr/offres/recherche?motsCles=${encodeURIComponent(name)}`
+/** Ouvre Annonces filtré sur ce métier (annonces de la veille rattachées à ce métier). */
+export function searchJobs(code: string, label: string) {
+  sessionStorage.setItem('resume-jobs-metier', JSON.stringify({ code, label }))
+  window.dispatchEvent(new CustomEvent('resume-jobs-metier', { detail: { code, label } }))
+}
 
 const RadarIcon = () => (
   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
@@ -1005,7 +1008,7 @@ function MyJobsTab({ sk, ix, onRadar }: { sk: RomeSkills; ix: RomeIndex; onRadar
   const [adding, setAdding] = useState<string | null>(null)
   const [fixing, setFixing] = useState<string | null>(null)
   const [fq, setFq] = useState('')
-  const fixHits = fixing && fq.trim().length >= 3 ? searchRome(ix, fq, 6) : []
+  const fixHits = fixing && fq.trim().length >= 3 ? searchRome(ix, fq, 15) : []
   const choose = (target: string, code: string) => {
     update((p) => ({ ...p, targetRome: { ...(p.targetRome ?? {}), [titleKey(target)]: code } }))
     setFixing(null)
@@ -1155,9 +1158,11 @@ function MyJobsTab({ sk, ix, onRadar }: { sk: RomeSkills; ix: RomeIndex; onRadar
                                 <RadarIcon />
                               </button>
                             )}
-                            <a className="mm-ic" title="Chercher des annonces" aria-label="Chercher des annonces" href={ftSearch(x)} target="_blank" rel="noreferrer">
-                              <Search size={15} />
-                            </a>
+                            {code && (
+                              <button className="mm-ic" title="Voir les annonces de ce métier" aria-label="Voir les annonces de ce métier" onClick={() => searchJobs(code, x)}>
+                                <Search size={15} />
+                              </button>
+                            )}
                             <button className="mm-ic on" title="Retirer de mes métiers visés" aria-label="Retirer de mes métiers visés" onClick={() => removeTarget(t.id, x)}>
                               <Star size={15} fill="currentColor" />
                             </button>
@@ -1274,9 +1279,9 @@ function MyJobsTab({ sk, ix, onRadar }: { sk: RomeSkills; ix: RomeIndex; onRadar
                   <button className="mm-ic box" title="Voir sur le radar" aria-label="Voir sur le radar" onClick={() => onRadar(r.code)}>
                     <RadarIcon />
                   </button>
-                  <a className="mm-ic box" title="Chercher des annonces" aria-label="Chercher des annonces" href={ftSearch(name)} target="_blank" rel="noreferrer">
+                  <button className="mm-ic box" title="Voir les annonces de ce métier" aria-label="Voir les annonces de ce métier" onClick={() => searchJobs(r.code, name)}>
                     <Search size={15} />
-                  </a>
+                  </button>
                   <Vise code={r.code} />
                 </span>
               </div>

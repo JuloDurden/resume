@@ -448,7 +448,7 @@ export function levelScore(e: Experience, pref: LevelPref, years?: number): numb
   }
   if (pref === 'senior') {
     // ouvert aux débutants : un profil expérimenté reste recevable, surtout si un peu d'expérience est demandée
-    if (e.kind === 'junior') return (min ?? 0) >= 2 ? 0.5 : (min ?? 0) >= 1 ? 0.3 : 0.15
+    if (e.kind === 'junior') return (min ?? 0) >= 2 ? (years !== undefined && years >= min! ? 0.85 : 0.5) : (min ?? 0) >= 1 ? 0.3 : 0.15
     if (e.kind === 'neutral') return 0.7
     if ((min ?? 0) >= 5) return 1
     return (min ?? 0) >= 3 ? 0.85 : 0.5
@@ -465,7 +465,7 @@ function levelOf(i: FeedItem, text: string, pref: LevelPref, years?: number): Ma
  * Diplôme demandé. On tolère un niveau au-dessus du vôtre (bac+3 pour un bac+2) ; au-delà, la note baisse,
  * fortement si l'exigence est ferme.
  */
-function degreeOf(text: string, mine: number): MatchResult['degree'] {
+function degreeOf(text: string, mine: number, years = 0): MatchResult['degree'] {
   // une fourchette (« Bac +2 à Bac +5 », « Bac+3/5 ») demande le plus bas des deux niveaux
   const t = strip(text)
   let req = 0
@@ -494,7 +494,8 @@ function degreeOf(text: string, mine: number): MatchResult['degree'] {
     quote = pick.quote
     strict = pick.strict && !choice
   }
-  const ok = mine + 1
+  // un niveau au-dessus est toléré ; dix ans d'expérience dans le métier en valent un de plus (Bac+2 et 18 ans de management : Bac+4 recevable)
+  const ok = mine + 1 + (years >= 10 ? 1 : 0)
   if (!req || req <= ok) return undefined
   const gap = req - ok
   return { required: req, strict, quote, factor: strict ? (gap >= 2 ? 0.4 : 0.55) : gap >= 2 ? 0.6 : 0.75 }
@@ -605,7 +606,7 @@ export function matchItem(i: FeedItem, p: ProfileData, pref: LevelPref = 'any'):
     }
   }
 
-  const degree = degreeOf(body, p.degree)
+  const degree = degreeOf(body, p.degree, p.years)
 
   // sans texte complet, les compétences comptent pour une valeur moyenne : une annonce peu détaillée n'est pas avantagée
   const base = (title.v * 35 + (skills ? skills.v : 0.45) * 25 + level.v * 20 + place.v * 20) / 100

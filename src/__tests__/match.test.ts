@@ -314,3 +314,14 @@ it('Lidl : diplômes au choix, débutant accepté, domaine déjà exercé', () =
   expect(r.level.v).toBeGreaterThanOrEqual(0.3)
   expect(matchItem(it1, { ...p, past: [] }, 'senior').title.other).toBeDefined()
 })
+
+it('dix ans de métier valent un niveau de diplôme ; 2 ans demandés, 19 ans faits', async () => {
+  const { experienceOf, levelScore } = await import('../lib/match')
+  const item2 = (t: string) => ({ id: 'x', title: 'Responsable de secteur', company: 'X', url: '', source: 'LinkedIn', alerts: [], fullText: `Formation ${t} exigée. `.repeat(5) }) as unknown as FeedItem
+  const p = { targets: ['Responsable de secteur'], skills: [], degree: 2, years: 19 }
+  expect(matchItem(item2('Bac+4'), p).degree).toBeUndefined()
+  expect(matchItem(item2('Bac+5'), p).degree?.required).toBe(5)
+  expect(matchItem(item2('Bac+4'), { ...p, years: 3 }).degree?.required).toBe(4)
+  const e = experienceOf('Responsable des ventes', 'Que tu démarres dans la vie active ou non. Bac +3/4 avec 2 ans d’expérience en management.')
+  expect(levelScore(e, 'senior', 19)).toBeGreaterThanOrEqual(0.8)
+})

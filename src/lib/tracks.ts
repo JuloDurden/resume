@@ -79,3 +79,4 @@ export function trackYears(trackId: string, pool: PoolExperience[], links: Match
 export const trackRomeSkills = (trackId: string, links: MatchProfile['experiences']) => [...new Set(Object.values(links ?? {}).flatMap((l) => (l.tracks?.includes(trackId) ? l.skills ?? [] : [])))]
 
 export const fmtYears = (y: number) => (y < 1 ? `${Math.round(y * 12)} mois` : `${Math.round(y)} an${Math.round(y) > 1 ? 's' : ''}`)
+

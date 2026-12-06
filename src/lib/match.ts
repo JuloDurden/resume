@@ -21,6 +21,8 @@ const SYN: Record<string, string> = {
   fonctionnel: 'fonctionnel', fonctionnelle: 'fonctionnel', functional: 'fonctionnel',
   operationnel: 'operation', operationnelle: 'operation', operations: 'operation', ops: 'operation',
   transformation: 'transformation', amoa: 'moa', moa: 'moa',
+  // vente et commerce : un même domaine (« Responsable des ventes », « Employé commercial »)
+  commercial: 'commercial', commerciale: 'commercial', commerciaux: 'commercial', vente: 'commercial', ventes: 'commercial', vendeur: 'commercial', vendeuse: 'commercial', sales: 'commercial',
 }
 /** Mots de métier : présents dans l'intitulé mais absents de vos métiers visés, ils signalent un autre métier. */
 const DOMAIN = new Set(
@@ -60,6 +62,8 @@ const WEAK = new Set(['assurer', 'mettre', 'oeuvre', 'realiser', 'effectuer', 'p
 export interface ProfileData {
   targets: string[]
   skills: string[]
+  /** intitulés des postes déjà occupés (tout le parcours) */
+  past?: string[]
   /** savoir-faire ROME du parcours (phrases longues, retrouvées par leurs mots principaux) */
   romeSkills?: string[]
   /** années d'expérience dans ce domaine */
@@ -168,6 +172,11 @@ export type GeoPoint = { lat: number; lon: number; reg?: string }
 let geoCache: Record<string, GeoPoint | null> = {}
 try {
   geoCache = JSON.parse(localStorage.getItem(GEO_KEY) ?? '{}')
+  // les lieux restés introuvables sont recherchés à nouveau une fois (recherche des lieux nommés ajoutée)
+  if (!localStorage.getItem('resume-geo-poi')) {
+    for (const k of Object.keys(geoCache)) if (geoCache[k] === null) delete geoCache[k]
+    localStorage.setItem('resume-geo-poi', '1')
+  }
 } catch {
   geoCache = {}
 }
@@ -261,7 +270,14 @@ export function geocode(locs: (string | undefined)[], onDone: () => void, near?:
       async () => {
         const r = await fetch(`https://geo.api.gouv.fr/communes?nom=${encodeURIComponent(name)}&fields=centre,codeRegion,population&boost=population&limit=15`)
         const c = pickCommune(name, (await r.json()) as Commune[], near)
-        geoCache[strip(name)] = c?.centre ? { lon: c.centre.coordinates[0], lat: c.centre.coordinates[1], reg: c.codeRegion } : null
+        if (c?.centre) {
+          geoCache[strip(name)] = { lon: c.centre.coordinates[0], lat: c.centre.coordinates[1], reg: c.codeRegion }
+          return
+        }
+        // pas une commune (« Saint-Quentin-en-Yvelines », « Sophia Antipolis », « Marne-la-Vallée ») : lieux nommés de l'IGN
+        const g = await fetch(`https://data.geopf.fr/geocodage/search?index=poi&limit=1&q=${encodeURIComponent(name)}`)
+        const f = ((await g.json()) as { features?: { geometry: { coordinates: [number, number] } }[] }).features?.[0]
+        geoCache[strip(name)] = f ? { lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] } : null
       },
     ]),
     ...depts.slice(0, 20).map((d): [string, () => Promise<void>] => [
@@ -431,7 +447,8 @@ export function levelScore(e: Experience, pref: LevelPref, years?: number): numb
     return 0.1
   }
   if (pref === 'senior') {
-    if (e.kind === 'junior') return 0.1
+    // ouvert aux débutants : un profil expérimenté reste recevable, surtout si un peu d'expérience est demandée
+    if (e.kind === 'junior') return (min ?? 0) >= 2 ? 0.5 : (min ?? 0) >= 1 ? 0.3 : 0.15
     if (e.kind === 'neutral') return 0.7
     if ((min ?? 0) >= 5) return 1
     return (min ?? 0) >= 3 ? 0.85 : 0.5
@@ -454,6 +471,9 @@ function degreeOf(text: string, mine: number): MatchResult['degree'] {
   let req = 0
   let strict = false
   let quote = ''
+  // plusieurs diplômes au choix (« selon ta situation : Bac+3/4 avec 2 ans d'expérience, Bac+5 avec ou sans ») : le plus accessible compte
+  const found: { n: number; quote: string; strict: boolean }[] = []
+  let choice = false
   // annonces en anglais : « Master's degree », « Bachelor's degree », « PhD », « MSc »
   const LEVEL: Record<string, number> = { doctorat: 8, phd: 8, doctorate: 8, bachelor: 3, licence: 3, bsc: 3 }
   for (const m of t.matchAll(/bac\s*\+\s*(\d)(?:\s*(?:\/|a|au|ou|-)\s*(?:bac\s*)?\+?\s*(\d))?|\b(master|mba|ingenieur|grande ecole|doctorat|doctorate|phd|msc|bachelor|bsc|licence|\bm2\b|niveau 7|rncp 7)\b/g)) {
@@ -464,12 +484,15 @@ function degreeOf(text: string, mine: number): MatchResult['degree'] {
     if (m[3] === 'ingenieur' && !/diplom|ecole|formation/.test(ctx)) continue
     // « licence » : aussi une licence logicielle ; diplôme seulement dans un contexte de formation
     if (m[3] === 'licence' && !/diplom|formation|niveau|titulaire|bac|universit/.test(ctx)) continue
-    if (!/exig|requis|obligatoire|minimum|imperati|indispensable|formation|diplom|titulaire|niveau|issu|cursus|vous avez|vous etes|profil|de type|souhait|degree|required|requirement|qualification|education|background|graduate|diploma|you hold|you have|must|preferred/.test(ctx)) continue
-    if (n > req) {
-      req = n
-      quote = m[0]
-      strict = /exig|requis|obligatoire|imperati|indispensable|minimum|required|mandatory|must/.test(ctx) && !/ou equivalent|ou experience|equivalence|or equivalent|or related|equivalent experience|preferred/.test(ctx)
-    }
+    if (!/exig|requis|obligatoire|minimum|imperati|indispensable|formation|diplom|titulaire|niveau|issu|cursus|vous avez|vous etes|profil|de type|souhait|il (te|vous) faudra|pour candidater|selon (ta|votre) situation|avec \d+ ans|degree|required|requirement|qualification|education|background|graduate|diploma|you hold|you have|must|preferred/.test(ctx)) continue
+    if (/selon (ta|votre) situation|au choix|avec ou sans|soit (un|une|bac)/.test(ctx)) choice = true
+    found.push({ n, quote: m[0], strict: /exig|requis|obligatoire|imperati|indispensable|minimum|required|mandatory|must/.test(ctx) && !/ou equivalent|ou experience|equivalence|or equivalent|or related|equivalent experience|preferred/.test(ctx) })
+  }
+  if (found.length) {
+    const pick = found.reduce((a, b) => (choice ? (b.n < a.n ? b : a) : b.n > a.n ? b : a))
+    req = pick.n
+    quote = pick.quote
+    strict = pick.strict && !choice
   }
   const ok = mine + 1
   if (!req || req <= ok) return undefined
@@ -485,7 +508,8 @@ export function matchItem(i: FeedItem, p: ProfileData, pref: LevelPref = 'any'):
   const tw = canonSet(i.title)
   let title: MatchResult['title'] = { v: 0 }
   // mots qui changent de métier (« Product Marketing Manager » n'est pas « Product Manager »)
-  const targetWords = new Set(p.targets.flatMap((t) => [...canonSet(t)]))
+  // un domaine déjà exercé n'en est pas un autre (« Responsable des ventes » après « Employé commercial »)
+  const targetWords = new Set([...p.targets, ...(p.past ?? [])].flatMap((t) => [...canonSet(t)]))
   const otherDomain = words(i.title).find((w) => canon(w).some((c) => DOMAIN.has(c) && !targetWords.has(c)))
   for (const t of p.targets) {
     const w = [...canonSet(t)]
@@ -652,6 +676,7 @@ export function resolveProfile(saved: MatchProfile | undefined, docs: ResumeDoc[
     targets: tracks ? [...new Set(tracks.flatMap((t) => t.targets))] : targets,
     skills: cvSkills(cv),
     degree: saved?.degree ?? 2,
+    past: (pool.length ? pool : experiencePool(docs)).map((e) => e.title),
     home,
     maxKm: saved?.maxKm ?? 50,
     contracts: saved?.contracts,

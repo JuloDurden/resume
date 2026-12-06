@@ -178,6 +178,22 @@ function readCard(site, L, mailDate) {
   if (site === 'LinkedIn') {
     // aperçu de l'email (« Salaire entre... ») et en-tête d'alerte écartés
     L = L.filter((l) => !/^(salaire entre|votre alerte|cette entreprise recrute|voir l.offre)/i.test(l))
+    // suggestion : « OXYPHARM recrute au poste de Responsable Comptable CDI H/F. Cette suggestion correspond à votre alerte… »
+    const sug = /^(.+?) recrute au poste de (.+?)\.(?:\s|$)/i.exec(L[0] ?? '')
+    if (sug) {
+      r.company = sug[1].trim()
+      r.title = sug[2].trim()
+      const same = (l) => l.toLowerCase() === r.title.toLowerCase() || l.toLowerCase() === r.company.toLowerCase()
+      const rest = L.slice(1).filter((l) => !same(l) && !/^(cette suggestion|votre alerte)/i.test(l))
+      const dot = rest.find((l) => /\s·\s/.test(l))
+      const loc = dot ? dot.split(/\s+·\s+/).find((x) => !same(x)) : rest.find((l) => !NOISE.test(l) && l.length < 60 && !/€|\d+\s*(j|h)$/i.test(l))
+      if (loc) {
+        const m = /^(.*?)\s*\((Sur site|À distance|Hybride|On-site|Remote|Hybrid)\)$/.exec(loc)
+        r.location = m ? m[1] : loc
+        if (m) r.worktime = m[2]
+      }
+      return r.title.length >= 3 ? r : null
+    }
     if (/similaires|recommand|vous pourriez|consultée/i.test(L[0] ?? '')) return null
     r.title = L[0]
     const [company, loc] = (L[1] ?? '').split(/\s+·\s+/)

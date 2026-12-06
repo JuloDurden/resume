@@ -304,3 +304,13 @@ it('« systèmes d’information » : le domaine seul ne vaut pas le métier', (
   expect(matchItem(it1('Gestionnaire de Parc Informatique (H/F)'), p).title.v).toBeLessThanOrEqual(0.4)
   expect(matchItem(it1('Responsable des Systemes d&#x27;Information H/F'), p).title.v).toBe(1)
 })
+
+it('Lidl : diplômes au choix, débutant accepté, domaine déjà exercé', () => {
+  const p = { targets: ['Responsable de secteur'], skills: [], degree: 2, past: ['Employé Commercial'] }
+  const it1 = { id: 'x', title: 'Responsable des Ventes Secteur - Parcours Certifiant (H/F)', company: 'Lidl', url: '', source: 'Glassdoor', alerts: [], fullText: "Que tu aies une première expérience professionnelle réussie ou que tu démarres dans la vie active.\nPour candidater à un poste de Responsable des Ventes Secteur il te faudra, selon ta situation :\nBac +3/4 avec 2 ans d’expérience en management,\nBac +5 type école de commerce avec ou sans expérience en management." } as unknown as FeedItem
+  const r = matchItem(it1, p, 'senior')
+  expect(r.title.v).toBe(1)
+  expect(r.degree).toBeUndefined()
+  expect(r.level.v).toBeGreaterThanOrEqual(0.3)
+  expect(matchItem(it1, { ...p, past: [] }, 'senior').title.other).toBeDefined()
+})

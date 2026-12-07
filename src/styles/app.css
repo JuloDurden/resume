@@ -7425,7 +7425,8 @@ select.rc-kind {
 .rd-legend i { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
 .rd-legend i.off { background: var(--panel); box-shadow: 0 0 0 2px #1f3a5f; }
 
-.rd-right { padding: 16px; border-left: 1px solid var(--line); overflow: auto; max-height: calc(100vh - 160px); min-height: 700px; }
+/* le volet suit la hauteur du radar (contain: size : son contenu ne l'allonge pas) et défile à l'intérieur */
+.rd-right { padding: 16px; border-left: 1px solid var(--line); overflow: auto; contain: size; min-height: 700px; }
 .rd-panel { display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
 .rd-panel > .link { align-self: flex-start; }
 .rd-panel h3 { margin: 0; font-size: 17px; line-height: 1.3; }

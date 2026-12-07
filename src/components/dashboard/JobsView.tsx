@@ -642,7 +642,7 @@ function CvAdvice({ item }: { item: FeedItem }) {
   )
 }
 
-function JobCard({ item, compact, open, onOpen, flash, onExternal, tracks, onTrack, linked, offers, onLink, degraded, salary, flags, others, mark, onMark, alertNames, onApply, onTailor, isNew, selected, onSelect, match, review }: { item: FeedItem; compact: boolean; open: boolean; onOpen: (v: boolean) => void; flash?: { from: number; to: number }; onExternal: () => void; tracks?: { id: string; name: string }[]; onTrack?: (id: string) => void; linked?: { offer: Offer; sure: boolean }; offers: Offer[]; onLink: (o: Offer) => void; degraded?: boolean; salary?: SalaryInfo; flags: RedFlag[]; others: FeedItem[]; mark: MarkState; onMark: (s: MarkState) => void; alertNames: string[]; onApply: () => void; onTailor: () => void; isNew: boolean; selected: boolean; onSelect: (v: boolean) => void; match?: MatchResult; review?: JobReview }) {
+function JobCard({ item, compact, tiles, open, onOpen, flash, onExternal, tracks, onTrack, linked, offers, onLink, degraded, salary, flags, others, mark, onMark, alertNames, onApply, onTailor, isNew, selected, onSelect, match, review }: { item: FeedItem; compact: boolean; tiles?: boolean; open: boolean; onOpen: (v: boolean) => void; flash?: { from: number; to: number }; onExternal: () => void; tracks?: { id: string; name: string }[]; onTrack?: (id: string) => void; linked?: { offer: Offer; sure: boolean }; offers: Offer[]; onLink: (o: Offer) => void; degraded?: boolean; salary?: SalaryInfo; flags: RedFlag[]; others: FeedItem[]; mark: MarkState; onMark: (s: MarkState) => void; alertNames: string[]; onApply: () => void; onTailor: () => void; isNew: boolean; selected: boolean; onSelect: (v: boolean) => void; match?: MatchResult; review?: JobReview }) {
   const openRome = useRomeDrawer((s) => s.open)
   const setOpen = (v: boolean | ((o: boolean) => boolean)) => onOpen(typeof v === 'function' ? v(open) : v)
   // passage surligné dans le texte de l'annonce (clic sur un critère)
@@ -656,7 +656,7 @@ function JobCard({ item, compact, open, onOpen, flash, onExternal, tracks, onTra
   useEffect(() => {
     if (!hl) return
     const t = setTimeout(() => {
-      const mark = cardRef.current?.querySelector('mark.jc-hl')
+      const mark = cardRef.current?.querySelector('mark.jc-hl') ?? document.querySelector('.jc-modal mark.jc-hl')
       if (mark) mark.scrollIntoView({ behavior: 'smooth', block: 'center' })
       else toast.info("Passage introuvable dans le texte affiché de l'annonce")
     }, 60)
@@ -703,6 +703,171 @@ function JobCard({ item, compact, open, onOpen, flash, onExternal, tracks, onTra
       <PasteText item={item} />
     </>
   )
+
+  if (tiles) {
+    const w = locationOf(item)
+    const salNode =
+      salary?.s || item.salary ? (
+        <span className={match?.pay ? `pay ${match.pay.tone}` : salary?.cmp ? `sal-cmp ${salary.cmp.tone}` : undefined} title={[match?.pay?.label, salary?.cmp?.label ?? (salary?.bench ? benchLabel(salary.bench) : undefined)].filter(Boolean).join('\n')}>
+          {salary?.s ? fmtSalary(salary.s) : item.salary}
+          {salary?.cmp?.tone === 'low' ? ' ↓' : salary?.cmp?.tone === 'high' ? ' ↑' : ''}
+        </span>
+      ) : salary?.bench ? (
+        <span className="muted" title={`Salaire non indiqué. ${benchLabel(salary.bench)}`}>
+          ≈ {fmtK(salary.bench.median)} (médiane)
+        </span>
+      ) : (
+        <span className="muted">Salaire non communiqué</span>
+      )
+    const chips: React.ReactNode[] = []
+    if (item.contract) chips.push(<span key="ct" className="jt-chip">{CONTRACT_LABEL[item.contract] ?? item.contract}</span>)
+    chips.push(<span key="d" className="jt-chip">{ago(item.date)}</span>)
+    if (others.length) chips.push(<span key="o" className="jt-chip warn">Aussi sur {others.length} autre{others.length > 1 ? 's' : ''} site{others.length > 1 ? 's' : ''}</span>)
+    if (flags.length)
+      chips.push(
+        <span key="fl" className={`jt-chip jc-flags lvl${Math.max(...flags.map((f) => f.level))}`} title={flags.map((f) => f.label).join(', ')}>
+          <Flag size={11} /> {flags.length}
+        </span>,
+      )
+    if (item.until && new Date(item.until).getTime() - Date.now() < 7 * 86400000)
+      chips.push(
+        <span key="u" className="jt-chip jc-until">
+          jusqu'au {new Date(item.until).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}
+        </span>,
+      )
+    const applyBtn = linked?.sure ? (
+      <span className="applied-badge" title={linked.offer.title}>
+        {JOB_STATUS[linked.offer.status ?? 'todo']}
+      </span>
+    ) : linked ? (
+      <button className="btn sm" onClick={() => onLink(linked.offer)} title={`Rattacher à votre candidature « ${linked.offer.title} »`}>
+        <Link2 size={13} /> Rattacher
+      </button>
+    ) : mark === 'applied' ? (
+      <span className="applied-badge">Candidature créée</span>
+    ) : (
+      <button className="btn sm primary jc-apply" onClick={onApply}>
+        Candidater
+      </button>
+    )
+    const favBtn = (
+      <button className={`icon-btn${mark === 'fav' ? ' fav' : ''}`} title={mark === 'fav' ? 'Retirer des favoris' : 'Mettre en favori'} aria-label="Favori" onClick={() => onMark(mark === 'fav' ? 'none' : 'fav')}>
+        <Star size={16} fill={mark === 'fav' ? 'currentColor' : 'none'} />
+      </button>
+    )
+    const hideBtn =
+      mark === 'hidden' ? (
+        <button className="icon-btn" title="Restaurer" aria-label="Restaurer" onClick={() => onMark('none')}>
+          <Eye size={16} />
+        </button>
+      ) : mark !== 'applied' ? (
+        <button className="icon-btn" title="Masquer" aria-label="Masquer" onClick={() => onMark('hidden')}>
+          <EyeOff size={16} />
+        </button>
+      ) : null
+    const out = match?.out
+    return (
+      <article
+        ref={cardRef}
+        data-id={item.id}
+        className={`job-card tile${open ? ' open' : ''}${flash ? ' flash' : ''}${mark === 'hidden' ? ' hidden' : ''}${selected ? ' selected' : ''}${out ? ' out' : ''}`}
+        onClick={(e) => {
+          // clic sur la carte (hors boutons et liens) : l'annonce s'ouvre en fenêtre ; les clics dans la fenêtre ne remontent pas jusqu'ici
+          if (!e.currentTarget.contains(e.target as Node)) return
+          if ((e.target as HTMLElement).closest('button, a, input, select, textarea, label, .menu-wrap')) return
+          setOpen(true)
+        }}
+      >
+        <input type="checkbox" className="jc-check" checked={selected} onChange={(e) => onSelect(e.target.checked)} title="Sélectionner" aria-label="Sélectionner l'annonce" />
+        <div className="jt-head">
+          <div className="jt-title">
+            <strong>
+              {isNew && <span className="new-dot" title="Nouvelle depuis votre dernière visite" />}
+              {item.closed && <span className="jc-closed">Expirée</span>}
+              {item.title}
+            </strong>
+            <span>
+              {item.company ?? 'Entreprise non communiquée'}
+              {w.loc ? ` · ${w.loc}` : ''}
+            </span>
+          </div>
+          {out ? <span className="jt-out">hors critères</span> : <ScoreBlock match={match} review={review} flash={flash} onClick={() => setOpen(true)} />}
+        </div>
+        <div className="jt-pay">{salNode}</div>
+        <div className="jt-more">
+          <div>
+            <div className="jt-more-in">
+              <div className="jt-chips">{chips}</div>
+              <div className="jt-actions">
+                {favBtn}
+                {hideBtn}
+                <span className="jt-gap" />
+                {applyBtn}
+              </div>
+            </div>
+          </div>
+        </div>
+        <Modal
+          open={open}
+          wide
+          onClose={() => setOpen(false)}
+          title={
+            <span className="jc-modal-title">
+              {item.title}
+              <small>
+                {item.company ?? 'Entreprise non communiquée'}
+                {w.loc ? ` · ${w.loc}` : ''}
+                {item.contract ? ` · ${CONTRACT_LABEL[item.contract] ?? item.contract}` : ''} · {ago(item.date)}
+              </small>
+            </span>
+          }
+        >
+          <div className="jc-modal">
+            <div className="jc-modal-top">
+              <ScoreBlock match={match} review={review} flash={flash} onClick={() => {}} />
+              <div className="jc-modal-pay">{salNode}</div>
+              {match && <MatchChips m={match} active={hl?.key} onFocus={onFocus} textLoc={textLoc} limit={8} />}
+            </div>
+            <div className="jc-modal-actions">
+              {applyBtn}
+              <button className="btn sm claude" onClick={onTailor} title="CV adapté : crée la candidature et une copie de votre CV de référence, puis ouvre l'adaptation avec Claude">
+                <Wand2 size={14} /> CV adapté
+              </button>
+              <a className="btn sm" href={item.url} target="_blank" rel="noreferrer" title={degraded ? "Le site est en mode dégradé : le lien peut afficher « offre indisponible »" : undefined}>
+                <ExternalLink size={14} /> Voir l'annonce
+              </a>
+              {favBtn}
+              {hideBtn}
+              {!linked?.sure && mark !== 'applied' && (
+                <button className="btn sm ghost" onClick={onExternal} title="Vous avez postulé sans passer par Resume : enregistrer la candidature et son statut">
+                  <Send size={13} /> Postulé ailleurs
+                </button>
+              )}
+              <button className="btn sm ghost" onClick={() => window.open(findUrl(item), '_blank', 'noopener')}>
+                <Search size={13} /> Retrouver ailleurs
+              </button>
+              {item.rome && (
+                <button className="btn sm ghost" onClick={() => openRome({ code: item.rome, query: item.title, label: 'Fiche métier du poste' })}>
+                  <BookOpen size={13} /> Fiche métier
+                </button>
+              )}
+              {mark !== 'applied' && (
+                <button className="btn sm ghost danger" onClick={() => onMark('deleted')}>
+                  <Trash2 size={13} /> Supprimer
+                </button>
+              )}
+            </div>
+            <div className="jc-open-bar">
+              {sources}
+              {!linked?.sure && mark !== 'applied' && offers.length > 0 && <LinkPicker offers={offers} item={item} onPick={onLink} />}
+            </div>
+            {degraded && <p className="jc-degraded">Le site {item.source.replace(' (alerte email)', '')} est en mode dégradé en ce moment : ses liens peuvent afficher « offre indisponible ». Réessayez plus tard ou utilisez « Retrouver ailleurs ».</p>}
+            {details}
+          </div>
+        </Modal>
+      </article>
+    )
+  }
 
   if (compact) {
     const w = locationOf(item)
@@ -1129,16 +1294,22 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
       return 'date'
     }
   })
-  const [density, setDensity] = useState<'compact' | 'detailed'>(() => {
+  const [density, setDensity] = useState<'cards' | 'compact' | 'detailed'>(() => {
     try {
-      return localStorage.getItem('resume-jobs-density') === 'detailed' ? 'detailed' : 'compact'
+      // passage aux cartes : proposé une fois à tout le monde
+      if (!localStorage.getItem('resume-density-v2')) {
+        localStorage.setItem('resume-density-v2', '1')
+        localStorage.removeItem('resume-jobs-density')
+      }
+      const v = localStorage.getItem('resume-jobs-density')
+      return v === 'detailed' || v === 'compact' ? v : 'cards'
     } catch {
-      return 'compact'
+      return 'cards'
     }
   })
   // réglage changé depuis la fenêtre Réglages
   useEffect(() => {
-    const on = (e: Event) => setDensity((e as CustomEvent<'compact' | 'detailed'>).detail)
+    const on = (e: Event) => setDensity((e as CustomEvent<'cards' | 'compact' | 'detailed'>).detail)
     window.addEventListener('resume-density', on)
     return () => window.removeEventListener('resume-density', on)
   }, [])
@@ -1545,7 +1716,8 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
                   }
                 }}
                 options={[
-                  { value: 'compact', label: 'Compact', title: "Une ligne par annonce, les critères décisifs seulement ; un clic ouvre l'annonce" },
+                  { value: 'cards', label: 'Cartes', title: "Des cartes épurées : le détail au survol, l'annonce complète en fenêtre au clic" },
+                  { value: 'compact', label: 'Liste', title: "Une ligne par annonce, les critères décisifs seulement ; un clic ouvre l'annonce" },
                   { value: 'detailed', label: 'Détaillé', title: 'Tous les critères et toutes les actions sur chaque carte' },
                 ]}
               />
@@ -1639,7 +1811,7 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
               </button>
             </div>
           ) : shown.length ? (
-            <div ref={listRef} className={`job-list${density === 'compact' ? ' dense' : ''}${openId && shown.some((x) => x.id === openId) ? ' has-open' : ''}${sel.length ? ' selecting' : ''}`}>
+            <div ref={listRef} className={`job-list${density === 'compact' ? ' dense' : ''}${density === 'cards' ? ' tiles' : ''}${openId && shown.some((x) => x.id === openId) ? ' has-open' : ''}${sel.length ? ' selecting' : ''}`}>
               {(zoned ? (['high', 'mid', 'low'] as const) : ([null] as const)).map((z) => {
                 const items = z ? shown.filter((i) => zoneOf(i) === z) : shown
                 if (!items.length) return null
@@ -1668,7 +1840,7 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
                       </button>
                     ) : (
                       items.map((i) => (
-                        <JobCard key={i.id} item={i} onExternal={() => setExtFor(i)} compact={density === 'compact'} open={openId === i.id} onOpen={(v) => setOpenId(v ? i.id : null)} flash={flash?.id === i.id ? flash : undefined} tracks={profile.tracks} onTrack={(t) => setTrackFor(expand([i.id]), t)} linked={linkedOffer[i.id]} offers={offersList} onLink={(o) => linkTo(i, o)} degraded={Object.keys(feed?.sources?.degraded ?? {}).some((h) => i.url.includes(h))} salary={salaries[i.id]} flags={flagsOf[i.id] ?? []} others={(groupOf.get(i.id)?.members ?? []).filter((m) => m.id !== i.id && m.url !== i.url)} mark={markOf(i.id)} onMark={(st) => markGroup([i.id], st)} onTailor={() => tailor(i)} selected={selected.has(i.id)} onSelect={(v) => toggle(i.id, v)} alertNames={i.alerts.map((a) => names[a]).filter(Boolean)} match={matches[i.id]} review={reviews[i.id]} onApply={() => apply(i)} isNew={!!i.firstSeen && new Date(i.firstSeen).getTime() > lastSeen && lastSeen > 0} />
+                        <JobCard key={i.id} item={i} onExternal={() => setExtFor(i)} compact={density === 'compact'} tiles={density === 'cards'} open={openId === i.id} onOpen={(v) => setOpenId(v ? i.id : null)} flash={flash?.id === i.id ? flash : undefined} tracks={profile.tracks} onTrack={(t) => setTrackFor(expand([i.id]), t)} linked={linkedOffer[i.id]} offers={offersList} onLink={(o) => linkTo(i, o)} degraded={Object.keys(feed?.sources?.degraded ?? {}).some((h) => i.url.includes(h))} salary={salaries[i.id]} flags={flagsOf[i.id] ?? []} others={(groupOf.get(i.id)?.members ?? []).filter((m) => m.id !== i.id && m.url !== i.url)} mark={markOf(i.id)} onMark={(st) => markGroup([i.id], st)} onTailor={() => tailor(i)} selected={selected.has(i.id)} onSelect={(v) => toggle(i.id, v)} alertNames={i.alerts.map((a) => names[a]).filter(Boolean)} match={matches[i.id]} review={reviews[i.id]} onApply={() => apply(i)} isNew={!!i.firstSeen && new Date(i.firstSeen).getTime() > lastSeen && lastSeen > 0} />
                       ))
                     )}
                   </section>

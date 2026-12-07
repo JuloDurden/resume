@@ -100,11 +100,12 @@ function FollowUpPanel() {
 
 function UiPanel() {
   const [theme, set] = useState<ThemeChoice>(themeChoice())
-  const [density, setDensity] = useState(() => {
+  const [density, setDensity] = useState<'cards' | 'compact' | 'detailed'>(() => {
     try {
-      return localStorage.getItem('resume-jobs-density') === 'detailed' ? 'detailed' : 'compact'
+      const v = localStorage.getItem('resume-jobs-density')
+      return v === 'detailed' || v === 'compact' ? v : 'cards'
     } catch {
-      return 'compact'
+      return 'cards'
     }
   })
   const [width, setW] = useState(widthChoice)
@@ -138,7 +139,7 @@ function UiPanel() {
           ]}
         />
       </Field>
-      <Field label="Cartes des annonces" hint="Compactes : une ligne par annonce, détails au clic.">
+      <Field label="Cartes des annonces" hint="Cartes : le détail au survol, l’annonce en fenêtre au clic. Liste : une ligne par annonce.">
         <Segmented
           value={density}
           onChange={(d) => {
@@ -151,7 +152,8 @@ function UiPanel() {
             }
           }}
           options={[
-            { value: 'compact', label: 'Compactes' },
+            { value: 'cards', label: 'Cartes' },
+            { value: 'compact', label: 'Liste' },
             { value: 'detailed', label: 'Détaillées' },
           ]}
         />

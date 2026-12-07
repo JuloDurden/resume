@@ -1,6 +1,6 @@
 // Page Métiers : radar des métiers proches par les compétences, profil de compétences tiré des CV, métiers visés.
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronDown, ChevronRight, ChevronUp, Crosshair, Search, Star, X } from 'lucide-react'
+import { ChevronDown, ChevronRight, ChevronUp, Crosshair, Plus, Search, Star, X } from 'lucide-react'
 import type { MatchProfile, ResumeDoc } from '../../types'
 import { experiencePool, fmtYears } from '../../lib/tracks'
 import { useDocs } from '../../store/documents'
@@ -568,6 +568,10 @@ function RadarTab({ sk, ix, pending, openSkills, start, onStartUsed }: { sk: Rom
             onBack={() => setSel(null)}
             onCenter={() => goCenter(sel)}
             visee={targetCodes.has(sel)}
+            onAdd={(l) => {
+              toggleSkill(l)
+              toast.ok(`« ${l} » ajoutée à tes compétences`)
+            }}
           />
         ) : selSec ? (
           <div className="rd-panel">
@@ -633,6 +637,7 @@ function JobDetail({
   onCenter,
   visee,
   moi,
+  onAdd,
 }: {
   code: string
   sk: RomeSkills
@@ -645,6 +650,8 @@ function JobDetail({
   onCenter: () => void
   visee: boolean
   moi?: boolean
+  /** cocher une compétence du métier comme acquise */
+  onAdd: (label: string) => void
 }) {
   const [fiche, setFiche] = useState<RomeFiche | null>(null)
   useEffect(() => {
@@ -667,7 +674,14 @@ function JobDetail({
     <>
       <ul className="rd-list-sk">
         {(open ? items : items.slice(0, LIM)).map((l) => (
-          <li key={l}>{l}</li>
+          <li key={l} className={k === 'no' ? 'addable' : undefined}>
+            <span>{l}</span>
+            {k === 'no' && (
+              <button className="rd-add" title="Je l'ai : l'ajouter à mes compétences" aria-label={`Ajouter « ${l} » à mes compétences`} onClick={() => onAdd(l)}>
+                <Plus size={13} />
+              </button>
+            )}
+          </li>
         ))}
       </ul>
       {items.length > LIM && (

@@ -151,8 +151,31 @@ function CanvasPreview({ doc, active, onSectionClick, onPageCount, tools, canvas
     const B = Math.max(...rs.map((r) => r.bottom))
     return { id, l: l - b.left - 8, t: t - b.top - 6, w: R - l + 16, h: B - t + 12 }
   }, [])
+  // entrée survolée (une expérience, un diplôme…) : un repère qui couvre toute l'entrée, même découpée en plusieurs blocs
+  const [item, setItem] = useState<{ id: string; l: number; t: number; w: number; h: number } | null>(null)
+  const itemFrame = useCallback((id: string, near?: HTMLElement) => {
+    const box = boxRef.current
+    if (!box) return null
+    const scope = near?.closest('.cv-col, .cv-page') ?? pagesRef.current ?? box
+    const blks = [...new Set([...scope.querySelectorAll<HTMLElement>(`[data-item="${CSS.escape(id)}"]`)].map((x) => x.closest<HTMLElement>('.cv-blk') ?? x))]
+    if (!blks.length) return null
+    const b = box.getBoundingClientRect()
+    const rs = blks.map((x) => x.getBoundingClientRect())
+    const l = Math.min(...rs.map((r) => r.left))
+    const t = Math.min(...rs.map((r) => r.top))
+    return { id, l: l - b.left - 5, t: t - b.top - 2, w: Math.max(...rs.map((r) => r.right)) - l + 10, h: Math.max(...rs.map((r) => r.bottom)) - t + 4 }
+  }, [])
+  const trackItem = (t: HTMLElement) => {
+    const el = t.closest<HTMLElement>('.cv-clickable [data-item]')
+    const id = el?.dataset.item
+    if (!el || !id) return setItem((h) => (h ? null : h))
+    if (item?.id === id) return
+    setItem(itemFrame(id, el))
+  }
   const track = (e: React.MouseEvent) => {
-    if (!tools || space || drag) return
+    if (space || drag) return
+    trackItem(e.target as HTMLElement)
+    if (!tools) return
     const t = e.target as HTMLElement
     if (t.closest('.sec-tools')) return
     const blk = t.closest<HTMLElement>('.cv-blk[data-section]')
@@ -173,7 +196,8 @@ function CanvasPreview({ doc, active, onSectionClick, onPageCount, tools, canvas
   // le cadre suit le zoom et le déplacement
   useLayoutEffect(() => {
     if (hot) setHot((h) => (h ? frame(h.id) ?? null : h))
-  }, [view]) // eslint-disable-line react-hooks/exhaustive-deps
+    if (item) setItem((h) => (h ? itemFrame(h.id) ?? null : h))
+  }, [view, doc]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const step = (f: number) => {
     const el = boxRef.current
@@ -186,7 +210,10 @@ function CanvasPreview({ doc, active, onSectionClick, onPageCount, tools, canvas
       className={`preview canvas${space ? ' panning' : ''}${drag ? ' dragging' : ''}`}
       ref={boxRef}
       onMouseMove={track}
-      onMouseLeave={() => setHot(null)}
+      onMouseLeave={() => {
+        setHot(null)
+        setItem(null)
+      }}
       onMouseDown={(e) => {
         if (!view) return
         if (space || e.button === 1) {
@@ -210,6 +237,7 @@ function CanvasPreview({ doc, active, onSectionClick, onPageCount, tools, canvas
           <AnyDocView doc={doc} activeSection={active ?? undefined} onSectionClick={onSectionClick} onPageCount={handleCount} />
         </div>
       </div>
+      {item && !space && <div className="item-frame" style={{ left: item.l, top: item.t, width: item.w, height: item.h }} />}
       {hot && tools && (
         <div className="sec-frame" style={{ left: hot.l, top: hot.t, width: hot.w, height: hot.h }}>
           <div className="sec-tools">

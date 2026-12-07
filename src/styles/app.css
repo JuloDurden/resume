@@ -8063,3 +8063,15 @@ svg.filled { animation: star-pop var(--bounce-ms) var(--bounce); }
 @media (min-width: 1101px) {
   .editor-body.calm .editor-dock { left: calc((100% - 476px) / 2); }
 }
+/* repère d'entrée : remplace le survol bloc par bloc, qui découpait les entrées longues */
+.preview.canvas .cv-clickable:hover::after { content: none; }
+.item-frame {
+  position: absolute;
+  z-index: 11;
+  pointer-events: none;
+  border-left: 2.5px solid var(--brand-2);
+  border-radius: 0 6px 6px 0;
+  background: color-mix(in srgb, var(--brand-2) 8%, transparent);
+  transition: top 0.18s var(--spring), height 0.18s var(--spring), left 0.18s, width 0.18s;
+}
+:root[data-theme='dark'] .item-frame { border-left-color: #c8f169; background: rgba(200, 241, 105, 0.1); }

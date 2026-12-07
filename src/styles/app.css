@@ -8075,3 +8075,8 @@ svg.filled { animation: star-pop var(--bounce-ms) var(--bounce); }
   transition: top 0.18s var(--spring), height 0.18s var(--spring), left 0.18s, width 0.18s;
 }
 :root[data-theme='dark'] .item-frame { border-left-color: #c8f169; background: rgba(200, 241, 105, 0.1); }
+/* cadres posés dans le document : ils suivent zoom et déplacement sans décalage ; traits et outils gardent leur taille à l'écran */
+.canvas-pages .sec-frame { border-width: calc(1.5px * var(--iz, 1)); border-radius: calc(10px * var(--iz, 1)); box-shadow: 0 0 0 calc(4px * var(--iz, 1)) color-mix(in srgb, var(--brand-2) 12%, transparent); }
+:root[data-theme='dark'] .canvas-pages .sec-frame { box-shadow: 0 0 0 calc(4px * var(--iz, 1)) rgba(200, 241, 105, 0.12); }
+.canvas-pages .sec-tools { top: calc(6px * var(--iz, 1)); right: calc(6px * var(--iz, 1)); transform: scale(var(--iz, 1)); transform-origin: top right; animation: none; }
+.canvas-pages .item-frame { border-left-width: calc(2.5px * var(--iz, 1)); border-radius: 0 calc(6px * var(--iz, 1)) calc(6px * var(--iz, 1)) 0; }

@@ -21,7 +21,7 @@ interface Props {
   onPageCount?: (n: number) => void
   /** mini-barre d'outils au survol d'une section du document */
   tools?: SectionTools
-  /** plan de travail : molette pour zoomer, Espace + glisser pour se déplacer, place réservée à droite pour le volet */
+  /** plan de travail : molette pour zoomer, clic molette + glisser pour se déplacer, place réservée à droite pour le volet */
   canvas?: { reserve: number }
 }
 
@@ -39,10 +39,11 @@ function CanvasPreview({ doc, active, onSectionClick, onPageCount, tools, canvas
   const pagesRef = useRef<HTMLDivElement>(null)
   const [view, setView] = useState<{ z: number; x: number; y: number } | null>(null)
   const fitted = useRef(true)
+  const zRef = useRef(1)
   const [pages, setPages] = useState(1)
-  const [space, setSpace] = useState(false)
   const [drag, setDrag] = useState<{ sx: number; sy: number; x: number; y: number } | null>(null)
   const size = PAGE_SIZES[doc.style.pageFormat] ?? PAGE_SIZES.A4
+  zRef.current = view?.z ?? 1
 
   // ajusté à la largeur, décalé à gauche pour laisser la place du volet ; recalculé tant qu'on n'a pas zoomé
   const fit = useCallback(() => {
@@ -93,28 +94,6 @@ function CanvasPreview({ doc, active, onSectionClick, onPageCount, tools, canvas
     return () => el.removeEventListener('wheel', onWheel)
   }, [zoomAt])
 
-  // Espace maintenue : la main pour déplacer le document
-  useEffect(() => {
-    const typing = (t: EventTarget | null) => {
-      const el = t as HTMLElement | null
-      return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)
-    }
-    const down = (e: KeyboardEvent) => {
-      if (e.code !== 'Space' || typing(e.target) || document.querySelector('.modal-backdrop')) return
-      e.preventDefault()
-      setSpace(true)
-    }
-    const up = (e: KeyboardEvent) => e.code === 'Space' && setSpace(false)
-    const blur = () => setSpace(false)
-    window.addEventListener('keydown', down)
-    window.addEventListener('keyup', up)
-    window.addEventListener('blur', blur)
-    return () => {
-      window.removeEventListener('keydown', down)
-      window.removeEventListener('keyup', up)
-      window.removeEventListener('blur', blur)
-    }
-  }, [])
   useEffect(() => {
     if (!drag) return
     const move = (e: MouseEvent) => setView((v) => (v ? { ...v, x: drag.x + e.clientX - drag.sx, y: drag.y + e.clientY - drag.sy } : v))
@@ -143,13 +122,14 @@ function CanvasPreview({ doc, active, onSectionClick, onPageCount, tools, canvas
     const scope = near?.closest('.cv-col, .cv-page') ?? pagesRef.current
     const blks = [...(scope ?? box).querySelectorAll<HTMLElement>(`.cv-blk[data-section="${CSS.escape(id)}"]`)]
     if (!blks.length) return null
-    const b = box.getBoundingClientRect()
+    const b = pagesRef.current!.getBoundingClientRect()
+    const z = zRef.current
     const rs = blks.map((x) => x.getBoundingClientRect())
-    const l = Math.min(...rs.map((r) => r.left))
-    const t = Math.min(...rs.map((r) => r.top))
-    const R = Math.max(...rs.map((r) => r.right))
-    const B = Math.max(...rs.map((r) => r.bottom))
-    return { id, l: l - b.left - 8, t: t - b.top - 6, w: R - l + 16, h: B - t + 12 }
+    const l = (Math.min(...rs.map((r) => r.left)) - b.left) / z
+    const t = (Math.min(...rs.map((r) => r.top)) - b.top) / z
+    const R = (Math.max(...rs.map((r) => r.right)) - b.left) / z
+    const B = (Math.max(...rs.map((r) => r.bottom)) - b.top) / z
+    return { id, l: l - 8, t: t - 6, w: R - l + 16, h: B - t + 12 }
   }, [])
   // entrée survolée (une expérience, un diplôme…) : un repère qui couvre toute l'entrée, même découpée en plusieurs blocs
   const [item, setItem] = useState<{ id: string; l: number; t: number; w: number; h: number } | null>(null)
@@ -159,11 +139,14 @@ function CanvasPreview({ doc, active, onSectionClick, onPageCount, tools, canvas
     const scope = near?.closest('.cv-col, .cv-page') ?? pagesRef.current ?? box
     const blks = [...new Set([...scope.querySelectorAll<HTMLElement>(`[data-item="${CSS.escape(id)}"]`)].map((x) => x.closest<HTMLElement>('.cv-blk') ?? x))]
     if (!blks.length) return null
-    const b = box.getBoundingClientRect()
+    const b = pagesRef.current!.getBoundingClientRect()
+    const z = zRef.current
     const rs = blks.map((x) => x.getBoundingClientRect())
-    const l = Math.min(...rs.map((r) => r.left))
-    const t = Math.min(...rs.map((r) => r.top))
-    return { id, l: l - b.left - 5, t: t - b.top - 2, w: Math.max(...rs.map((r) => r.right)) - l + 10, h: Math.max(...rs.map((r) => r.bottom)) - t + 4 }
+    const l = (Math.min(...rs.map((r) => r.left)) - b.left) / z
+    const t = (Math.min(...rs.map((r) => r.top)) - b.top) / z
+    const R = (Math.max(...rs.map((r) => r.right)) - b.left) / z
+    const B = (Math.max(...rs.map((r) => r.bottom)) - b.top) / z
+    return { id, l: l - 5, t: t - 2, w: R - l + 10, h: B - t + 4 }
   }, [])
   const trackItem = (t: HTMLElement) => {
     const el = t.closest<HTMLElement>('.cv-clickable [data-item]')
@@ -173,7 +156,7 @@ function CanvasPreview({ doc, active, onSectionClick, onPageCount, tools, canvas
     setItem(itemFrame(id, el))
   }
   const track = (e: React.MouseEvent) => {
-    if (space || drag) return
+    if (drag) return
     trackItem(e.target as HTMLElement)
     if (!tools) return
     const t = e.target as HTMLElement
@@ -183,9 +166,9 @@ function CanvasPreview({ doc, active, onSectionClick, onPageCount, tools, canvas
     if (!blk || !id) {
       // le pointeur reste dans le cadre (marges comprises) : on garde la section
       if (hot) {
-        const b = boxRef.current!.getBoundingClientRect()
-        const x = e.clientX - b.left
-        const y = e.clientY - b.top
+        const b = pagesRef.current!.getBoundingClientRect()
+        const x = (e.clientX - b.left) / zRef.current
+        const y = (e.clientY - b.top) / zRef.current
         if (x >= hot.l && x <= hot.l + hot.w && y >= hot.t && y <= hot.t + hot.h) return
       }
       return setHot(null)
@@ -197,7 +180,7 @@ function CanvasPreview({ doc, active, onSectionClick, onPageCount, tools, canvas
   useLayoutEffect(() => {
     if (hot) setHot((h) => (h ? frame(h.id) ?? null : h))
     if (item) setItem((h) => (h ? itemFrame(h.id) ?? null : h))
-  }, [view, doc]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [doc]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const step = (f: number) => {
     const el = boxRef.current
@@ -207,7 +190,7 @@ function CanvasPreview({ doc, active, onSectionClick, onPageCount, tools, canvas
 
   return (
     <div
-      className={`preview canvas${space ? ' panning' : ''}${drag ? ' dragging' : ''}`}
+      className={`preview canvas${drag ? ' dragging' : ''}`}
       ref={boxRef}
       onMouseMove={track}
       onMouseLeave={() => {
@@ -216,28 +199,21 @@ function CanvasPreview({ doc, active, onSectionClick, onPageCount, tools, canvas
       }}
       onMouseDown={(e) => {
         if (!view) return
-        if (space || e.button === 1) {
+        if (e.button === 1) {
           e.preventDefault()
           setHot(null)
           fitted.current = false
           setDrag({ sx: e.clientX, sy: e.clientY, x: view.x, y: view.y })
         }
       }}
-      onClickCapture={(e) => {
-        // un clic pendant le déplacement ne modifie pas le document
-        if (space) {
-          e.stopPropagation()
-          e.preventDefault()
-        }
-      }}
+      onAuxClick={(e) => e.button === 1 && e.preventDefault()}
       onClick={(e) => !(e.target as HTMLElement).closest('.sec-tools') && setHot(null)}
     >
-      <div className="canvas-pages" ref={pagesRef} style={view ? { transform: `translate(${view.x}px, ${view.y}px) scale(${view.z})` } : { visibility: 'hidden' }}>
+      <div className="canvas-pages" ref={pagesRef} style={view ? ({ transform: `translate(${view.x}px, ${view.y}px) scale(${view.z})`, '--iz': 1 / view.z } as React.CSSProperties) : { visibility: 'hidden' }}>
         <div className="preview-pages">
           <AnyDocView doc={doc} activeSection={active ?? undefined} onSectionClick={onSectionClick} onPageCount={handleCount} />
         </div>
-      </div>
-      {item && !space && <div className="item-frame" style={{ left: item.l, top: item.t, width: item.w, height: item.h }} />}
+      {item && <div className="item-frame" style={{ left: item.l, top: item.t, width: item.w, height: item.h }} />}
       {hot && tools && (
         <div className="sec-frame" style={{ left: hot.l, top: hot.t, width: hot.w, height: hot.h }}>
           <div className="sec-tools">
@@ -266,6 +242,7 @@ function CanvasPreview({ doc, active, onSectionClick, onPageCount, tools, canvas
           </div>
         </div>
       )}
+      </div>
       <div className="preview-toolbar">
         <span className={`page-count${pages > 2 && doc.kind === 'resume' ? ' warn' : ''}`}>
           {pages} page{pages > 1 ? 's' : ''}
@@ -284,7 +261,7 @@ function CanvasPreview({ doc, active, onSectionClick, onPageCount, tools, canvas
             fitted.current = true
             fit()
           }}
-          title="Recadrer le document. Molette : zoom ; Espace + glisser : déplacer ; Maj + molette : défiler"
+          title="Recadrer le document. Molette : zoom ; clic molette + glisser : déplacer ; Maj + molette : défiler"
         >
           <Maximize2 size={15} />
         </button>

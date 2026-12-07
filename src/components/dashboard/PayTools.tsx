@@ -187,6 +187,25 @@ function CalcModal({ amount: initAmount, status: initStatus, onClose }: { amount
 
 /* ---------- liste : pastille du net estimé ---------- */
 
+/** Salaire en une ligne (net par mois, trajet déduit), pour les sous-titres. */
+export function PayInline({ pay, minBrut, commute }: { pay: Pay; minBrut?: number; commute?: CommuteCost }) {
+  const vs = vsMinimum(pay, minBrut)
+  const cost = commute?.month ?? 0
+  const title = [
+    `Salaire ${pay.text} (${STATUS_LABEL[pay.status]}) : ${fmtRange(pay.netMin, pay.netMax)} net/mois estimés`,
+    `${kRange((pay.netMin - cost) * 12, (pay.netMax - cost) * 12)} net / an`,
+    commute ? `trajet ${commute.note} : ${cost ? `− ${fmtEur(cost)} €/mois` : '0 €'}` : '',
+    vs ? (vs.tone === 'ok' ? 'au-dessus de ton minimum' : vs.tone === 'ko' ? 'en dessous de ton minimum' : 'autour de ton minimum') : '',
+  ]
+    .filter(Boolean)
+    .join('\n')
+  return (
+    <span className={`pay-inline t-${vs?.tone ?? 'none'}`} title={title}>
+      {fmtRange(pay.netMin - cost, pay.netMax - cost)} / mois
+    </span>
+  )
+}
+
 export function PayChip({ pay, minBrut, commute }: { pay: Pay; minBrut?: number; commute?: CommuteCost }) {
   const vs = vsMinimum(pay, minBrut)
   const cost = commute?.month ?? 0

@@ -7,7 +7,7 @@ import { FEELING, MODE_LABEL, withOutcome, toReport, datedInterviews, daysUntil,
 import { announcedBy, followUpsSinceUpdate, nextFollowUp, setDefaultFollowUpDays, setSilentDays, silentSince } from '../../lib/followup'
 import { OfferStats } from './OfferStats'
 import { Timeline, pastSteps } from './MetroTimeline'
-import { PayChip, SalaryBlock, useFuel } from './PayTools'
+import { PayInline, SalaryBlock, useFuel } from './PayTools'
 import { commuteOf } from '../../lib/commute'
 import { geocode } from '../../lib/match'
 import { payOf } from '../../lib/pay'
@@ -249,12 +249,16 @@ function OfferRow({ offer, docs, resumes, onEdit, open, onOpen, narrow, mails, o
                 </span>
               </>
             )}
-            {status === 'todo' ? ` · ajoutée ${since(offer.createdAt)}` : sent ? ` · envoyée ${since(sent)}` : ''}
+            {pay && (
+              <>
+                {' · '}
+                <PayInline pay={pay} minBrut={minPay} commute={commute} />
+              </>
+            )}
           </span>
         </div>
-        {pay ? (
-          <PayChip pay={pay} minBrut={minPay} commute={commute} />
-        ) : (status === 'interview' || status === 'offer') && !narrow ? (
+        {!narrow && <span className="or-since or-reveal">{status === 'todo' ? `ajoutée ${since(offer.createdAt)}` : sent ? `envoyée ${since(sent)}` : ''}</span>}
+        {pay ? null : (status === 'interview' || status === 'offer') && !narrow ? (
           <button
             className="pay-add sm"
             onClick={() => {
@@ -273,7 +277,7 @@ function OfferRow({ offer, docs, resumes, onEdit, open, onOpen, narrow, mails, o
           </button>
         )}
         {!narrow && (
-          <span className="or-status">
+          <span className="or-status or-reveal">
             <select className={`status-select st-${status}`} value={status} onChange={(e) => {
                 const v = e.target.value as JobStatus
                 // refus ou proposition après un entretien sans issue notée : c'est son issue
@@ -291,10 +295,10 @@ function OfferRow({ offer, docs, resumes, onEdit, open, onOpen, narrow, mails, o
             </select>
           </span>
         )}
-        <button className={`or-next ${next.tone}`} onClick={act} title={next.title ?? (next.act === 'planner' && fu ? fu.title : undefined)}>
+        <button className={`or-next ${next.tone}${next.tone === 'hot' || next.stage === 'now' ? '' : ' or-reveal'}`} onClick={act} title={next.title ?? (next.act === 'planner' && fu ? fu.title : undefined)}>
           {next.tone === 'hot' ? <BellRing size={13} /> : next.act === 'prep' ? <MessagesSquare size={13} /> : next.act === 'planner' ? <CalendarClock size={13} /> : null} {next.text}
         </button>
-        <span className="or-docs">
+        <span className="or-docs or-reveal">
           {sortedDocs.slice(0, 3).map((d) => (
             <button key={d.id} className={`or-doc ${d.kind}`} onClick={() => navigate(openPath(d))} {...docHover.bind(d)}>
               {d.kind === 'resume' ? 'CV' : 'Lettre'}
@@ -315,7 +319,7 @@ function OfferRow({ offer, docs, resumes, onEdit, open, onOpen, narrow, mails, o
         <Menu
           align="right"
           trigger={(t) => (
-            <button className="icon-btn" onClick={t} title="Actions" aria-label="Actions">
+            <button className="icon-btn or-reveal" onClick={t} title="Actions" aria-label="Actions">
               <MoreVertical size={16} />
             </button>
           )}

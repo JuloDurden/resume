@@ -8004,7 +8004,9 @@ svg.filled { animation: star-pop var(--bounce-ms) var(--bounce); }
 /* barre d'outils d'une section survolée */
 .sec-tools {
   position: absolute;
-  z-index: 12;
+  top: 6px;
+  right: 6px;
+  pointer-events: auto;
   display: flex;
   gap: 2px;
   padding: 3px;
@@ -8039,3 +8041,25 @@ svg.filled { animation: star-pop var(--bounce-ms) var(--bounce); }
 :root[data-theme='dark'] .editor-dock button.on .ats-badge.good { color: #14612f; }
 :root[data-theme='dark'] .editor-dock button.on .ats-badge.mid { color: #8a5207; }
 :root[data-theme='dark'] .editor-dock button.on .ats-badge.low { color: #a3281a; }
+
+/* ---- Plan de travail de l'éditeur ---- */
+.preview.canvas { overflow: hidden; background: #dfe3e8; touch-action: none; }
+:root[data-theme='dark'] .preview.canvas { background: #16181d; }
+.canvas-pages { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+.canvas-pages .preview-pages { padding: 0 0 120px; margin: 0; }
+.preview.canvas.panning { cursor: grab; }
+.preview.canvas.dragging { cursor: grabbing; }
+.preview.canvas.panning .canvas-pages { pointer-events: none; }
+.sec-frame {
+  position: absolute;
+  z-index: 12;
+  pointer-events: none;
+  border: 1.5px solid color-mix(in srgb, var(--brand-2) 70%, transparent);
+  border-radius: 10px;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand-2) 12%, transparent);
+  animation: fade-in 0.15s ease-out both;
+}
+:root[data-theme='dark'] .sec-frame { border-color: rgba(200, 241, 105, 0.75); box-shadow: 0 0 0 4px rgba(200, 241, 105, 0.12); }
+@media (min-width: 1101px) {
+  .editor-body.calm .editor-dock { left: calc((100% - 476px) / 2); }
+}

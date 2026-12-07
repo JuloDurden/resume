@@ -21,26 +21,253 @@ interface Props {
   onPageCount?: (n: number) => void
   /** mini-barre d'outils au survol d'une section du document */
   tools?: SectionTools
+  /** plan de travail : molette pour zoomer, Espace + glisser pour se déplacer, place réservée à droite pour le volet */
+  canvas?: { reserve: number }
 }
 
-export function Preview({ doc, active, onSectionClick, onPageCount, tools }: Props) {
+export function Preview(props: Props) {
+  return props.canvas ? <CanvasPreview {...props} canvas={props.canvas} /> : <ScrollPreview {...props} />
+}
+
+/* ---------- Plan de travail (éditeurs) ---------- */
+
+const ZMIN = 0.25
+const ZMAX = 3
+
+function CanvasPreview({ doc, active, onSectionClick, onPageCount, tools, canvas }: Props & { canvas: { reserve: number } }) {
   const boxRef = useRef<HTMLDivElement>(null)
-  const [hot, setHot] = useState<{ id: string; x: number; y: number } | null>(null)
+  const pagesRef = useRef<HTMLDivElement>(null)
+  const [view, setView] = useState<{ z: number; x: number; y: number } | null>(null)
+  const fitted = useRef(true)
+  const [pages, setPages] = useState(1)
+  const [space, setSpace] = useState(false)
+  const [drag, setDrag] = useState<{ sx: number; sy: number; x: number; y: number } | null>(null)
+  const size = PAGE_SIZES[doc.style.pageFormat] ?? PAGE_SIZES.A4
+
+  // ajusté à la largeur, décalé à gauche pour laisser la place du volet ; recalculé tant qu'on n'a pas zoomé
+  const fit = useCallback(() => {
+    const el = boxRef.current
+    if (!el) return
+    const wide = el.clientWidth > 1100
+    const avail = el.clientWidth - (wide ? canvas.reserve : 0)
+    const z = Math.max(ZMIN, Math.min(1.6, (avail - 96) / size.w))
+    setView({ z, x: Math.max(24, (avail - size.w * z) / 2), y: 28 })
+  }, [canvas.reserve, size.w])
+  useLayoutEffect(() => {
+    fitted.current = true
+    fit()
+    const el = boxRef.current
+    if (!el) return
+    const ro = new ResizeObserver(() => fitted.current && fit())
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [fit])
+
+  const zoomAt = useCallback((factor: number, mx: number, my: number) => {
+    fitted.current = false
+    setView((v) => {
+      if (!v) return v
+      const z = Math.max(ZMIN, Math.min(ZMAX, v.z * factor))
+      const k = z / v.z
+      return { z, x: mx - (mx - v.x) * k, y: my - (my - v.y) * k }
+    })
+  }, [])
+
+  // molette : zoom autour du pointeur ; Maj + molette : déplacement vertical
+  useEffect(() => {
+    const el = boxRef.current
+    if (!el) return
+    const onWheel = (e: WheelEvent) => {
+      if ((e.target as HTMLElement).closest('.preview-toolbar')) return
+      e.preventDefault()
+      const r = el.getBoundingClientRect()
+      if (e.shiftKey) {
+        fitted.current = false
+        setView((v) => (v ? { ...v, y: v.y - (e.deltaY || e.deltaX) } : v))
+        return
+      }
+      const d = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY
+      zoomAt(Math.exp(-d * 0.0015), e.clientX - r.left, e.clientY - r.top)
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => el.removeEventListener('wheel', onWheel)
+  }, [zoomAt])
+
+  // Espace maintenue : la main pour déplacer le document
+  useEffect(() => {
+    const typing = (t: EventTarget | null) => {
+      const el = t as HTMLElement | null
+      return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)
+    }
+    const down = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' || typing(e.target) || document.querySelector('.modal-backdrop')) return
+      e.preventDefault()
+      setSpace(true)
+    }
+    const up = (e: KeyboardEvent) => e.code === 'Space' && setSpace(false)
+    const blur = () => setSpace(false)
+    window.addEventListener('keydown', down)
+    window.addEventListener('keyup', up)
+    window.addEventListener('blur', blur)
+    return () => {
+      window.removeEventListener('keydown', down)
+      window.removeEventListener('keyup', up)
+      window.removeEventListener('blur', blur)
+    }
+  }, [])
+  useEffect(() => {
+    if (!drag) return
+    const move = (e: MouseEvent) => setView((v) => (v ? { ...v, x: drag.x + e.clientX - drag.sx, y: drag.y + e.clientY - drag.sy } : v))
+    const up = () => setDrag(null)
+    window.addEventListener('mousemove', move)
+    window.addEventListener('mouseup', up)
+    return () => {
+      window.removeEventListener('mousemove', move)
+      window.removeEventListener('mouseup', up)
+    }
+  }, [drag])
+
+  const handleCount = useCallback(
+    (n: number) => {
+      setPages(n)
+      onPageCount?.(n)
+    },
+    [onPageCount],
+  )
+
+  // section survolée : un seul cadre autour de toute la section, outils à l'intérieur
+  const [hot, setHot] = useState<{ id: string; l: number; t: number; w: number; h: number } | null>(null)
+  const frame = useCallback((id: string, near?: HTMLElement) => {
+    const box = boxRef.current
+    if (!box) return null
+    const scope = near?.closest('.cv-col, .cv-page') ?? pagesRef.current
+    const blks = [...(scope ?? box).querySelectorAll<HTMLElement>(`.cv-blk[data-section="${CSS.escape(id)}"]`)]
+    if (!blks.length) return null
+    const b = box.getBoundingClientRect()
+    const rs = blks.map((x) => x.getBoundingClientRect())
+    const l = Math.min(...rs.map((r) => r.left))
+    const t = Math.min(...rs.map((r) => r.top))
+    const R = Math.max(...rs.map((r) => r.right))
+    const B = Math.max(...rs.map((r) => r.bottom))
+    return { id, l: l - b.left - 8, t: t - b.top - 6, w: R - l + 16, h: B - t + 12 }
+  }, [])
   const track = (e: React.MouseEvent) => {
-    if (!tools) return
+    if (!tools || space || drag) return
     const t = e.target as HTMLElement
     if (t.closest('.sec-tools')) return
     const blk = t.closest<HTMLElement>('.cv-blk[data-section]')
     const id = blk?.dataset.section
-    if (!blk || !id) return setHot((h) => (h ? null : h))
+    if (!blk || !id) {
+      // le pointeur reste dans le cadre (marges comprises) : on garde la section
+      if (hot) {
+        const b = boxRef.current!.getBoundingClientRect()
+        const x = e.clientX - b.left
+        const y = e.clientY - b.top
+        if (x >= hot.l && x <= hot.l + hot.w && y >= hot.t && y <= hot.t + hot.h) return
+      }
+      return setHot(null)
+    }
     if (hot?.id === id) return
-    const scope = blk.parentElement ?? blk
-    const first = [...scope.querySelectorAll<HTMLElement>(`.cv-blk[data-section="${CSS.escape(id)}"]`)][0] ?? blk
-    const r = first.getBoundingClientRect()
-    const b = boxRef.current!.getBoundingClientRect()
-    setHot({ id, x: b.right - r.right, y: Math.max(4, r.top - b.top - 40) })
+    setHot(frame(id, blk))
   }
-  const scrollRef = useRef<HTMLDivElement>(null)
+  // le cadre suit le zoom et le déplacement
+  useLayoutEffect(() => {
+    if (hot) setHot((h) => (h ? frame(h.id) ?? null : h))
+  }, [view]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const step = (f: number) => {
+    const el = boxRef.current
+    if (!el) return
+    zoomAt(f, el.clientWidth / 2, el.clientHeight / 2)
+  }
+
+  return (
+    <div
+      className={`preview canvas${space ? ' panning' : ''}${drag ? ' dragging' : ''}`}
+      ref={boxRef}
+      onMouseMove={track}
+      onMouseLeave={() => setHot(null)}
+      onMouseDown={(e) => {
+        if (!view) return
+        if (space || e.button === 1) {
+          e.preventDefault()
+          setHot(null)
+          fitted.current = false
+          setDrag({ sx: e.clientX, sy: e.clientY, x: view.x, y: view.y })
+        }
+      }}
+      onClickCapture={(e) => {
+        // un clic pendant le déplacement ne modifie pas le document
+        if (space) {
+          e.stopPropagation()
+          e.preventDefault()
+        }
+      }}
+      onClick={(e) => !(e.target as HTMLElement).closest('.sec-tools') && setHot(null)}
+    >
+      <div className="canvas-pages" ref={pagesRef} style={view ? { transform: `translate(${view.x}px, ${view.y}px) scale(${view.z})` } : { visibility: 'hidden' }}>
+        <div className="preview-pages">
+          <AnyDocView doc={doc} activeSection={active ?? undefined} onSectionClick={onSectionClick} onPageCount={handleCount} />
+        </div>
+      </div>
+      {hot && tools && (
+        <div className="sec-frame" style={{ left: hot.l, top: hot.t, width: hot.w, height: hot.h }}>
+          <div className="sec-tools">
+            <button className="icon-btn" onClick={() => tools.move(hot.id, -1)} title="Monter la section" aria-label="Monter la section">
+              <ArrowUp size={15} />
+            </button>
+            <button className="icon-btn" onClick={() => tools.move(hot.id, 1)} title="Descendre la section" aria-label="Descendre la section">
+              <ArrowDown size={15} />
+            </button>
+            <button
+              className="icon-btn"
+              onClick={() => {
+                tools.hide(hot.id)
+                setHot(null)
+              }}
+              title="Masquer la section"
+              aria-label="Masquer la section"
+            >
+              <EyeOff size={15} />
+            </button>
+            {tools.claude && (
+              <button className="icon-btn claude" onClick={() => tools.claude!(hot.id)} title="Retravailler avec Claude" aria-label="Retravailler avec Claude">
+                <Sparkles size={15} />
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+      <div className="preview-toolbar">
+        <span className={`page-count${pages > 2 && doc.kind === 'resume' ? ' warn' : ''}`}>
+          {pages} page{pages > 1 ? 's' : ''}
+        </span>
+        <span className="sep" />
+        <button className="icon-btn" onClick={() => step(1 / 1.2)} title="Dézoomer (molette)">
+          <Minus size={15} />
+        </button>
+        <span className="zoom-value">{Math.round((view?.z ?? 1) * 100)} %</span>
+        <button className="icon-btn" onClick={() => step(1.2)} title="Zoomer (molette)">
+          <Plus size={15} />
+        </button>
+        <button
+          className="icon-btn"
+          onClick={() => {
+            fitted.current = true
+            fit()
+          }}
+          title="Recadrer le document. Molette : zoom ; Espace + glisser : déplacer ; Maj + molette : défiler"
+        >
+          <Maximize2 size={15} />
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/* ---------- Aperçu qui défile (vitrine) ---------- */
+
+function ScrollPreview({ doc, active, onSectionClick, onPageCount }: Props) {  const scrollRef = useRef<HTMLDivElement>(null)
   const [fit, setFit] = useState(() => localStorage.getItem('resume-zoom-fit') !== '0')
   const [zoom, setZoom] = useState(() => Number(localStorage.getItem('resume-zoom')) || 0.9)
   const [pages, setPages] = useState(1)
@@ -76,37 +303,8 @@ export function Preview({ doc, active, onSectionClick, onPageCount, tools }: Pro
   }
 
   return (
-    <div className="preview" ref={boxRef} onMouseMove={track} onMouseLeave={() => setHot(null)} onClick={(e) => !(e.target as HTMLElement).closest('.sec-tools') && setHot(null)}>
-      {hot && tools && (
-        <>
-          <style>{`.preview .cv-blk[data-section="${CSS.escape(hot.id)}"]{outline:2px dashed var(--sec-hot,#9cc63a);outline-offset:3px;border-radius:3px}`}</style>
-          <div className="sec-tools" style={{ right: hot.x, top: hot.y }}>
-            <button className="icon-btn" onClick={() => tools.move(hot.id, -1)} title="Monter la section" aria-label="Monter la section">
-              <ArrowUp size={15} />
-            </button>
-            <button className="icon-btn" onClick={() => tools.move(hot.id, 1)} title="Descendre la section" aria-label="Descendre la section">
-              <ArrowDown size={15} />
-            </button>
-            <button
-              className="icon-btn"
-              onClick={() => {
-                tools.hide(hot.id)
-                setHot(null)
-              }}
-              title="Masquer la section"
-              aria-label="Masquer la section"
-            >
-              <EyeOff size={15} />
-            </button>
-            {tools.claude && (
-              <button className="icon-btn claude" onClick={() => tools.claude!(hot.id)} title="Retravailler avec Claude" aria-label="Retravailler avec Claude">
-                <Sparkles size={15} />
-              </button>
-            )}
-          </div>
-        </>
-      )}
-      <div className="preview-scroll" ref={scrollRef} onScroll={() => hot && setHot(null)}>
+    <div className="preview">
+      <div className="preview-scroll" ref={scrollRef}>
         <div className="preview-pages" style={{ zoom }}>
           <AnyDocView doc={doc} activeSection={active ?? undefined} onSectionClick={onSectionClick} onPageCount={handleCount} />
         </div>

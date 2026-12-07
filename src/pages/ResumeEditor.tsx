@@ -150,6 +150,7 @@ function ResumeEditor({ id }: { id: string | undefined }) {
         preview={
           <Preview
             doc={doc}
+            canvas={{ reserve: 476 }}
             active={tab === 'content' ? active : null}
             onPageCount={setPages}
             tools={{

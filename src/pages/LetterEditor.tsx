@@ -335,6 +335,7 @@ function LetterEditor({ id }: { id: string | undefined }) {
         preview={
           <Preview
             doc={doc}
+            canvas={{ reserve: 476 }}
             active={tab === 'content' ? active : null}
             onSectionClick={(sid) => {
               setTab('content')

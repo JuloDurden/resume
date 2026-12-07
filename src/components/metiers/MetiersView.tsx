@@ -625,6 +625,40 @@ function JobCard({ title, c, sub, onClick }: { title: string; c: { pct: number }
   )
 }
 
+/** Liste de compétences d'un métier, dépliable ; « no » : bouton + au survol pour cocher la compétence comme acquise. */
+function SkList({ items, kind, onAdd, lim = 8 }: { items: string[]; kind: 'yes' | 'no'; onAdd?: (label: string) => void; lim?: number }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <ul className="rd-list-sk">
+        {(open ? items : items.slice(0, lim)).map((l) => (
+          <li key={l} className={kind === 'no' && onAdd ? 'addable' : undefined}>
+            <span>{l}</span>
+            {kind === 'no' && onAdd && (
+              <button className="rd-add" title="Je l'ai : l'ajouter à mes compétences" aria-label={`Ajouter « ${l} » à mes compétences`} onClick={() => onAdd(l)}>
+                <Plus size={13} />
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {items.length > lim && (
+        <button className="link small rd-more" onClick={() => setOpen(!open)}>
+          {open ? (
+            <>
+              <ChevronUp size={13} /> Réduire
+            </>
+          ) : (
+            <>
+              <ChevronDown size={13} /> Afficher les {items.length - lim} autres
+            </>
+          )}
+        </button>
+      )}
+    </>
+  )
+}
+
 function JobDetail({
   code,
   sk,
@@ -667,38 +701,8 @@ function JobDetail({
   const name = shortTitle(ix.metiers[code] ?? code)
   const addTo = (trackId: string) =>
     update((p) => ({ ...p, tracks: (p.tracks ?? []).map((t) => (t.id === trackId && !t.targets.includes(name) ? { ...t, targets: [...t.targets, name] } : t)) }))
-  const [more, setMore] = useState<{ yes: boolean; no: boolean; def: boolean }>({ yes: false, no: false, def: false })
-  useEffect(() => setMore({ yes: false, no: false, def: false }), [code])
-  const LIM = 8
-  const list = (items: string[], open: boolean, k: 'yes' | 'no') => (
-    <>
-      <ul className="rd-list-sk">
-        {(open ? items : items.slice(0, LIM)).map((l) => (
-          <li key={l} className={k === 'no' ? 'addable' : undefined}>
-            <span>{l}</span>
-            {k === 'no' && (
-              <button className="rd-add" title="Je l'ai : l'ajouter à mes compétences" aria-label={`Ajouter « ${l} » à mes compétences`} onClick={() => onAdd(l)}>
-                <Plus size={13} />
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
-      {items.length > LIM && (
-        <button className="link small rd-more" onClick={() => setMore((m) => ({ ...m, [k]: !m[k] }))}>
-          {open ? (
-            <>
-              <ChevronUp size={13} /> Réduire
-            </>
-          ) : (
-            <>
-              <ChevronDown size={13} /> Afficher les {items.length - LIM} autres
-            </>
-          )}
-        </button>
-      )}
-    </>
-  )
+  const [more, setMore] = useState<{ def: boolean }>({ def: false })
+  useEffect(() => setMore({ def: false }), [code])
   const def = fiche?.definition ?? ''
   const longDef = def.length > 420
   const star = (onClick?: () => void) => (
@@ -790,11 +794,11 @@ function JobDetail({
         <div className="rd-cols">
           <div>
             <strong className="rd-yes">✓ Tu as ({yes.length})</strong>
-            {yes.length ? list(yes, more.yes, 'yes') : <em>aucune pour l'instant</em>}
+            {yes.length ? <SkList key={`y${code}`} items={yes} kind="yes" /> : <em>aucune pour l'instant</em>}
           </div>
           <div>
             <strong className="rd-no">À acquérir ou à cocher ({no.length})</strong>
-            {no.length ? list(no, more.no, 'no') : <em>aucune : tu as tout</em>}
+            {no.length ? <SkList key={`n${code}`} items={no} kind="no" onAdd={onAdd} /> : <em>aucune : tu as tout</em>}
           </div>
         </div>
       </section>
@@ -1047,6 +1051,13 @@ function MyJobsTab({ sk, ix, onRadar }: { sk: RomeSkills; ix: RomeIndex; onRadar
   const docs = useDocs((s) => s.docs)
   const have = useMemo(() => profile?.skillProfile?.have ?? [], [profile])
   const covers = useMemo(() => makeCovers(sk, have), [sk, have])
+  const addSkill = (l: string) => {
+    update((p) => {
+      const cur = sp(p)
+      return cur.have.includes(l) ? p : { ...p, skillProfile: { ...cur, have: [...cur.have, l] } }
+    })
+    toast.ok(`« ${l} » ajoutée à tes compétences`)
+  }
   // métiers exercés : expériences des CV (Réglages > Parcours, sinon intitulé rapproché du ROME), durée cumulée par métier
   const exercised = useMemo(() => {
     const pool = experiencePool(Object.values(docs).filter((d): d is ResumeDoc => d.kind === 'resume'))
@@ -1357,18 +1368,12 @@ function MyJobsTab({ sk, ix, onRadar }: { sk: RomeSkills; ix: RomeIndex; onRadar
                 <div className="mm-detail">
                   <Appellations code={r.code} />
                   <div>
-                    <strong className="rd-yes">✓ Tu as</strong>
-                    {yes.slice(0, 6).map((l) => (
-                      <span key={l}>{l}</span>
-                    ))}
-                    {yes.length > 6 && <em>et {yes.length - 6} autres</em>}
+                    <strong className="rd-yes">✓ Tu as ({yes.length})</strong>
+                    <SkList items={yes} kind="yes" lim={6} />
                   </div>
                   <div>
-                    <strong className="rd-no">À acquérir</strong>
-                    {no.slice(0, 6).map((l) => (
-                      <span key={l}>{l}</span>
-                    ))}
-                    {no.length > 6 && <em>et {no.length - 6} autres</em>}
+                    <strong className="rd-no">À acquérir ou à cocher ({no.length})</strong>
+                    <SkList items={no} kind="no" lim={6} onAdd={addSkill} />
                   </div>
                 </div>
               )}

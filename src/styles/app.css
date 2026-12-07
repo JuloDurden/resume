@@ -7471,7 +7471,8 @@ select.rc-kind {
 .rd-list-sk li.addable { display: flex; align-items: flex-start; gap: 6px; border-radius: 6px; padding-right: 4px; }
 .rd-list-sk li.addable > span { flex: 1; }
 .rd-list-sk li.addable:hover { background: var(--bg-2); }
-.rd-add { flex: none; width: 22px; height: 22px; display: grid; place-items: center; border: 1px solid var(--brand-2); border-radius: 6px; background: var(--panel); color: var(--brand-2); cursor: pointer; opacity: 0; transition: opacity 0.12s; }
+.rd-add svg { display: block; margin: 0; }
+.rd-add { flex: none; width: 22px; height: 22px; padding: 0; line-height: 0; display: grid; place-items: center; border: 1px solid var(--brand-2); border-radius: 6px; background: var(--panel); color: var(--brand-2); cursor: pointer; opacity: 0; transition: opacity 0.12s; }
 .rd-list-sk li.addable:hover .rd-add, .rd-add:focus-visible { opacity: 1; }
 .rd-add:hover { background: var(--brand-2); color: var(--panel); }
 @media (hover: none) { .rd-add { opacity: 1; } }

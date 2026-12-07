@@ -22,3 +22,11 @@ it('salaire : la prime de cooptation n’est pas le salaire', async () => {
   expect(parseSalary('Rémunération : 26 à 28 k€ brut annuel, titres restaurant de 9 €')).toEqual({ min: 26000, max: 28000 })
   expect(parseSalary('Salaire : 2 200 € brut mensuel')).toEqual({ min: 26400, max: 26400 })
 })
+
+it('site d’emploi : employeur lu dans le texte, entités décodées', () => {
+  const g = groupJobs([
+    item({ id: 'a', title: 'Chef de Projet Réseaux - Montpellier (H/F)', company: 'Epsyl', location: 'Montpellier (34)', source: 'France Travail (alerte email)' }),
+    item({ id: 'b', title: 'Chef de Projet R&#xE9;seaux - Montpellier H/F', company: 'Montpellier Emplois', source: 'Site de Montpellier Emplois', fullText: 'Chef de Projet Réseaux - Montpellier H/F Epsyl · Montpellier - 34 · CDI\n Postuler' }),
+  ])
+  expect(g).toHaveLength(1)
+})

@@ -19,7 +19,18 @@ const decode = (s) =>
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
     .replace(/&#0?39;|&apos;/g, "'")
+    .replace(/&#x([0-9a-f]+);/gi, (_m, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_m, d) => String.fromCodePoint(Number(d)))
     .replace(/&amp;/g, '&')
+/** Employeur lu en tête d'une annonce de site d'emploi : « Chef de projet H/F Epsyl · Montpellier - 34 · CDI ». */
+export function employerFromText(title, text) {
+  const first = (text ?? '').split('\n')[0].trim()
+  const t = decode(title ?? '').trim()
+  if (!t || !first.toLowerCase().startsWith(t.toLowerCase())) return undefined
+  const rest = first.slice(t.length).trim()
+  const name = rest.split(/\s+·\s+/)[0].trim()
+  return name && name !== rest && name.length <= 60 ? name : undefined
+}
 const htmlText = (s) =>
   decode(decode(s ?? ''))
     .replace(/<br\s*\/?>|<\/(p|li|div|h\d|tr)>/gi, '\n')
@@ -328,9 +339,9 @@ export async function readCareers({ companies, keep, add, notes, sources, prevSt
         add(
           {
             id: `co-${c.id}-${hash(o.url)}`,
-            title: o.title,
-            // site d'annonces (AFJV...) : l'employeur réel est indiqué dans l'offre
-            company: o.employer && o.employer.toLowerCase() !== c.name.toLowerCase() ? o.employer : c.name,
+            title: decode(o.title),
+            // site d'annonces (AFJV, Montpellier Emplois...) : l'employeur réel est indiqué dans l'offre
+            company: o.employer && o.employer.toLowerCase() !== c.name.toLowerCase() ? o.employer : (employerFromText(o.title, o.text) ?? c.name),
             location: o.location || undefined,
             contract: o.contract || undefined,
             salary: o.salary || undefined,

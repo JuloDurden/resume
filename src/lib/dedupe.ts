@@ -15,8 +15,28 @@ const GENDER = /\(\s*(?:h|f|x|nb|ng)(?:\s*\/\s*(?:h|f|x|nb|ng))*\s*\)|\b(?:h|f)\
 const CONTRACT = /\((?:cdi|cdd|interim|alternance|stage|freelance)\)|\b-?\s*(?:cdi|cdd)\s*$/g
 const COMPANY_NOISE = /\b(sas|sasu|sa|sarl|group|groupe|france|recrutement|recruitment|solutions|consulting|conseil)\b/g
 
+/** Entités HTML restées dans un intitulé (« R&#xE9;seaux »). */
+export const decodeEntities = (s: string) =>
+  s
+    .replace(/&#x([0-9a-f]+);/gi, (_m, h: string) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_m, d: string) => String.fromCodePoint(Number(d)))
+    .replace(/&apos;|&rsquo;/g, "'")
+    .replace(/&amp;/g, '&')
+
+/** Employeur d'une annonce lue sur un site d'emploi : la première ligne du texte est « Intitulé Employeur · Ville · Contrat ». */
+export function realCompany(it: Pick<FeedItem, 'title' | 'company' | 'source' | 'fullText'>): string | undefined {
+  const board = /^Site de (.+)$/.exec(it.source ?? '')?.[1]
+  if (!board || it.company?.toLowerCase() !== board.toLowerCase()) return it.company
+  const first = (it.fullText ?? '').split('\n')[0].trim()
+  const t = decodeEntities(it.title).trim()
+  if (!first.toLowerCase().startsWith(t.toLowerCase())) return it.company
+  const rest = first.slice(t.length).trim()
+  const name = rest.split(/\s+·\s+/)[0].trim()
+  return name && name !== rest && name.length <= 60 ? name : it.company
+}
+
 export const titleKey = (t: string) =>
-  strip(t)
+  strip(decodeEntities(t))
     .replace(GENDER, ' ')
     .replace(CONTRACT, ' ')
     // catégorie ajoutée par certains sites en fin d'intitulé : « Gestionnaire de parc (H/F) (IT) »
@@ -49,7 +69,7 @@ export function groupJobs(items: FeedItem[]): JobGroup[] {
   const groups: { members: FeedItem[]; title: string; companies: string[]; city: string }[] = []
   for (const it of items) {
     const title = titleKey(it.title)
-    const company = companyKey(it.company)
+    const company = companyKey(realCompany(it))
     const city = cityKey(it.location)
     // un intitulé long et précis suffit avec la ville ; un intitulé court exige la même entreprise
     const distinctive = title.split(' ').filter((w) => w.length > 2).length >= 4

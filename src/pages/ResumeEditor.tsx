@@ -12,7 +12,7 @@ import { ContentPanel } from '../components/editor/ContentPanel'
 import { StylePanel } from '../components/editor/StylePanel'
 import { LayoutPanel, setColumns } from '../components/editor/LayoutPanel'
 import { TemplatesPanel } from '../components/editor/TemplatesPanel'
-import { AtsPanel } from '../components/editor/AtsPanel'
+import { AtsPanel, useAtsScore } from '../components/editor/AtsPanel'
 import { ClaudePanel, type ClaudeRequest } from '../components/editor/ClaudePanel'
 import { Preview, usePrint } from '../components/editor/Preview'
 import { MenuItem, toast } from '../components/ui'
@@ -75,7 +75,6 @@ function ResumeEditor({ id }: { id: string | undefined }) {
   const { print, portal } = usePrint(doc)
   const offer = useOffer(doc?.offerId)
   // vue du CV avec l'offre rattachée, utilisée par l'ATS et les prompts Claude
-  const atsScore = doc?.offerId ? offer?.scores?.[doc.id] : undefined
   const view = useMemo(() => (doc ? { ...doc, job: offer } : undefined), [doc, offer])
 
   const update = useCallback((fn: (d: ResumeDoc) => ResumeDoc) => id && updateStore<ResumeDoc>(id, fn), [id, updateStore])
@@ -140,7 +139,7 @@ function ResumeEditor({ id }: { id: string | undefined }) {
     <>
       <EditorShell
         doc={doc}
-        tabs={TABS.map((t) => (t.id === 'ats' && atsScore !== undefined ? { ...t, badge: atsScore } : t))}
+        tabs={TABS.map((t) => (t.id === 'ats' ? { ...t, badge: <AtsBadge doc={view} pages={pages} /> } : t))}
         tab={tab}
         setTab={(t) => {
           setSolo(false)
@@ -204,4 +203,10 @@ function ResumeEditor({ id }: { id: string | undefined }) {
       <OfferImportModal open={importing} onClose={() => setImporting(false)} onCreated={(o) => update((d) => ({ ...d, offerId: o.id }))} />
     </>
   )
+}
+
+/** Note ATS de la barre d'outils : recalculée en direct, colorée comme les jauges. */
+function AtsBadge({ doc, pages }: { doc: ResumeDoc; pages: number }) {
+  const { score } = useAtsScore(doc, pages)
+  return <span className={`ats-badge ${score >= 75 ? 'good' : score >= 50 ? 'mid' : 'low'}`}>{score}</span>
 }

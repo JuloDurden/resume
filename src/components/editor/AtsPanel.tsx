@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useDeferredValue, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { AlertTriangle, Check, CheckCircle2, Info, Link2, Plus, RotateCcw, Sparkles, XCircle } from 'lucide-react'
 import type { JobTarget, Offer, ResumeDoc } from '../../types'
 import { JOB_STATUS, logoUrl, newOffer } from '../../lib/offers'
@@ -116,13 +116,13 @@ function OffersList({ doc, onLink, onImportLink }: Pick<Props, 'doc' | 'onLink' 
   )
 }
 
-export function AtsPanel({ doc, pages, onLink, onDeep, onImportLink }: Props) {
+/** Score ATS du CV, recalculé à chaque modification et enregistré sur l'offre rattachée. */
+export function useAtsScore(doc0: ResumeDoc, pages: number) {
+  // le calcul suit la saisie sans la ralentir
+  const doc = useDeferredValue(doc0)
   const saveOffer = useDocs((s) => s.saveOffer)
   const offer = useOffer(doc.offerId)
   const job: JobTarget = offer ?? {}
-  const setJob = (j: JobTarget) => offer && saveOffer({ ...offer, ...j })
-  const [extra, setExtra] = useState('')
-  const [showText, setShowText] = useState(false)
   const cvText = useMemo(() => resumeToText(doc), [doc])
   const extras = useMemo(() => job.extra ?? [], [job.extra])
   // mots déjà masqués dans au moins deux autres candidatures : masqués d'office ici
@@ -137,17 +137,29 @@ export function AtsPanel({ doc, pages, onLink, onDeep, onImportLink }: Props) {
     [cvText, job.description, job.ignored, extras, job.company, offer?.location, learned],
   )
   const checks = useMemo(() => runChecks(doc, pages), [doc, pages])
+  const score = overallScore(match, checks)
+  useEffect(() => {
+    if (offer && match && offer.scores?.[doc.id] !== score) saveOffer({ ...offer, scores: { ...offer.scores, [doc.id]: score } })
+  }, [score, match, offer, doc.id, saveOffer])
+  return { match, checks, score, cvText }
+}
+
+export function AtsPanel({ doc, pages, onLink, onDeep, onImportLink }: Props) {
+  const saveOffer = useDocs((s) => s.saveOffer)
+  const offer = useOffer(doc.offerId)
+  const job: JobTarget = offer ?? {}
+  const setJob = (j: JobTarget) => offer && saveOffer({ ...offer, ...j })
+  const [extra, setExtra] = useState('')
+  const [showText, setShowText] = useState(false)
+  const { match, checks, score, cvText } = useAtsScore(doc, pages)
+  const extras = useMemo(() => job.extra ?? [], [job.extra])
   const atsChecks = checks.filter((c) => c.kind === 'ats')
   const writing = checks.filter((c) => c.kind === 'redaction')
-  const score = overallScore(match, checks)
   const readability = parseScore(checks)
   const missing = match?.keywords.filter((k) => k.match === 'none' || k.match === 'partial') ?? []
   const found = match?.keywords.filter((k) => k.match === 'full' || k.match === 'near') ?? []
   const ignored = job.ignored ?? []
 
-  useEffect(() => {
-    if (offer && match && offer.scores?.[doc.id] !== score) saveOffer({ ...offer, scores: { ...offer.scores, [doc.id]: score } })
-  }, [score, match, offer, doc.id, saveOffer])
 
   const toggleIgnore = (key: string) => setJob({ ignored: ignored.includes(key) ? ignored.filter((k) => k !== key) : [...ignored, key] })
   const addExtra = () => {

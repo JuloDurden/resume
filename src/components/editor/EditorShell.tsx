@@ -213,7 +213,7 @@ export function EditorShell({ doc, tabs, tab, setTab, panel, preview, onPrint, e
             >
               {t.icon}
               <span>{t.label}</span>
-              {t.badge !== undefined && <em>{t.badge}</em>}
+              {t.badge}
             </button>
           ))}
         </nav>

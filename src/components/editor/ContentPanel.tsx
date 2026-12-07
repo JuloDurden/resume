@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Columns2, Copy, Eye, EyeOff, MoreVertical, Plus, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronDown, ChevronLeft, ChevronRight, Columns2, Copy, Eye, EyeOff, MoreVertical, Plus, Trash2 } from 'lucide-react'
 import type { ResumeDoc, Section, SectionType } from '../../types'
 import { SECTION_DEFS, SECTION_ORDER, emptyItem } from '../../data/sectionDefs'
 import { makeSection } from '../../data/factory'
@@ -16,6 +16,9 @@ interface Props {
   setActive: (id: string | null) => void
   /** cible précise cliquée dans l'aperçu */
   focus?: { sid: string; item?: string; at: number }
+  /** n'afficher que la section ouverte (ouverte depuis un clic sur le document) */
+  solo?: boolean
+  onAll?: () => void
   onAskClaude: (action: 'summary' | 'bullets', itemId?: string) => void
 }
 
@@ -59,7 +62,7 @@ export function AddSectionModal({ open, onClose, onPick }: { open: boolean; onCl
   )
 }
 
-export function ContentPanel({ doc, update, active, setActive, onAskClaude, focus }: Props) {
+export function ContentPanel({ doc, update, active, setActive, onAskClaude, focus, solo, onAll }: Props) {
   const [adding, setAdding] = useState(false)
   const refs = useRef<Record<string, HTMLDivElement | null>>({})
   const order = [...doc.layout.main, ...doc.layout.side]
@@ -191,7 +194,12 @@ export function ContentPanel({ doc, update, active, setActive, onAskClaude, focu
   }
 
   return (
-    <div className={`panel-content${active ? ' has-open' : ''}`}>
+    <div className={`panel-content${active ? ' has-open' : ''}${solo && active ? ' solo' : ''}`}>
+      {solo && active && (
+        <button className="link-btn solo-all" onClick={onAll}>
+          <ChevronLeft size={14} /> Toutes les sections
+        </button>
+      )}
       <div data-sec="header" ref={(el) => void (refs.current.header = el)} className={`sec-card${active === 'header' ? ' open' : ''}`}>
         <div className="sec-head" onClick={() => setActive(active === 'header' ? null : 'header')}>
           {active === 'header' ? <ChevronDown size={16} /> : <ChevronRight size={16} />}

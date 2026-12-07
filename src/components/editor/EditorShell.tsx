@@ -1,6 +1,6 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ChevronLeft, Download, FileJson, FileSignature, FileText, FileType2, Redo2, Undo2 } from 'lucide-react'
+import { ChevronLeft, Download, FileJson, FileSignature, FileText, FileType2, Redo2, Undo2, X } from 'lucide-react'
 import type { AnyDoc } from '../../types'
 import { useDocs } from '../../store/documents'
 import { docToText, download, offersOf, safeFileName, toJson } from '../../lib/export'
@@ -11,6 +11,8 @@ export interface Tab {
   id: string
   label: string
   icon: ReactNode
+  /** petite valeur affichée à côté du libellé (note ATS…) */
+  badge?: ReactNode
 }
 
 function SavedBadge({ at }: { at: number }) {
@@ -67,6 +69,28 @@ export function EditorShell({ doc, tabs, tab, setTab, panel, preview, onPrint, e
   const offer = useDocs((s) => (doc.offerId ? s.offers[doc.offerId] : undefined))
   const pdfName = pdfFileName(doc, offer)
   const [naming, setNaming] = useState(false)
+  // volet contextuel : fermé au repos, ouvert par la barre d'outils, un clic sur le document ou un changement d'onglet
+  const [open, setOpen] = useState(false)
+  const first = useRef(true)
+  useEffect(() => {
+    if (first.current) {
+      first.current = false
+      return
+    }
+    setOpen(true)
+  }, [tab])
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || document.querySelector('.modal-backdrop')) return
+      const t = e.target as HTMLElement
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return
+      setOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open])
+  const current = tabs.find((t) => t.id === tab)
   return (
     <div className="editor">
       <header className="topbar">
@@ -76,9 +100,6 @@ export function EditorShell({ doc, tabs, tab, setTab, panel, preview, onPrint, e
         <span className={`kind-badge ${doc.kind}`}>{doc.kind === 'resume' ? 'CV' : 'Lettre'}</span>
         <input className="doc-name" value={doc.name} onChange={(e) => update(doc.id, (d) => ({ ...d, name: e.target.value }))} aria-label="Nom du document" />
         <SavedBadge at={doc.updatedAt} />
-        <button className="pdf-name" onClick={() => setNaming(true)} title="Nom proposé à l'enregistrement du PDF : cliquer pour le modifier">
-          PDF : {pdfName}.pdf
-        </button>
         <div className="topbar-spacer" />
         <button className="icon-btn" onClick={() => undo(doc.id)} disabled={!hist?.past.length} title="Annuler (Ctrl+Z)">
           <Undo2 size={17} />
@@ -151,19 +172,51 @@ export function EditorShell({ doc, tabs, tab, setTab, panel, preview, onPrint, e
         </Menu>
       </header>
       {naming && <PdfNameModal doc={doc} auto={pdfFileName({ ...doc, fileName: undefined }, offer)} onClose={() => setNaming(false)} />}
-      <div className="editor-body">
-        <nav className="tabs-rail">
+      <div className={`editor-body calm${open ? ' sheet-open' : ''}`}>
+        <main
+          className="preview-area"
+          onClick={(e) => {
+            const t = e.target as HTMLElement
+            if (t.closest('.preview-toolbar, .sec-tools')) return
+            if (t.closest('.cv-clickable')) setOpen(true)
+            else setOpen(false)
+          }}
+        >
+          {preview}
+        </main>
+        {open && (
+          <aside className="side-sheet" key={tab} aria-label={current?.label}>
+            <div className="sheet-head">
+              <span>
+                {current?.icon} {current?.label}
+              </span>
+              <button className="icon-btn" onClick={() => setOpen(false)} title="Fermer le volet (Échap)" aria-label="Fermer le volet">
+                <X size={17} />
+              </button>
+            </div>
+            <div className="sheet-body">{panel}</div>
+          </aside>
+        )}
+        <nav className="editor-dock" aria-label="Outils du document">
           {tabs.map((t) => (
-            <button key={t.id} className={tab === t.id ? 'on' : ''} onClick={() => setTab(t.id)}>
+            <button
+              key={t.id}
+              className={open && tab === t.id ? 'on' : ''}
+              aria-pressed={open && tab === t.id}
+              onClick={() => {
+                if (open && tab === t.id) setOpen(false)
+                else {
+                  setTab(t.id)
+                  setOpen(true)
+                }
+              }}
+            >
               {t.icon}
               <span>{t.label}</span>
+              {t.badge !== undefined && <em>{t.badge}</em>}
             </button>
           ))}
         </nav>
-        <aside className="side-panel" key={tab}>
-          {panel}
-        </aside>
-        <main className="preview-area">{preview}</main>
       </div>
     </div>
   )

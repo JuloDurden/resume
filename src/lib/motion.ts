@@ -33,7 +33,7 @@ export const reduced = () => typeof matchMedia === 'function' && matchMedia('(pr
 
 /* ---------- Pastille glissante ---------- */
 
-const TABS = '.segmented, .dash-tabs, .or-tabs, .tabs-rail, .settings-nav'
+const TABS = '.segmented, .dash-tabs, .or-tabs, .tabs-rail, .settings-nav, .editor-dock'
 const ACTIVE = ':scope > button.on, :scope > button[aria-pressed="true"], :scope > button[aria-selected="true"], :scope > a.on'
 
 function place(box: HTMLElement) {

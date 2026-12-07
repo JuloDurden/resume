@@ -42,6 +42,7 @@ function ResumeEditor({ id }: { id: string | undefined }) {
   const [pages, setPages] = useState(1)
   const [request, setRequest] = useState<ClaudeRequest | null>(null)
   const [importing, setImporting] = useState(false)
+  const [solo, setSolo] = useState(false)
   const [focus, setFocus] = useState<{ sid: string; item?: string; field?: string; at: number } | null>(null)
   // clic dans l'aperçu : on amène l'éditeur sur le champ cliqué et on le met en évidence
   useEffect(() => {
@@ -74,6 +75,7 @@ function ResumeEditor({ id }: { id: string | undefined }) {
   const { print, portal } = usePrint(doc)
   const offer = useOffer(doc?.offerId)
   // vue du CV avec l'offre rattachée, utilisée par l'ATS et les prompts Claude
+  const atsScore = doc?.offerId ? offer?.scores?.[doc.id] : undefined
   const view = useMemo(() => (doc ? { ...doc, job: offer } : undefined), [doc, offer])
 
   const update = useCallback((fn: (d: ResumeDoc) => ResumeDoc) => id && updateStore<ResumeDoc>(id, fn), [id, updateStore])
@@ -96,7 +98,7 @@ function ResumeEditor({ id }: { id: string | undefined }) {
   const panel = (() => {
     switch (tab) {
       case 'content':
-        return <ContentPanel doc={doc} update={update} active={active} setActive={setActive} onAskClaude={(a, item) => askClaude(a, item)} focus={focus ?? undefined} />
+        return <ContentPanel doc={doc} update={update} active={active} setActive={setActive} onAskClaude={(a, item) => askClaude(a, item)} focus={focus ?? undefined} solo={solo} onAll={() => setSolo(false)} />
       case 'templates':
         return (
           <TemplatesPanel
@@ -138,9 +140,12 @@ function ResumeEditor({ id }: { id: string | undefined }) {
     <>
       <EditorShell
         doc={doc}
-        tabs={TABS}
+        tabs={TABS.map((t) => (t.id === 'ats' && atsScore !== undefined ? { ...t, badge: atsScore } : t))}
         tab={tab}
-        setTab={setTab}
+        setTab={(t) => {
+          setSolo(false)
+          setTab(t)
+        }}
         panel={panel}
         onPrint={print}
         preview={
@@ -148,7 +153,30 @@ function ResumeEditor({ id }: { id: string | undefined }) {
             doc={doc}
             active={tab === 'content' ? active : null}
             onPageCount={setPages}
+            tools={{
+              move: (sid, dir) =>
+                update((d) => {
+                  const col = d.layout.side.includes(sid) ? 'side' : 'main'
+                  const list = [...d.layout[col]]
+                  const i = list.indexOf(sid)
+                  const j = i + dir
+                  if (i < 0 || j < 0 || j >= list.length) return d
+                  ;[list[i], list[j]] = [list[j], list[i]]
+                  return { ...d, layout: { ...d.layout, [col]: list } }
+                }),
+              hide: (sid) => {
+                update((d) => ({ ...d, sections: d.sections.map((x) => (x.id === sid ? { ...x, hidden: true } : x)) }))
+                toast.ok('Section masquée : Ctrl+Z pour annuler, ou Sections pour la réafficher')
+              },
+              claude: (sid) => {
+                const s = doc.sections.find((x) => x.id === sid)
+                if (s?.type === 'summary') askClaude('summary')
+                else if (s?.type === 'experience') askClaude('bullets', s.items[0]?.id)
+                else setTab('claude')
+              },
+            }}
             onSectionClick={(sid, target) => {
+              setSolo(true)
               setTab('content')
               setActive(sid)
               setFocus({ sid, item: target?.item, field: target?.field, at: Date.now() })

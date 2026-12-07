@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type TextareaHTMLAttributes } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type TextareaHTMLAttributes } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import { create } from 'zustand'
+import { takeOrigin, unhide, zoomBack, zoomFrom } from '../lib/motion'
 
 /* ---------- Champs ---------- */
 
@@ -111,20 +112,64 @@ export function Segmented<T extends string | number>({ value, onChange, options 
 
 /* ---------- Modale ---------- */
 
-export function Modal({ open, onClose, title, children, footer, wide }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
+export function Modal({ open, onClose, title: title0, children: children0, footer: footer0, wide }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
+  let title = title0
+  let children = children0
+  let footer = footer0
+  const boxRef = useRef<HTMLDivElement>(null)
+  const origin = useRef<HTMLElement | null>(null)
+  // 'in' : ouverte, 'out' : animation de fermeture, 'gone' : retirée
+  const [phase, setPhase] = useState<'in' | 'out' | 'gone'>(open ? 'in' : 'gone')
+  const phaseRef = useRef(phase)
+  phaseRef.current = phase
+  const last = useRef<{ title: ReactNode; children: ReactNode; footer?: ReactNode }>({ title, children, footer })
+  if (open && phase !== 'out') last.current = { title, children, footer }
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
+
+  const leave = useCallback((then?: () => void) => {
+    if (phaseRef.current === 'out') return
+    setPhase('out')
+    const box = boxRef.current
+    const o = origin.current
+    origin.current = null
+    const done = () => {
+      unhide(o)
+      then?.()
+      setPhase('gone')
+    }
+    const back = box && o ? zoomBack(box, o) : null
+    if (back) back.then(done)
+    else setTimeout(done, 200)
+  }, [])
+  const requestClose = useCallback(() => leave(() => onCloseRef.current()), [leave])
+
+  useEffect(() => {
+    if (open) setPhase('in')
+    else if (phaseRef.current === 'in') leave()
+  }, [open, leave])
+  // zoom depuis l'élément cliqué
+  useLayoutEffect(() => {
+    if (!open || !boxRef.current) return
+    const o = takeOrigin()
+    if (o && zoomFrom(boxRef.current, o)) origin.current = o
+  }, [open])
+  useEffect(() => () => unhide(origin.current), [])
   useEffect(() => {
     if (!open) return
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && requestClose()
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [open, onClose])
-  if (!open) return null
+  }, [open, requestClose])
+
+  if (!open && phase === 'gone') return null
+  if (!open || phase === 'out') ({ title, children, footer } = last.current)
   return createPortal(
-    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`modal${wide ? ' wide' : ''}`} role="dialog" aria-modal="true">
+    <div className={`modal-backdrop${phase === 'out' ? ' closing' : ''}`} onMouseDown={(e) => phase !== 'out' && e.target === e.currentTarget && requestClose()}>
+      <div ref={boxRef} className={`modal${wide ? ' wide' : ''}`} role="dialog" aria-modal="true">
         <div className="modal-head">
           <h2>{title}</h2>
-          <button className="icon-btn" onClick={onClose} aria-label="Fermer">
+          <button className="icon-btn" onClick={requestClose} aria-label="Fermer">
             <X size={18} />
           </button>
         </div>
@@ -172,15 +217,19 @@ interface Toast {
   id: number
   text: string
   kind: 'ok' | 'error' | 'info'
+  out?: boolean
 }
 const useToasts = create<{ list: Toast[]; push: (t: Omit<Toast, 'id'>) => void; drop: (id: number) => void }>((set) => ({
   list: [],
   push: (t) => {
     const id = Date.now() + Math.random()
     set((s) => ({ list: [...s.list, { ...t, id }] }))
-    setTimeout(() => set((s) => ({ list: s.list.filter((x) => x.id !== id) })), 3200)
+    setTimeout(() => useToasts.getState().drop(id), 3200)
   },
-  drop: (id) => set((s) => ({ list: s.list.filter((x) => x.id !== id) })),
+  drop: (id) => {
+    set((s) => ({ list: s.list.map((x) => (x.id === id ? { ...x, out: true } : x)) }))
+    setTimeout(() => set((s) => ({ list: s.list.filter((x) => x.id !== id) })), 220)
+  },
 }))
 
 export const toast = {
@@ -195,7 +244,7 @@ export function Toasts() {
   return (
     <div className="toasts">
       {list.map((t) => (
-        <div key={t.id} className={`toast ${t.kind}`} onClick={() => drop(t.id)}>
+        <div key={t.id} className={`toast ${t.kind}${t.out ? ' out' : ''}`} onClick={() => drop(t.id)}>
           {t.text}
         </div>
       ))}

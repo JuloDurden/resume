@@ -7,6 +7,7 @@ import { OfferFields } from '../OfferFields'
 import { matchKeywords, overallScore, parseScore, runChecks, cvStems, type CheckStatus } from '../../lib/ats'
 import { resumeToText } from '../../lib/export'
 import { TextInput } from '../ui'
+import { useCountUp } from '../../lib/useCountUp'
 
 const STATUS_ICON: Record<CheckStatus, ReactNode> = {
   ok: <CheckCircle2 size={16} className="st-ok" />,
@@ -15,7 +16,8 @@ const STATUS_ICON: Record<CheckStatus, ReactNode> = {
   info: <Info size={16} className="st-info" />,
 }
 
-function Gauge({ value, label }: { value: number; label: string }) {
+function Gauge({ value: target, label }: { value: number; label: string }) {
+  const value = useCountUp(target) ?? target
   const r = 34
   const c = 2 * Math.PI * r
   const color = value >= 75 ? 'var(--ok)' : value >= 50 ? 'var(--warn)' : 'var(--error)'

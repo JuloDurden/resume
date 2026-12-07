@@ -29,6 +29,7 @@ import { Menu, MenuItem, Modal, Segmented, Select, confirmAction, toast } from '
 import { openPath } from './DocCard'
 import { useDocHover } from './DocsBrowser'
 import { CvPickModal } from './CvPick'
+import { CountUp } from '../../lib/useCountUp'
 
 type Filter = 'all' | Stage
 type View = 'cards' | 'columns' | 'stats'
@@ -308,7 +309,7 @@ function OfferRow({ offer, docs, resumes, onEdit, open, onOpen, narrow, mails, o
         </span>
         {!narrow && (
           <span className={`or-ats ${best === undefined ? '' : best >= 75 ? 'good' : best >= 55 ? 'mid' : 'low'}`} title={best === undefined ? undefined : 'Meilleur score ATS des CV rattachés'}>
-            {best ?? ''}
+            {best === undefined ? '' : <CountUp value={best} />}
           </span>
         )}
         <Menu

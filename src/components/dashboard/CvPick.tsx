@@ -5,6 +5,7 @@ import type { ResumeDoc } from '../../types'
 import { useDocs } from '../../store/documents'
 import { rankCvs, type CvRank, type JobForPick } from '../../lib/cvPick'
 import { Modal } from '../ui'
+import { CountUp } from '../../lib/useCountUp'
 
 const pctTone = (n: number) => (n >= 70 ? 'ok' : n >= 45 ? 'mid' : 'low')
 
@@ -21,7 +22,7 @@ function Row({ r, on, onPick }: { r: CvRank; on: boolean; onPick: () => void }) 
   const offer = useDocs((s) => (r.doc.offerId ? s.offers[r.doc.offerId] : undefined))
   return (
     <button className={`cvp-row${on ? ' on' : ''}`} onClick={onPick}>
-      <span className={`cvp-score ${pctTone(r.score)}`}>{r.score} %</span>
+      <span className={`cvp-score ${pctTone(r.score)}`}><CountUp value={r.score} /> %</span>
       <span className="cvp-main">
         <strong>
           {r.doc.name}

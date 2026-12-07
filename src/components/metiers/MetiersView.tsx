@@ -557,6 +557,7 @@ function RadarTab({ sk, ix, pending, openSkills, start, onStartUsed }: { sk: Rom
       <aside className="rd-right">
         {sel ? (
           <JobDetail
+            key={sel}
             code={sel}
             sk={sk}
             ix={ix}

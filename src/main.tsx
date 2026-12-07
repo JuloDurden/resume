@@ -10,9 +10,11 @@ import { UpdateBanner } from './components/UpdateBanner'
 import { RomeDrawer } from './components/RomeDrawer'
 import { SettingsHost } from './components/SettingsModal'
 import { initTheme, initWidth } from './lib/theme'
+import { initMotion } from './lib/motion'
 
 initTheme()
 initWidth()
+initMotion()
 import './styles/app.css'
 import { startAutoSync } from './store/sync'
 

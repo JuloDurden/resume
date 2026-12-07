@@ -495,6 +495,7 @@ export function CompanyMap({ switcher }: { switcher?: React.ReactNode } = {}) {
         <aside className="cmap-panel">
           {sel ? (
             <PlaceSheet
+              key={sel.key}
               it={sel}
               onBack={() => setSelected(null)}
               onFollow={() => follow(sel)}

@@ -24,6 +24,7 @@ import { useRomeDrawer } from '../RomeDrawer'
 import { CvPickModal, useCvRanking } from './CvPick'
 import { AlertsModal } from './AlertsModal'
 import { Menu, MenuItem, Modal, Segmented, toast } from '../ui'
+import { CountUp, useCountUp } from '../../lib/useCountUp'
 
 type Filter = 'new' | 'fav' | 'applied' | 'hidden' | 'out'
 
@@ -537,8 +538,9 @@ function ScoreBlock({ match, review, onClick, flash }: { match?: MatchResult; re
     raf = requestAnimationFrame(step)
     return () => cancelAnimationFrame(raf)
   }, [target, flash])
+  const counted = useCountUp(target)
   if (target === undefined) return <div className="jc-score empty" />
-  const s = shown ?? target
+  const s = flash ? (shown ?? target) : (counted ?? target)
   const tone = s >= 70 ? 'high' : s >= 50 ? 'mid' : 'low'
   const title = review ? `Avis de Claude : ${review.score}/100 ${review.verdict ?? ''}` : match?.capped ? `Note plafonnée à ${match.capped} : texte complet de l'annonce non lu (cliquez pour le détail)` : `Indice de correspondance avec votre profil${match?.track ? ` « ${match.track.name} »` : ''} (cliquez pour le détail)`
   return (
@@ -920,7 +922,7 @@ function JobCard({ item, compact, open, onOpen, flash, onExternal, tracks, onTra
         )}
         {match && (
           <button className={`match-badge ${scoreClass(match.score)}${match.capped ? ' capped' : ''}`} title={match.capped ? `Note plafonnée à ${match.capped} : texte complet de l'annonce non lu (détails)` : `Indice de correspondance avec votre profil${match.track ? ` « ${match.track.name} »` : ''} (détails)`} onClick={() => setOpen((o) => !o)}>
-            {match.score}
+            <CountUp value={match.score} />
             {match.capped ? '?' : ''}
             {match.track && !match.out && <small className="badge-track">{match.track.name}</small>}
           </button>

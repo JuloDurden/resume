@@ -1324,6 +1324,15 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
   const [settings, setSettings] = useState(false)
   // date de la visite précédente, lue une fois le stockage local chargé (pour signaler les nouveautés)
   const [lastSeen, setLastSeen] = useState(0)
+  // la liste n'apparaît qu'une fois les annonces ET leurs marques (masquées, postulées, exclusions) chargées : sinon des annonces déjà écartées s'affichent un instant
+  const docsReady = useDocs((s) => s.hydrated)
+  const [feedReady, setFeedReady] = useState(() => useFeed.persist.hasHydrated())
+  useEffect(() => {
+    if (feedReady) return
+    if (useFeed.persist.hasHydrated()) return setFeedReady(true)
+    return useFeed.persist.onFinishHydration(() => setFeedReady(true))
+  }, [feedReady])
+  const ready = docsReady && feedReady
   useEffect(() => {
     const go = () => {
       setLastSeen(useFeed.getState().seenAt)
@@ -1810,6 +1819,8 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
                 <Settings2 size={16} /> Activer la veille
               </button>
             </div>
+          ) : !ready ? (
+            <div className="job-list-wait" />
           ) : shown.length ? (
             <div ref={listRef} className={`job-list${density === 'compact' ? ' dense' : ''}${density === 'cards' ? ' tiles' : ''}${openId && shown.some((x) => x.id === openId) ? ' has-open' : ''}${sel.length ? ' selecting' : ''}`}>
               {(zoned ? (['high', 'mid', 'low'] as const) : ([null] as const)).map((z) => {

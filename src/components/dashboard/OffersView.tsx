@@ -28,6 +28,7 @@ import { useRomeDrawer } from '../RomeDrawer'
 import { Menu, MenuItem, Modal, Segmented, Select, confirmAction, toast } from '../ui'
 import { openPath } from './DocCard'
 import { useDocHover } from './DocsBrowser'
+import { CvPickModal } from './CvPick'
 
 type Filter = 'all' | Stage
 type View = 'cards' | 'columns' | 'stats'
@@ -628,7 +629,24 @@ function OfferRow({ offer, docs, resumes, onEdit, open, onOpen, narrow, mails, o
           </section>
         </div>
       )}
-      {cvModal && <NewCvForOffer offer={offer} resumes={resumes} onClose={() => setCvModal(false)} />}
+      {cvModal &&
+        (offer.description?.trim() ? (
+          <CvPickModal
+            job={{ title: offer.title ?? '', text: offer.description, company: offer.company, location: offer.location }}
+            title="CV adapté à cette offre"
+            confirm="Créer la copie"
+            onClose={() => setCvModal(false)}
+            onPick={(src) => {
+              const copy: ResumeDoc = { ...structuredClone(src), reference: undefined, id: uid(), name: docName(offer), offerId: offer.id, createdAt: Date.now(), updatedAt: Date.now() }
+              useDocs.getState().add(copy)
+              setCvModal(false)
+              navigate(`/cv/${copy.id}`)
+              toast.ok(`Copie de « ${src.name} » créée : adaptez-la à l'offre (onglets ATS et Claude)`)
+            }}
+          />
+        ) : (
+          <NewCvForOffer offer={offer} resumes={resumes} onClose={() => setCvModal(false)} />
+        ))}
       {followUp && <FollowUpModal offer={offer} onClose={() => setFollowUp(false)} />}
       {planner && <FollowUpPlanner offer={offer} onClose={() => setPlanner(false)} />}
       {share && <ShareModal offer={offer} onClose={() => setShare(false)} />}

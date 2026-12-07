@@ -21,6 +21,7 @@ import { useSync } from '../../store/sync'
 import { ago, offerFromItem, runWatchAndWait } from '../../lib/watch'
 import { GitHubError, loadConfig } from '../../lib/github'
 import { useRomeDrawer } from '../RomeDrawer'
+import { CvPickModal, useCvRanking } from './CvPick'
 import { AlertsModal } from './AlertsModal'
 import { Menu, MenuItem, Modal, Segmented, toast } from '../ui'
 
@@ -626,6 +627,19 @@ function MatchDetails({ m, review, tracks, onTrack }: { m: MatchResult; review?:
   )
 }
 
+/** CV conseillé comme base pour cette annonce (texte complet seulement). */
+function CvAdvice({ item }: { item: FeedItem }) {
+  const text = item.fullText ?? ''
+  const job = useMemo(() => (text.length > 200 ? { title: item.title, text, company: item.company, location: item.location } : null), [item.title, text, item.company, item.location])
+  const best = useCvRanking(job)[0]
+  if (!best) return null
+  return (
+    <p className="small muted jc-cv-advice" title={best.missing.length ? `Manque : ${best.missing.join(', ')}` : undefined}>
+      <Wand2 size={12} /> CV conseillé : <strong>{best.doc.name}</strong> ({best.score} %, {best.matched}/{best.total} mots-clés)
+    </p>
+  )
+}
+
 function JobCard({ item, compact, open, onOpen, flash, onExternal, tracks, onTrack, linked, offers, onLink, degraded, salary, flags, others, mark, onMark, alertNames, onApply, onTailor, isNew, selected, onSelect, match, review }: { item: FeedItem; compact: boolean; open: boolean; onOpen: (v: boolean) => void; flash?: { from: number; to: number }; onExternal: () => void; tracks?: { id: string; name: string }[]; onTrack?: (id: string) => void; linked?: { offer: Offer; sure: boolean }; offers: Offer[]; onLink: (o: Offer) => void; degraded?: boolean; salary?: SalaryInfo; flags: RedFlag[]; others: FeedItem[]; mark: MarkState; onMark: (s: MarkState) => void; alertNames: string[]; onApply: () => void; onTailor: () => void; isNew: boolean; selected: boolean; onSelect: (v: boolean) => void; match?: MatchResult; review?: JobReview }) {
   const openRome = useRomeDrawer((s) => s.open)
   const setOpen = (v: boolean | ((o: boolean) => boolean)) => onOpen(typeof v === 'function' ? v(open) : v)
@@ -966,6 +980,7 @@ function JobCard({ item, compact, open, onOpen, flash, onExternal, tracks, onTra
       </div>
       {degraded && <p className="jc-degraded">Le site {item.source.replace(' (alerte email)', '')} est en mode dégradé en ce moment : ses liens peuvent afficher « offre indisponible ». Réessayez plus tard ou utilisez « Retrouver ».</p>}
       {open && <div className="jc-open">{details}</div>}
+      {!linked?.sure && mark !== 'applied' && <CvAdvice item={item} />}
       <div className="jc-actions">
         {linked?.sure ? (
           <span className="applied-badge" title={linked.offer.title}>
@@ -1392,14 +1407,26 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
     toast.ok('Candidature créée : rattachez-y un CV et une lettre depuis l\'onglet Candidatures')
     onShowOffers()
   }
+  // CV adapté : choix du CV de départ parmi tous les CV, classés selon l'annonce
+  const [pickFor, setPickFor] = useState<FeedItem | null>(null)
   const tailor = (i: FeedItem) => {
-    // CV de référence le plus proche de l'annonce, sinon le CV du profil
-    // CV du profil de recherche qui correspond le mieux, sinon le CV de référence le plus proche de l'annonce
+    const o0 = Object.values(useDocs.getState().offers).find((o) => o.sourceId === i.id || o.jobIds?.includes(i.id))
+    // un CV existe déjà pour cette candidature : on le rouvre plutôt que d'en créer un autre
+    const mine0 = o0 && Object.values(useDocs.getState().docs).filter((d): d is ResumeDoc => d.kind === 'resume' && d.offerId === o0.id && !d.reference).sort((a, b) => b.updatedAt - a.updatedAt)[0]
+    if (mine0) {
+      navigate(`/cv/${mine0.id}?claude=tailor`)
+      toast.ok(`CV « ${mine0.name} » rouvert : l'adaptation le mettra à jour`)
+      return
+    }
+    if ((i.fullText ?? i.description ?? '').trim().length > 200 && cvs.length > 1) return setPickFor(i)
+    // texte trop court pour comparer : CV du profil de recherche qui correspond le mieux, sinon le CV de référence le plus proche
     const track = profile.tracks?.find((t) => t.id === matches[i.id]?.track?.id)
     const cv = (track?.cv?.reference ? track.cv : undefined) ?? bestReference(i.title, cvs.filter((d) => d.reference)) ?? track?.cv ?? profile.cv
     if (!cv) return toast.error('Aucun CV : créez-en un ou choisissez un CV de référence dans « Profil »')
+    tailorFrom(i, cv)
+  }
+  const tailorFrom = (i: FeedItem, cv: ResumeDoc) => {
     const o = offerFor(i)
-    // un CV existe déjà pour cette candidature : on le rouvre plutôt que d'en créer un autre
     const mine = Object.values(useDocs.getState().docs).filter((d): d is ResumeDoc => d.kind === 'resume' && d.offerId === o.id && !d.reference).sort((a, b) => b.updatedAt - a.updatedAt)[0]
     if (mine) {
       navigate(`/cv/${mine.id}?claude=tailor`)
@@ -1655,6 +1682,18 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
         </>
       )}
       <AlertsModal open={settings} onClose={() => setSettings(false)} />
+      {pickFor && (
+        <CvPickModal
+          job={{ title: pickFor.title, text: pickFor.fullText ?? pickFor.description ?? '', company: pickFor.company, location: pickFor.location }}
+          title="CV adapté : CV de départ"
+          onClose={() => setPickFor(null)}
+          onPick={(cv) => {
+            const it = pickFor
+            setPickFor(null)
+            tailorFrom(it, cv)
+          }}
+        />
+      )}
       {extFor && <ExternalApplyModal item={extFor} onClose={() => setExtFor(null)} onSave={(at, st) => applyElsewhere(extFor, at, st)} />}
       <AddJobModal
         open={addOpen}

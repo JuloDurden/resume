@@ -156,8 +156,12 @@ const kinds = (s: string) => CONTRACT_RE.filter(([, re]) => re.test(s)).map(([k]
  */
 export function contractsOf(i: FeedItem): string[] {
   const title = strip(i.title)
-  const found = new Set([...kinds(strip(i.contract ?? '')), ...kinds(title)])
-  if (found.size && /\b(junior|poste|emploi|confirme|senior)\b/.test(title) && /\/|\bou\b/.test(title) && !found.has('CDD')) found.add('CDI')
+  const inTitle = kinds(title)
+  const alt = /\b(junior|poste|emploi|confirme|senior)\b/.test(title) && /\/|\bou\b/.test(title)
+  // « Apprenti assistant de formation » : le CDI ou CDD indiqué par le site n'est que la forme du contrat d'apprentissage
+  const trainee = (inTitle.includes('Alternance') || inTitle.includes('Stage')) && !alt
+  const found = new Set(trainee ? inTitle : [...kinds(strip(i.contract ?? '')), ...inTitle])
+  if (found.size && alt && !found.has('CDD')) found.add('CDI')
   if (!found.size) {
     const m = /(?:type de contrat|nature du contrat|contrat propose|contrat)\s*:\s*([^\n.;]{0,60})/.exec(strip(i.fullText ?? ''))
     if (m) for (const k of kinds(m[1])) found.add(k)

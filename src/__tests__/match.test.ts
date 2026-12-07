@@ -325,3 +325,9 @@ it('dix ans de métier valent un niveau de diplôme ; 2 ans demandés, 19 ans fa
   const e = experienceOf('Responsable des ventes', 'Que tu démarres dans la vie active ou non. Bac +3/4 avec 2 ans d’expérience en management.')
   expect(levelScore(e, 'senior', 19)).toBeGreaterThanOrEqual(0.8)
 })
+
+it('apprenti : le CDI annoncé par le site ne compte pas', () => {
+  const base = { id: 'x', company: 'Aftral', url: '', source: 'France Travail', alerts: [] }
+  expect(contractsOf({ ...base, title: 'Apprenti Assistant de formation - Pérols H/F', contract: 'CDI' } as unknown as FeedItem)).toEqual(['Alternance'])
+  expect(contractsOf({ ...base, title: 'Poste junior / Alternance', contract: 'CDI' } as unknown as FeedItem).sort()).toEqual(['Alternance', 'CDI'])
+})

@@ -7784,38 +7784,43 @@ svg.filled { animation: star-pop var(--bounce-ms) var(--bounce); }
 /* =========================================================
    Divulgation progressive
    ========================================================= */
-/* ---- Documents : vignette et nom au repos, le reste au survol ---- */
-.doc-thumb { position: relative; overflow: hidden; }
-.doc-peek {
+/* ---- Documents : le document est la carte ; titre posé dessus, détails au survol ---- */
+.doc-card { position: relative; overflow: hidden; background: #fff; border: 0; border-radius: 12px; box-shadow: 0 1px 3px rgba(16, 24, 40, 0.12); }
+.doc-card.reference { outline: 2px solid #f2b94a; outline-offset: 2px; }
+:root[data-theme='dark'] .doc-card,
+:root[data-theme='dark'] .doc-card .doc-thumb { background: #fff; border: 0; }
+.doc-card .doc-thumb { padding: 0; background: #fff; border: 0; border-radius: 0; width: 100%; display: grid; place-items: start center; }
+.doc-over {
   position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: 8px;
+  left: 0;
+  right: 0;
+  bottom: 0;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 5px;
-  padding: 8px 9px;
-  border-radius: 10px;
-  background: rgba(17, 24, 39, 0.86);
-  color: #f1f1f2;
-  text-align: left;
-  opacity: 0;
-  transform: translateY(10px);
-  transition: opacity 0.2s, transform var(--spring-ms) var(--spring);
+  background: rgba(15, 18, 24, 0.84);
+  color: #f4f4f5;
   pointer-events: none;
 }
-.doc-peek .doc-badges { margin: 0; }
-.doc-peek .company-badge { color: #e5e7eb; background: rgba(255, 255, 255, 0.12); }
-.doc-date { font-size: 11.5px; color: #c4c4cc; font-weight: 400; }
+.doc-over .doc-meta { padding: 9px 6px 10px 12px; align-items: center; }
+.doc-over .doc-meta strong { color: #f4f4f5; font-size: 13.5px; }
+.doc-over .menu-wrap { pointer-events: auto; }
+.doc-over .doc-meta .icon-btn { color: #e4e4e7; width: 28px; height: 28px; }
+.doc-over .doc-meta .icon-btn:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+.doc-peek { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows var(--spring-ms) var(--spring), opacity 0.2s; }
+.doc-peek > div { min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 5px; padding: 0 12px; }
+.doc-peek .doc-badges { margin: 0; padding-top: 10px; }
+.doc-peek .company-badge { color: #e5e7eb; background: rgba(255, 255, 255, 0.14); }
+.doc-date { font-size: 11.5px; color: #c4c4cc; }
 .doc-card:hover .doc-peek,
-.doc-card:focus-within .doc-peek { opacity: 1; transform: none; }
+.doc-card:focus-within .doc-peek { grid-template-rows: 1fr; opacity: 1; }
 .doc-meta .menu-wrap > .icon-btn { opacity: 0; transition: opacity 0.2s; }
 .doc-card:hover .doc-meta .menu-wrap > .icon-btn,
 .doc-card:focus-within .doc-meta .menu-wrap > .icon-btn,
 .doc-meta .menu-wrap:has(.menu) > .icon-btn { opacity: 1; }
+.doc-card:has(.menu) { overflow: visible; }
 @media (hover: none) {
-  .doc-peek, .doc-meta .menu-wrap > .icon-btn { opacity: 1; transform: none; }
+  .doc-peek { grid-template-rows: 1fr; opacity: 1; }
+  .doc-meta .menu-wrap > .icon-btn { opacity: 1; }
 }
 
 /* ---- Candidatures : l'essentiel au repos, le reste au survol ---- */
@@ -7927,9 +7932,10 @@ svg.filled { animation: star-pop var(--bounce-ms) var(--bounce); }
 /* ---- Éditeur : le document au centre, outils à la demande ---- */
 .editor-body.calm { position: relative; }
 
-.editor-body.calm.sheet-open .preview-area { margin-right: 476px; }
 .editor-body.calm .preview-toolbar { left: auto; right: 16px; transform: none; }
-.editor-body.calm.sheet-open .preview-toolbar { right: 16px; }
+.editor-body.calm.sheet-open .preview-toolbar { opacity: 0; pointer-events: none; }
+.editor-body.calm .preview-scroll { scrollbar-width: thin; }
+.editor-body.calm.sheet-open .preview-scroll { scrollbar-width: none; }
 .side-sheet {
   position: absolute;
   top: 12px;
@@ -7971,7 +7977,6 @@ svg.filled { animation: star-pop var(--bounce-ms) var(--bounce); }
   border: 1px solid var(--line);
   box-shadow: 0 14px 36px rgba(17, 24, 39, 0.2);
 }
-.editor-body.calm.sheet-open .editor-dock { left: calc((100% - 476px) / 2); }
 .editor-dock button {
   display: inline-flex;
   align-items: center;
@@ -8022,7 +8027,5 @@ svg.filled { animation: star-pop var(--bounce-ms) var(--bounce); }
 .solo-all:hover { color: var(--ink); }
 @media (max-width: 900px) {
   .side-sheet { left: 12px; width: auto; }
-  .editor-body.calm.sheet-open .preview-area { margin-right: 0; }
-  .editor-body.calm.sheet-open .editor-dock { left: 50%; }
   .editor-dock button span { display: none; }
 }

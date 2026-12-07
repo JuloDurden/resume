@@ -60,7 +60,10 @@ export function DocCard({ doc, width = 210, compact }: { doc: AnyDoc; width?: nu
     <div className={`doc-card${compact ? ' compact' : ''}${doc.kind === 'resume' && doc.reference ? ' reference' : ''}`}>
       <button className="doc-thumb" onClick={() => navigate(openPath(doc))} aria-label={`Ouvrir ${doc.name}`}>
         <DocThumb doc={doc} width={width} />
-        <span className="doc-peek">
+      </button>
+      <div className="doc-over">
+        <div className="doc-peek">
+          <div>
           <span className="doc-badges">
             <span className={`kind-badge ${doc.kind}`}>{doc.kind === 'resume' ? 'CV' : 'Lettre'}</span>
             {doc.kind === 'resume' && doc.reference && (
@@ -76,8 +79,8 @@ export function DocCard({ doc, width = 210, compact }: { doc: AnyDoc; width?: nu
             )}
           </span>
           {!compact && <span className="doc-date">Modifié le {fmt(doc.updatedAt)}</span>}
-        </span>
-      </button>
+        </div>
+        </div>
       <div className="doc-meta">
         <div>
           <strong title={doc.name}>{title}</strong>
@@ -159,6 +162,7 @@ export function DocCard({ doc, width = 210, compact }: { doc: AnyDoc; width?: nu
             </>
           )}
         </Menu>
+      </div>
       </div>
       {linking && <LinkOfferModal doc={doc} onClose={() => setLinking(false)} />}
     </div>

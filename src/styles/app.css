@@ -7369,7 +7369,7 @@ select.rc-kind {
 :root[data-theme='dark'] .mt-tabs button.on { color: #111; }
 .mt-tabs em { font-style: normal; font-size: 11.5px; border-radius: 10px; padding: 1px 7px; }
 
-.radar-page { display: grid; grid-template-columns: 250px 640px minmax(260px, 1fr); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; min-height: 700px; }
+.radar-page { display: grid; grid-template-columns: 250px minmax(620px, 1fr) minmax(300px, 400px); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; min-height: 700px; }
 .rd-left { padding: 14px; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 12px; min-height: 0; }
 .rd-search { position: relative; display: flex; flex-direction: column; gap: 6px; }
 .rd-search label { font-size: 13px; font-weight: 600; }
@@ -7425,7 +7425,7 @@ select.rc-kind {
 .rd-legend i { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
 .rd-legend i.off { background: var(--panel); box-shadow: 0 0 0 2px #1f3a5f; }
 
-.rd-right { padding: 16px; border-left: 1px solid var(--line); overflow: auto; max-height: 760px; }
+.rd-right { padding: 16px; border-left: 1px solid var(--line); overflow: auto; max-height: calc(100vh - 160px); min-height: 700px; }
 .rd-panel { display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
 .rd-panel > .link { align-self: flex-start; }
 .rd-panel h3 { margin: 0; font-size: 17px; line-height: 1.3; }
@@ -7450,7 +7450,24 @@ select.rc-kind {
 .rd-actions { display: flex; flex-direction: column; gap: 8px; }
 .rd-actions .row-gap { display: flex; flex-wrap: wrap; gap: 8px; }
 .rd-actions .btn.on { background: var(--brand-soft); color: var(--brand); border-color: var(--brand); cursor: default; }
-.rd-def { margin: 0; line-height: 1.5; }
+.rd-def { margin: 0; line-height: 1.55; font-size: 13.5px; }
+.rd-job { gap: 12px; }
+.rd-job-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.rd-job-head > div:first-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rd-icons { display: flex; gap: 6px; flex: none; }
+.rd-ic { width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink-2); cursor: pointer; }
+.rd-ic:hover { border-color: var(--brand-2); color: var(--ink); }
+.rd-ic.primary { background: var(--brand-2); border-color: var(--brand-2); color: #fff; }
+:root[data-theme='dark'] .rd-ic.primary { color: #0a0a0b; }
+.rd-ic.on { background: var(--brand-soft); color: var(--brand); border-color: var(--brand); cursor: default; }
+.rd-ic.on svg { fill: currentColor; }
+.rd-sec { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+.rd-sec h4 { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-3); }
+.rd-job .rd-cols { grid-template-columns: 1fr; gap: 14px; }
+.rd-list-sk { list-style: none; margin: 2px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; line-height: 1.35; }
+.rd-list-sk li { padding-left: 12px; position: relative; }
+.rd-list-sk li::before { content: ''; position: absolute; left: 2px; top: 0.55em; width: 4px; height: 4px; border-radius: 50%; background: var(--ink-3); }
+.rd-more { align-self: flex-start; display: inline-flex; align-items: center; gap: 3px; margin-top: 4px; }
 
 .skills-page { display: grid; grid-template-columns: minmax(0, 1fr) 440px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; min-height: 600px; }
 .sk-pending { padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
@@ -7499,7 +7516,7 @@ select.rc-kind {
 .icon-btn.sm { width: 26px; height: 26px; }
 
 @media (max-width: 1240px) {
-  .radar-page { grid-template-columns: 640px minmax(260px, 1fr); }
+  .radar-page { grid-template-columns: minmax(620px, 1fr) minmax(300px, 400px); }
   .rd-left { grid-column: 1 / -1; border-right: 0; border-bottom: 1px solid var(--line); }
   .rd-list { max-height: 260px; }
 }

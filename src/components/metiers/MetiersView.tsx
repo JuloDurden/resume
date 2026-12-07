@@ -1,6 +1,6 @@
 // Page Métiers : radar des métiers proches par les compétences, profil de compétences tiré des CV, métiers visés.
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronRight, Search, Star, X } from 'lucide-react'
+import { ChevronDown, ChevronRight, ChevronUp, Crosshair, Search, Star, X } from 'lucide-react'
 import type { MatchProfile, ResumeDoc } from '../../types'
 import { experiencePool, fmtYears } from '../../lib/tracks'
 import { useDocs } from '../../store/documents'
@@ -290,6 +290,28 @@ function RadarTab({ sk, ix, pending, openSkills, start, onStartUsed }: { sk: Rom
     : []
   const secName = (k: string | null) => radar?.sectors.find((s) => s.key === k)?.name ?? ''
 
+  // le radar (dessiné pour 600 px) grandit avec la place disponible, dans la largeur comme dans la hauteur de la fenêtre
+  const centerRef = useRef<HTMLDivElement>(null)
+  const [scale, setScale] = useState(1)
+  useEffect(() => {
+    const el = centerRef.current
+    if (!el) return
+    const fit = () => {
+      const w = el.clientWidth - 24
+      // hauteur visible sous les onglets (environ 180 px d'en-tête)
+      const h = window.innerHeight - 180
+      setScale(Math.max(0.8, Math.min(1.6, Math.min(w, Math.max(h, 600)) / 600)))
+    }
+    fit()
+    const ro = new ResizeObserver(fit)
+    ro.observe(el)
+    window.addEventListener('resize', fit)
+    return () => {
+      ro.disconnect()
+      window.removeEventListener('resize', fit)
+    }
+  }, [])
+
   return (
     <div className="radar-page">
       <aside className="rd-left">
@@ -391,7 +413,7 @@ function RadarTab({ sk, ix, pending, openSkills, start, onStartUsed }: { sk: Rom
         </div>
       </aside>
 
-      <div className="rd-center">
+      <div className="rd-center" ref={centerRef}>
         {!moi && trail.length > 1 && (
           <div className="rd-trail">
             {trail.map((c, i) => (
@@ -402,7 +424,7 @@ function RadarTab({ sk, ix, pending, openSkills, start, onStartUsed }: { sk: Rom
             ))}
           </div>
         )}
-        <div className="radar-box">
+        <div className="radar-box" style={{ zoom: scale }}>
           <div className="rd-disc" />
           {radar && (
             <div className="rd-rotor" style={{ transform: `rotate(${rot}deg)` }}>
@@ -638,79 +660,70 @@ function JobDetail({
   const name = shortTitle(ix.metiers[code] ?? code)
   const addTo = (trackId: string) =>
     update((p) => ({ ...p, tracks: (p.tracks ?? []).map((t) => (t.id === trackId && !t.targets.includes(name) ? { ...t, targets: [...t.targets, name] } : t)) }))
+  const [more, setMore] = useState<{ yes: boolean; no: boolean; def: boolean }>({ yes: false, no: false, def: false })
+  useEffect(() => setMore({ yes: false, no: false, def: false }), [code])
+  const LIM = 8
+  const list = (items: string[], open: boolean, k: 'yes' | 'no') => (
+    <>
+      <ul className="rd-list-sk">
+        {(open ? items : items.slice(0, LIM)).map((l) => (
+          <li key={l}>{l}</li>
+        ))}
+      </ul>
+      {items.length > LIM && (
+        <button className="link small rd-more" onClick={() => setMore((m) => ({ ...m, [k]: !m[k] }))}>
+          {open ? (
+            <>
+              <ChevronUp size={13} /> Réduire
+            </>
+          ) : (
+            <>
+              <ChevronDown size={13} /> Afficher les {items.length - LIM} autres
+            </>
+          )}
+        </button>
+      )}
+    </>
+  )
+  const def = fiche?.definition ?? ''
+  const longDef = def.length > 420
+  const star = (onClick?: () => void) => (
+    <button className="icon-btn rd-ic" title="Ajouter à mes métiers visés" aria-label="Ajouter à mes métiers visés" onClick={onClick}>
+      <Star size={16} />
+    </button>
+  )
   return (
-    <div className="rd-panel">
+    <div className="rd-panel rd-job">
       <button className="link small" onClick={onBack}>
         ← Pistes à creuser
       </button>
-      <span className="muted small">
-        {code} · {sector}
-      </span>
-      <h3>{name}</h3>
-      <div className="rd-pills">
-        <span className="rd-pill strong" style={{ background: pctColor(c.pct) }}>
-          tu as {c.have} compétences sur {c.total} ({c.pct} %)
-        </span>
-        {sim && <span className="rd-pill">{Math.round(sim.sim * 100)} % en commun avec le centre</span>}
-        {sim?.off && <span className="rd-pill ring">métier proche (France Travail)</span>}
-      </div>
-      {fiche && (
-        <p className="small rd-ap">
-          <strong>Intitulés d'annonces :</strong> {fiche.appellations.slice(0, 5).map((a) => genderForm(a, 'm')).join(' · ')}
-        </p>
-      )}
-      <div className="rd-cols">
+      <div className="rd-job-head">
         <div>
-          <strong className="rd-yes">✓ Tu as</strong>
-          {yes.slice(0, 6).map((l) => (
-            <span key={l}>{l}</span>
-          ))}
-          {yes.length > 6 && <em>et {yes.length - 6} autres</em>}
-          {!yes.length && <em>aucune pour l'instant</em>}
+          <span className="muted small">
+            {code} · {sector}
+          </span>
+          <h3>{name}</h3>
         </div>
-        <div>
-          <strong className="rd-no">À acquérir ou à cocher</strong>
-          {no.slice(0, 6).map((l) => (
-            <span key={l}>{l}</span>
-          ))}
-          {no.length > 6 && <em>et {no.length - 6} autres</em>}
-        </div>
-      </div>
-      <div className="rd-actions">
-        <button className="btn primary" onClick={onCenter}>
-          {moi ? 'Explorer autour de ce métier' : 'Mettre au centre du radar'}
-        </button>
-        <div className="row-gap">
-          <button className="btn" onClick={() => searchJobs(code, name)}>
-            <Search size={14} /> Voir les annonces
+        <div className="rd-icons">
+          <button className="icon-btn rd-ic primary" onClick={onCenter} title={moi ? 'Explorer autour de ce métier' : 'Mettre au centre du radar'} aria-label={moi ? 'Explorer autour de ce métier' : 'Mettre au centre du radar'}>
+            <Crosshair size={16} />
+          </button>
+          <button className="icon-btn rd-ic" onClick={() => searchJobs(code, name)} title="Voir les annonces de ce métier" aria-label="Voir les annonces de ce métier">
+            <Search size={16} />
           </button>
           {visee ? (
-            <span className="btn on" aria-disabled>
-              <Star size={14} /> Dans mes métiers visés
+            <span className="icon-btn rd-ic on" title="Dans mes métiers visés" aria-label="Dans mes métiers visés">
+              <Star size={16} />
             </span>
           ) : !tracks.length ? (
-            <button className="btn" onClick={() => openSettings('profile')}>
-              Ajouter à mes métiers visés
-            </button>
+            star(() => openSettings('profile'))
           ) : tracks.length === 1 ? (
-            <button
-              className="btn"
-              onClick={() => {
-                addTo(tracks[0].id)
-                toast.ok(`« ${name} » ajouté à tes métiers visés`)
-              }}
-            >
-              <Star size={14} /> Ajouter à mes métiers visés
-            </button>
+            star(() => {
+              addTo(tracks[0].id)
+              toast.ok(`« ${name} » ajouté à tes métiers visés`)
+            })
           ) : (
-            <Menu
-              align="right"
-              trigger={(t) => (
-                <button className="btn" onClick={t}>
-                  <Star size={14} /> Ajouter à mes métiers visés
-                </button>
-              )}
-            >
+            <Menu align="right" trigger={(t) => star(t)}>
               {(close) =>
                 tracks.map((t) => (
                   <MenuItem
@@ -729,7 +742,48 @@ function JobDetail({
           )}
         </div>
       </div>
-      {fiche?.definition && <p className="small muted rd-def">{fiche.definition.slice(0, 320)}{fiche.definition.length > 320 ? '…' : ''}</p>}
+      <div className="rd-pills">
+        <span className="rd-pill strong" style={{ background: pctColor(c.pct) }}>
+          tu as {c.have} compétences sur {c.total} ({c.pct} %)
+        </span>
+        {sim && <span className="rd-pill">{Math.round(sim.sim * 100)} % en commun avec le centre</span>}
+        {sim?.off && <span className="rd-pill ring">métier proche (France Travail)</span>}
+      </div>
+
+      <section className="rd-sec">
+        <h4>Le métier</h4>
+        {def ? (
+          <p className="rd-def">
+            {longDef && !more.def ? `${def.slice(0, 420).replace(/\s+\S*$/, '')}…` : def}{' '}
+            {longDef && (
+              <button className="link small" onClick={() => setMore((m) => ({ ...m, def: !m.def }))}>
+                {more.def ? 'Réduire' : 'Lire la suite'}
+              </button>
+            )}
+          </p>
+        ) : (
+          <p className="muted small">{fiche ? 'Pas de description pour ce métier.' : 'Chargement…'}</p>
+        )}
+        {fiche && fiche.appellations.length > 0 && (
+          <p className="small muted rd-ap">
+            <strong>Intitulés d'annonces :</strong> {fiche.appellations.slice(0, 6).map((a) => genderForm(a, 'm')).join(' · ')}
+          </p>
+        )}
+      </section>
+
+      <section className="rd-sec">
+        <h4>Compétences nécessaires</h4>
+        <div className="rd-cols">
+          <div>
+            <strong className="rd-yes">✓ Tu as ({yes.length})</strong>
+            {yes.length ? list(yes, more.yes, 'yes') : <em>aucune pour l'instant</em>}
+          </div>
+          <div>
+            <strong className="rd-no">À acquérir ou à cocher ({no.length})</strong>
+            {no.length ? list(no, more.no, 'no') : <em>aucune : tu as tout</em>}
+          </div>
+        </div>
+      </section>
     </div>
   )
 }

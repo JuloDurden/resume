@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, Layers, PanelTopOpen, Trash2, X } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, Layers, PanelTopOpen, Trash2, X } from 'lucide-react'
 import type { AnyDoc, Offer } from '../../types'
 import { useDocs } from '../../store/documents'
 import { JOB_STATUS } from '../../lib/offers'
@@ -765,8 +765,45 @@ export function FolderBoard({
     }
   })
   const [drag, setDrag] = useState<{ sx: number; sy: number; x: number; y: number; moved: boolean } | null>(null)
+  // zones repliées (Refusées l'est par défaut)
+  const [folded, setFolded] = useState<Set<string>>(() => {
+    try {
+      return new Set(JSON.parse(localStorage.getItem('resume-board-folded') ?? '["done"]'))
+    } catch {
+      return new Set(['done'])
+    }
+  })
+  const toggleFold = (id: string) =>
+    setFolded((f) => {
+      const n = new Set(f)
+      if (n.has(id)) n.delete(id)
+      else n.add(id)
+      try {
+        localStorage.setItem('resume-board-folded', JSON.stringify([...n]))
+      } catch {
+        /* ignore */
+      }
+      return n
+    })
+  // transition douce quand la vue change d'elle-même (cadrer une zone, tout afficher)
+  const [glide, setGlide] = useState(false)
+  const glideTo = (v: { z: number; x: number; y: number }) => {
+    setGlide(true)
+    setView(v)
+    setTimeout(() => setGlide(false), 650)
+  }
+  /** Clic sur une zone : elle vient remplir le plan. */
+  const focusZone = (el: HTMLElement) => {
+    const box = boxRef.current
+    if (!box || !view) return
+    const top = (barRef.current?.offsetHeight ?? 0) + 30
+    const w = el.offsetWidth
+    const h = el.offsetHeight
+    const z = Math.max(ZMIN, Math.min(ZMAX, (box.clientWidth - 64) / w, (box.clientHeight - top - 40) / h))
+    glideTo({ z, x: (box.clientWidth - w * z) / 2 - el.offsetLeft * z, y: top + Math.max(0, (box.clientHeight - top - 24 - h * z) / 2) - el.offsetTop * z })
+  }
 
-  const fit = useCallback(() => {
+  const fit = useCallback((animate?: boolean) => {
     const box = boxRef.current
     const inner = innerRef.current
     if (!box || !inner) return
@@ -774,7 +811,9 @@ export function FolderBoard({
     const h = inner.offsetHeight
     const top = (barRef.current?.offsetHeight ?? 0) + 30
     const z = Math.max(ZMIN, Math.min(1, (box.clientWidth - 48) / w, (box.clientHeight - top - 24) / h))
-    setView({ z, x: Math.max(24, (box.clientWidth - w * z) / 2), y: top })
+    const v = { z, x: Math.max(24, (box.clientWidth - w * z) / 2), y: top }
+    if (animate) glideTo(v)
+    else setView(v)
   }, [])
   useLayoutEffect(() => {
     if (!view) fit()
@@ -847,20 +886,36 @@ export function FolderBoard({
       }}
       onAuxClick={(e) => e.button === 1 && e.preventDefault()}
     >
-      <div ref={innerRef} className="board-inner" style={view ? { transform: `translate(${view.x}px, ${view.y}px) scale(${view.z})` } : { visibility: 'hidden' }}>
+      <div ref={innerRef} className={`board-inner${glide ? ' glide-view' : ''}`} style={view ? { transform: `translate(${view.x}px, ${view.y}px) scale(${view.z})` } : { visibility: 'hidden' }}>
         {groups.map((g) => (
-          <section key={g.id} className={`board-zone oz-${g.id}`}>
+          <section key={g.id} className={`board-zone oz-${g.id}${folded.has(g.id) ? ' folded' : ''}`}>
             <header>
-              <span className="zone-dot" />
-              <h3>{g.title}</h3>
-              <span className="board-count">{g.items.length}</span>
+              <button className="board-zone-title" onClick={(e) => focusZone(e.currentTarget.closest('section') as HTMLElement)} title="Cadrer cette zone">
+                <span className="zone-dot" />
+                <h3>{g.title}</h3>
+                <span className="board-count">{g.items.length}</span>
+              </button>
+              <button className="icon-btn board-fold" onClick={() => toggleFold(g.id)} title={folded.has(g.id) ? 'Déplier la zone' : 'Replier la zone'} aria-expanded={!folded.has(g.id)}>
+                <ChevronDown size={16} />
+              </button>
             </header>
             <p className="board-sub">{g.sub}</p>
-            <div className="board-grid" style={{ '--cols': Math.min(3, Math.max(1, g.items.length)) } as React.CSSProperties}>
-              {g.items.map((o) => (
-                <FolderCard key={o.id} offer={o} docs={docsOf(o)} next={nextOf(o)} onOpen={(el) => onOpen(o, el)} />
-              ))}
-            </div>
+            {folded.has(g.id) ? (
+              <button className="board-pile" onClick={() => toggleFold(g.id)} title="Déplier la zone">
+                {g.items.slice(0, 3).map((o, i) => (
+                  <span key={o.id} className="pile-folder" style={{ '--i': i, '--fd-tab': tintOf(o).tab } as React.CSSProperties} />
+                ))}
+                <span className="pile-label">
+                  {g.items.length} dossier{g.items.length > 1 ? 's' : ''}
+                </span>
+              </button>
+            ) : (
+              <div className="board-grid" style={{ '--cols': Math.min(3, Math.max(1, g.items.length)) } as React.CSSProperties}>
+                {g.items.map((o) => (
+                  <FolderCard key={o.id} offer={o} docs={docsOf(o)} next={nextOf(o)} onOpen={(el) => onOpen(o, el)} />
+                ))}
+              </div>
+            )}
           </section>
         ))}
       </div>
@@ -878,7 +933,7 @@ export function FolderBoard({
         <button className="icon-btn" onClick={() => step(1.2)} title="Zoomer (molette)" aria-label="Zoomer">
           +
         </button>
-        <button className="btn xs ghost" onClick={fit} title="Tout afficher. Molette : zoom ; glisser sur le fond ou clic molette : se déplacer">
+        <button className="btn xs ghost" onClick={() => fit(true)} title="Tout afficher. Molette : zoom ; glisser sur le fond ou clic molette : se déplacer">
           Tout afficher
         </button>
       </div>

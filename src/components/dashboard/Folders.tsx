@@ -168,17 +168,18 @@ type Marks = { ok: Set<string>; ko: Set<string> } | null
 const keyOf = (w: string) => canon(stem(strip(w.replace(/[’']/g, ''))))
 
 /** Mots-clés de l'annonce croisés avec le CV de la candidature : trouvés (vert) ou manquants (orange). */
-function useMarks(offer: Offer, docs: AnyDoc[], markWith?: ResumeDoc): Marks {
+function useMarks(offer: Offer, docs: AnyDoc[], markWith?: ResumeDoc, extra?: string[]): Marks {
   return useMemo(() => {
     if (!offer.description?.trim()) return null
     const cv = docs.find((d): d is ResumeDoc => d.kind === 'resume') ?? markWith
     if (!cv) return null
-    const m = matchKeywords(cv ? resumeToText(cv) : '', offer.description, offer.ignored ?? [], offer.extra ?? [], { company: offer.company, location: offer.location })
+    // le CV et les compétences ajoutées à la main au profil de recherche (Pack Office, savoir-faire d'une fiche métier)
+    const m = matchKeywords(`${cv ? resumeToText(cv) : ''}\n${(extra ?? []).join('\n')}`, offer.description, offer.ignored ?? [], offer.extra ?? [], { company: offer.company, location: offer.location })
     const ok = new Set<string>()
     const ko = new Set<string>()
     for (const k of m.keywords) for (const st of k.stems) (cv && k.match !== 'none' ? ok : ko).add(st)
     return { ok, ko }
-  }, [offer.description, offer.ignored, offer.extra, offer.company, offer.location, docs, markWith])
+  }, [offer.description, offer.ignored, offer.extra, offer.company, offer.location, docs, markWith, extra?.join('|')]) // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 function Marked({ text, marks }: { text: string; marks: Marks }) {
@@ -238,7 +239,7 @@ function Paper({ offer, kind, width, marks, all }: { offer: Offer; kind: 'offer'
                     {offer.url && <p className="paper-url">{offer.url}</p>}
                     {marks && all && (
                       <p className="paper-legend">
-                        <mark className="hl-ok">dans ton CV</mark> <mark className="hl-ko">absent de ton CV</mark>
+                        <mark className="hl-ok">dans ton CV ou tes compétences</mark> <mark className="hl-ko">absent</mark>
                       </p>
                     )}
                   </>
@@ -298,6 +299,7 @@ export function FolderOpen({
   actionsEnd,
   titleExtra,
   markWith,
+  markSkills,
 }: {
   offer: Offer
   docs: AnyDoc[]
@@ -315,12 +317,17 @@ export function FolderOpen({
   actionsEnd?: ReactNode
   /** à côté de l'intitulé (fiche métier) */
   titleExtra?: ReactNode
+  /** compétences ajoutées au profil de recherche de l'annonce (surlignées comme acquises) */
+  markSkills?: string[]
   /** CV auquel comparer l'annonce quand le dossier n'en contient pas (page Annonces : CV de référence le plus proche) */
   markWith?: ResumeDoc
 }) {
   const navigate = useNavigate()
   const pieces = useMemo(() => look?.pieces ?? piecesOf(offer, docs), [offer, docs, look?.pieces])
-  const marks = useMarks(offer, docs, markWith)
+  const profile = useDocs((s) => s.watch.profile)
+  // compétences ajoutées : celles du profil de l'annonce si on le connaît, sinon celles de tous les profils
+  const extra = useMemo(() => (markSkills ?? (profile?.tracks ?? []).flatMap((t) => t.skills ?? [])), [markSkills, profile])
+  const marks = useMarks(offer, docs, markWith, extra)
   const frontRef = useRef<HTMLDivElement>(null)
   const binRef = useRef<HTMLDivElement>(null)
   const n = pieces.length

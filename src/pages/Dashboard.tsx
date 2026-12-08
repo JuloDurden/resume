@@ -278,20 +278,20 @@ export default function Dashboard() {
           <span>Resume</span>
         </div>
         <div className="dash-tabs">
-          <button className={view === 'docs' ? 'on' : ''} onClick={() => setView('docs')}>
-            <Files size={16} /> Documents
+          <button className={view === 'docs' ? 'on' : ''} onClick={() => setView('docs')} title="Documents">
+            <Files size={16} /> <span className="tab-label">Documents</span>
           </button>
-          <button className={view === 'offers' ? 'on' : ''} onClick={() => setView('offers')}>
-            <Briefcase size={16} /> Candidatures <em>{offersCount}</em>
+          <button className={view === 'offers' ? 'on' : ''} onClick={() => setView('offers')} title="Candidatures">
+            <Briefcase size={16} /> <span className="tab-label">Candidatures</span> <em>{offersCount}</em>
           </button>
-          <button className={view === 'jobs' ? 'on' : ''} onClick={() => setView('jobs')}>
-            <BellRing size={16} /> Annonces {newJobs > 0 && view !== 'jobs' && <em className="badge-new">{newJobs}</em>}
+          <button className={view === 'jobs' ? 'on' : ''} onClick={() => setView('jobs')} title="Annonces">
+            <BellRing size={16} /> <span className="tab-label">Annonces</span> {newJobs > 0 && view !== 'jobs' && <em className="badge-new">{newJobs}</em>}
           </button>
-          <button className={view === 'metiers' ? 'on' : ''} onClick={() => setView('metiers')}>
-            <Radar size={16} /> Métiers {pendingSkills > 0 && view !== 'metiers' && <em className="badge-new">{pendingSkills}</em>}
+          <button className={view === 'metiers' ? 'on' : ''} onClick={() => setView('metiers')} title="Métiers">
+            <Radar size={16} /> <span className="tab-label">Métiers</span> {pendingSkills > 0 && view !== 'metiers' && <em className="badge-new">{pendingSkills}</em>}
           </button>
-          <button className={view === 'sites' ? 'on' : ''} onClick={() => setView('sites')}>
-            <Globe size={16} /> Sites et entreprises
+          <button className={view === 'sites' ? 'on' : ''} onClick={() => setView('sites')} title="Sites et entreprises">
+            <Globe size={16} /> <span className="tab-label">Sites et entreprises</span>
           </button>
         </div>
         <div className="dash-actions">

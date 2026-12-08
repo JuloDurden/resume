@@ -25,6 +25,7 @@ import { CvPickModal, useCvRanking } from './CvPick'
 import { AlertsModal } from './AlertsModal'
 import { Menu, MenuItem, Modal, Segmented, toast } from '../ui'
 import { CountUp, useCountUp } from '../../lib/useCountUp'
+import { FolderBoard, FolderCard, FolderOpen, type FolderLook } from './Folders'
 
 type Filter = 'new' | 'fav' | 'applied' | 'hidden' | 'out'
 
@@ -1294,22 +1295,28 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
       return 'date'
     }
   })
-  const [density, setDensity] = useState<'cards' | 'compact' | 'detailed'>(() => {
+  const [density, setDensity] = useState<'folders' | 'cards' | 'compact' | 'detailed'>(() => {
     try {
+      // passage aux dossiers, proposé une fois
+      if (!localStorage.getItem('resume-density-v3')) {
+        localStorage.setItem('resume-density-v3', '1')
+        localStorage.setItem('resume-density-v2', '1')
+        localStorage.removeItem('resume-jobs-density')
+      }
       // passage aux cartes : proposé une fois à tout le monde
       if (!localStorage.getItem('resume-density-v2')) {
         localStorage.setItem('resume-density-v2', '1')
         localStorage.removeItem('resume-jobs-density')
       }
       const v = localStorage.getItem('resume-jobs-density')
-      return v === 'detailed' || v === 'compact' ? v : 'cards'
+      return v === 'detailed' || v === 'compact' || v === 'cards' ? v : 'folders'
     } catch {
-      return 'cards'
+      return 'folders'
     }
   })
   // réglage changé depuis la fenêtre Réglages
   useEffect(() => {
-    const on = (e: Event) => setDensity((e as CustomEvent<'cards' | 'compact' | 'detailed'>).detail)
+    const on = (e: Event) => setDensity((e as CustomEvent<'folders' | 'cards' | 'compact' | 'detailed'>).detail)
     window.addEventListener('resume-density', on)
     return () => window.removeEventListener('resume-density', on)
   }, [])
@@ -1584,6 +1591,22 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
     markGroup([i.id], 'applied')
     toast.ok(`Candidature enregistrée (${JOB_STATUS[status].toLowerCase()}) : elle apparaît dans l'onglet Candidatures`)
   }
+  /* ---- annonces en dossiers ---- */
+  const [jobFolder, setJobFolder] = useState<{ id: string; el: HTMLElement } | null>(null)
+  const [jobDetail, setJobDetail] = useState<string | null>(null)
+  const asOffer = (i: FeedItem): Offer =>
+    ({ id: i.id, title: i.title, company: i.company, location: locationOf(i).loc, salary: i.salary, description: i.fullText ?? i.description, url: i.url, contract: i.contract ? CONTRACT_LABEL[i.contract] ?? i.contract : undefined, createdAt: 0, updatedAt: 0 }) as unknown as Offer
+  const jobLook = (i: FeedItem): FolderLook => {
+    const z = zoneOf(i)
+    const m = markOf(i.id)
+    const out = matches[i.id]?.out
+    const tint = out ? { tab: '#7c7c85', ink: '#f6f6f7' } : m === 'fav' ? { tab: '#c8871b', ink: '#3b2503' } : z === 'high' ? { tab: '#2f9a5a', ink: '#effcf3' } : z === 'mid' ? { tab: '#4b72b8', ink: '#f4f7ff' } : { tab: '#7c7c85', ink: '#f6f6f7' }
+    const label = out ? 'Hors critères' : m === 'fav' ? 'Favori' : m === 'applied' || linkedOffer[i.id]?.sure ? 'Candidature créée' : i.contract ? (CONTRACT_LABEL[i.contract] ?? i.contract) : 'Annonce'
+    const sc = matches[i.id]?.score
+    return { label, tint, score: out ? undefined : sc, isNew: !!i.firstSeen && new Date(i.firstSeen).getTime() > lastSeen && lastSeen > 0, pieces: [{ key: 'offer', kind: 'offer', label: 'Annonce', color: '#b45309' }] }
+  }
+  const jobNext = (i: FeedItem) => `${ago(i.date)} · ${i.source.replace(' (alerte email)', '')}`
+
   const apply = (i: FeedItem) => {
     offerFor(i)
     toast.ok('Candidature créée : rattachez-y un CV et une lettre depuis l\'onglet Candidatures')
@@ -1725,6 +1748,7 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
                   }
                 }}
                 options={[
+                  { value: 'folders', label: 'Dossiers', title: 'Les annonces en dossiers, regroupées par note, sur un plan à zoomer' },
                   { value: 'cards', label: 'Cartes', title: "Des cartes épurées : le détail au survol, l'annonce complète en fenêtre au clic" },
                   { value: 'compact', label: 'Liste', title: "Une ligne par annonce, les critères décisifs seulement ; un clic ouvre l'annonce" },
                   { value: 'detailed', label: 'Détaillé', title: 'Tous les critères et toutes les actions sur chaque carte' },
@@ -1821,6 +1845,19 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
             </div>
           ) : !ready ? (
             <div className="job-list-wait" />
+          ) : shown.length && density === 'folders' ? (
+            <FolderBoard<FeedItem>
+              storeKey="resume-jobs-board"
+              defaultFolded={['low']}
+              groups={(zoned ? (['high', 'mid', 'low'] as const) : (['all'] as const)).map((z) => ({
+                id: z,
+                title: z === 'high' ? 'Très bonnes correspondances' : z === 'mid' ? 'À examiner' : z === 'low' ? 'Faibles' : 'Annonces',
+                sub: z === 'high' ? 'note de 70 et plus' : z === 'mid' ? 'note de 50 à 69' : z === 'low' ? 'note sous 50' : `${shown.length} annonces`,
+                items: z === 'all' ? shown : shown.filter((i) => zoneOf(i) === z),
+              })).filter((g) => g.items.length)}
+              tabOf={(i) => jobLook(i).tint!.tab}
+              card={(i) => <FolderCard offer={asOffer(i)} docs={[]} next={jobNext(i)} look={jobLook(i)} onOpen={(el) => setJobFolder({ id: i.id, el })} />}
+            />
           ) : shown.length ? (
             <div ref={listRef} className={`job-list${density === 'compact' ? ' dense' : ''}${density === 'cards' ? ' tiles' : ''}${openId && shown.some((x) => x.id === openId) ? ' has-open' : ''}${sel.length ? ' selecting' : ''}`}>
               {(zoned ? (['high', 'mid', 'low'] as const) : ([null] as const)).map((z) => {
@@ -1866,6 +1903,53 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
 
         </>
       )}
+      {jobFolder && feed && (() => {
+        const it = feed.items.find((x) => x.id === jobFolder.id)
+        if (!it) return null
+        const m = markOf(it.id)
+        return (
+          <FolderOpen
+            offer={asOffer(it)}
+            docs={[]}
+            next={jobNext(it)}
+            origin={jobFolder.el}
+            look={jobLook(it)}
+            onClose={() => setJobFolder(null)}
+            onEditOffer={() => setJobDetail(it.id)}
+            onDetails={() => setJobDetail(it.id)}
+            actions={
+              <>
+                {m !== 'applied' && !linkedOffer[it.id]?.sure && (
+                  <button className="fo-chip" onClick={() => apply(it)}>
+                    Candidater
+                  </button>
+                )}
+                <button className="fo-chip" onClick={() => tailor(it)}>
+                  CV adapté
+                </button>
+                <button className="fo-chip" onClick={() => markGroup([it.id], m === 'fav' ? 'none' : 'fav')}>
+                  {m === 'fav' ? 'Retirer des favoris' : 'Favori'}
+                </button>
+                <button className="fo-chip" onClick={() => markGroup([it.id], m === 'hidden' ? 'none' : 'hidden')}>
+                  {m === 'hidden' ? 'Restaurer' : 'Masquer'}
+                </button>
+                <button className="fo-chip" onClick={() => setJobDetail(it.id)}>
+                  Fiche détaillée
+                </button>
+              </>
+            }
+          />
+        )
+      })()}
+      {jobDetail && feed && (() => {
+        const i = feed.items.find((x) => x.id === jobDetail)
+        if (!i) return null
+        return (
+          <div className="job-detail-host">
+            <JobCard item={i} onExternal={() => setExtFor(i)} compact={false} tiles open onOpen={(v) => !v && setJobDetail(null)} tracks={profile.tracks} onTrack={(t) => setTrackFor(expand([i.id]), t)} linked={linkedOffer[i.id]} offers={offersList} onLink={(o) => linkTo(i, o)} degraded={Object.keys(feed?.sources?.degraded ?? {}).some((h) => i.url.includes(h))} salary={salaries[i.id]} flags={flagsOf[i.id] ?? []} others={(groupOf.get(i.id)?.members ?? []).filter((m) => m.id !== i.id && m.url !== i.url)} mark={markOf(i.id)} onMark={(st) => markGroup([i.id], st)} onTailor={() => tailor(i)} selected={false} onSelect={() => {}} alertNames={i.alerts.map((a) => names[a]).filter(Boolean)} match={matches[i.id]} review={reviews[i.id]} onApply={() => apply(i)} isNew={false} />
+          </div>
+        )
+      })()}
       <AlertsModal open={settings} onClose={() => setSettings(false)} />
       {pickFor && (
         <CvPickModal

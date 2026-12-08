@@ -515,7 +515,11 @@ export function matchItem(i: FeedItem, p: ProfileData, pref: LevelPref = 'any'):
   // mots qui changent de métier (« Product Marketing Manager » n'est pas « Product Manager »)
   // un domaine déjà exercé n'en est pas un autre (« Responsable des ventes » après « Employé commercial »)
   const targetWords = new Set([...p.targets, ...(p.past ?? [])].flatMap((t) => [...canonSet(t)]))
-  const otherDomain = words(i.title).find((w) => canon(w).some((c) => DOMAIN.has(c) && !targetWords.has(c)))
+  // métiers de cuisine et de restauration (« Chef gérant » en restauration collective demande un chef cuisinier) :
+  // un autre métier, sauf si l'un de vos métiers visés en fait partie
+  const kitchen = (c?: string) => !!c && /^(G16|G18|D110[1-4])/.test(c)
+  const kitchenOther = (kitchen(i.rome) || /\b(cuisin\w*|restauration collective|chef de partie|second de cuisine|commis)\b/.test(strip(i.title))) && !(p.rome && [...p.rome.groups].some((g) => /^(G16|G18|D11)/.test(g))) && !p.targets.some((t) => /cuisin|restaur/.test(strip(t)))
+  const otherDomain = words(i.title).find((w) => canon(w).some((c) => DOMAIN.has(c) && !targetWords.has(c))) ?? (kitchenOther ? 'restauration' : undefined)
   for (const t of p.targets) {
     const w = [...canonSet(t)]
     if (!w.length) continue

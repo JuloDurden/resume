@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { ChevronDown, ChevronLeft, ChevronRight, Layers, PanelTopOpen, Trash2, X } from 'lucide-react'
@@ -27,7 +27,7 @@ import { editorPageRect } from '../editor/Preview'
    la pièce sort du dossier, pivote et vient en aperçu, puis y retourne à sa place. */
 
 type PieceKind = 'offer' | 'resume' | 'letter' | 'mail'
-interface Piece {
+export interface Piece {
   key: string
   kind: PieceKind
   label: string
@@ -58,7 +58,7 @@ const TINT: Record<string, { tab: string; ink: string }> = {
   offer: { tab: '#14857a', ink: '#effcf9' },
   rejected: { tab: '#7c7c85', ink: '#f6f6f7' },
 }
-const tintOf = (o: Offer) => TINT[o.status ?? 'todo'] ?? TINT.todo
+export const tintOf = (o: Offer) => TINT[o.status ?? 'todo'] ?? TINT.todo
 
 function useBestScore(o: Offer, docs: AnyDoc[]) {
   const s = Object.entries(o.scores ?? {}).filter(([id]) => docs.some((d) => d.id === id))
@@ -93,10 +93,21 @@ function ScoreRing({ value, size = 40 }: { value: number; size?: number }) {
 
 /* ---------- La chemise dans la grille ---------- */
 
-export function FolderCard({ offer, docs, next, onOpen, hidden }: { offer: Offer; docs: AnyDoc[]; next: string; onOpen: (el: HTMLElement) => void; hidden?: boolean }) {
-  const t = tintOf(offer)
-  const best = useBestScore(offer, docs)
-  const pieces = piecesOf(offer, docs)
+export interface FolderLook {
+  /** texte de l'onglet (statut par défaut) */
+  label?: string
+  tint?: { tab: string; ink: string }
+  score?: number
+  pieces?: Piece[]
+  /** point des nouveautés */
+  isNew?: boolean
+}
+
+export function FolderCard({ offer, docs, next, onOpen, hidden, look }: { offer: Offer; docs: AnyDoc[]; next: string; onOpen: (el: HTMLElement) => void; hidden?: boolean; look?: FolderLook }) {
+  const t = look?.tint ?? tintOf(offer)
+  const best0 = useBestScore(offer, docs)
+  const best = look && 'score' in look ? look.score : best0
+  const pieces = look?.pieces ?? piecesOf(offer, docs)
   return (
     <button
       className={`fd${hidden ? ' fd-away' : ''}`}
@@ -105,7 +116,7 @@ export function FolderCard({ offer, docs, next, onOpen, hidden }: { offer: Offer
       aria-label={`Ouvrir le dossier ${offer.title ?? offer.company ?? ''}`}
       style={{ '--fd-tab': t.tab, '--fd-tab-ink': t.ink } as React.CSSProperties}
     >
-      <span className="fd-tab">{JOB_STATUS[offer.status ?? 'todo']}</span>
+      <span className="fd-tab">{look?.label ?? JOB_STATUS[offer.status ?? 'todo']}</span>
       <span className="fd-back" />
       {pieces.slice(0, 3).map((p, i) => (
         <span key={p.key} className={`fd-sheet s${i}`}>
@@ -116,7 +127,10 @@ export function FolderCard({ offer, docs, next, onOpen, hidden }: { offer: Offer
       ))}
       <span className="fd-front">
         <span className="fd-top">
-          <span className="fd-title">{offer.title || 'Sans titre'}</span>
+          <span className="fd-title">
+            {look?.isNew && <span className="new-dot" title="Nouvelle depuis votre dernière visite" />}
+            {offer.title || 'Sans titre'}
+          </span>
           {best !== undefined && <ScoreRing value={best} />}
         </span>
         <span className="fd-company">{offer.company ?? 'Entreprise non renseignée'}</span>
@@ -142,6 +156,7 @@ function useMarks(offer: Offer, docs: AnyDoc[]): Marks {
   return useMemo(() => {
     if (!offer.description?.trim()) return null
     const cv = docs.find((d): d is ResumeDoc => d.kind === 'resume')
+    if (!cv) return null
     const m = matchKeywords(cv ? resumeToText(cv) : '', offer.description, offer.ignored ?? [], offer.extra ?? [], { company: offer.company, location: offer.location })
     const ok = new Set<string>()
     const ko = new Set<string>()
@@ -262,6 +277,8 @@ export function FolderOpen({
   onEditOffer,
   onDetails,
   initialPiece,
+  look,
+  actions,
 }: {
   offer: Offer
   docs: AnyDoc[]
@@ -272,15 +289,19 @@ export function FolderOpen({
   onDetails: () => void
   /** retour de l'éditeur : rouvrir directement l'aperçu de cette pièce */
   initialPiece?: string
+  look?: FolderLook
+  /** boutons de la face du dossier (à la place de « Fiche détaillée ») */
+  actions?: ReactNode
 }) {
   const navigate = useNavigate()
-  const pieces = useMemo(() => piecesOf(offer, docs), [offer, docs])
+  const pieces = useMemo(() => look?.pieces ?? piecesOf(offer, docs), [offer, docs, look?.pieces])
   const marks = useMarks(offer, docs)
   const frontRef = useRef<HTMLDivElement>(null)
   const binRef = useRef<HTMLDivElement>(null)
   const n = pieces.length
-  const t = tintOf(offer)
-  const best = useBestScore(offer, docs)
+  const t = look?.tint ?? tintOf(offer)
+  const best0 = useBestScore(offer, docs)
+  const best = look && 'score' in look ? look.score : best0
   const vw = typeof window === 'undefined' ? 1400 : window.innerWidth
   const vh = typeof window === 'undefined' ? 900 : window.innerHeight
   const FW = Math.min(900, vw - 64)
@@ -646,7 +667,7 @@ export function FolderOpen({
         </button>
       </div>
       <div className="fo-folder" ref={folderRef} style={{ width: FW, height: FH, '--fd-tab': t.tab, '--fd-tab-ink': t.ink } as React.CSSProperties}>
-        <span className="fo-tab">{JOB_STATUS[offer.status ?? 'todo']}</span>
+        <span className="fo-tab">{look?.label ?? JOB_STATUS[offer.status ?? 'todo']}</span>
         <span className="fo-back" />
         <div className={`fo-pieces${exploded ? ' exploded' : ''}`} style={{ width: LW, height: FH - 40 }}>
           {pieces.map((p, j) => {
@@ -690,9 +711,11 @@ export function FolderOpen({
           </div>
           <div className="fo-foot">
             <span className="fo-next">{next}</span>
-            <button className="fo-chip" onClick={onDetails}>
-              Fiche détaillée
-            </button>
+            {actions ?? (
+              <button className="fo-chip" onClick={onDetails}>
+                Fiche détaillée
+              </button>
+            )}
             <span className="fd-logo big">
               <OfferLogo offer={offer} size={44} />
             </span>
@@ -792,30 +815,34 @@ function Leaving({ dir, onDone, children, w, h }: { dir: number; onDone: () => v
 
 /* ---------- Plan de travail : les dossiers regroupés par statut ---------- */
 
-export interface BoardGroup {
+export interface BoardGroup<T extends { id: string } = Offer> {
   id: string
   title: string
   sub: string
-  items: Offer[]
+  items: T[]
 }
 
 const ZMIN = 0.3
 const ZMAX = 1.6
 
 /** Plan libre façon Figma : molette pour zoomer autour du pointeur, clic molette ou glisser sur le fond pour se déplacer. */
-export function FolderBoard({
+export function FolderBoard<T extends { id: string }>({
   groups,
-  docsOf,
-  nextOf,
-  onOpen,
+  card,
+  tabOf,
   overlay,
+  defaultFolded = ['done'],
+  storeKey = 'resume-board',
 }: {
-  groups: BoardGroup[]
-  docsOf: (o: Offer) => AnyDoc[]
-  nextOf: (o: Offer) => string
-  onOpen: (o: Offer, el: HTMLElement) => void
+  groups: BoardGroup<T>[]
+  /** la chemise d'un élément */
+  card: (item: T) => ReactNode
+  /** couleur d'onglet d'un élément (pile des zones repliées) */
+  tabOf: (item: T) => string
   /** barre d'outils posée en surimpression en haut du plan */
   overlay?: ReactNode
+  defaultFolded?: string[]
+  storeKey?: string
 }) {
   const boxRef = useRef<HTMLDivElement>(null)
   const barRef = useRef<HTMLDivElement>(null)
@@ -841,7 +868,7 @@ export function FolderBoard({
   const innerRef = useRef<HTMLDivElement>(null)
   const [view, setView] = useState<{ z: number; x: number; y: number } | null>(() => {
     try {
-      return JSON.parse(sessionStorage.getItem('resume-board-view2') ?? 'null')
+      return JSON.parse(sessionStorage.getItem(`${storeKey}-view2`) ?? 'null')
     } catch {
       return null
     }
@@ -850,9 +877,9 @@ export function FolderBoard({
   // zones repliées (Refusées l'est par défaut)
   const [folded, setFolded] = useState<Set<string>>(() => {
     try {
-      return new Set(JSON.parse(localStorage.getItem('resume-board-folded') ?? '["done"]'))
+      return new Set(JSON.parse(localStorage.getItem(`${storeKey}-folded`) ?? JSON.stringify(defaultFolded)))
     } catch {
-      return new Set(['done'])
+      return new Set(defaultFolded)
     }
   })
   const toggleFold = (id: string) =>
@@ -861,7 +888,7 @@ export function FolderBoard({
       if (n.has(id)) n.delete(id)
       else n.add(id)
       try {
-        localStorage.setItem('resume-board-folded', JSON.stringify([...n]))
+        localStorage.setItem(`${storeKey}-folded`, JSON.stringify([...n]))
       } catch {
         /* ignore */
       }
@@ -969,6 +996,7 @@ export function FolderBoard({
   const fit = useCallback((animate?: boolean) => {
     const v = fitView()
     if (!v) return
+    manual.current = false
     if (animate) glideTo(v)
     else setView(v)
   }, [])
@@ -978,13 +1006,28 @@ export function FolderBoard({
   useEffect(() => {
     if (view)
       try {
-        sessionStorage.setItem('resume-board-view2', JSON.stringify(view))
+        sessionStorage.setItem(`${storeKey}-view2`, JSON.stringify(view))
       } catch {
         /* ignore */
       }
   }, [view])
 
+  // le plan suit la taille de la fenêtre tant qu'on ne l'a pas zoomé ou déplacé soi-même
+  const manual = useRef(false)
+  useEffect(() => {
+    let t = 0
+    const on = () => {
+      clearTimeout(t)
+      t = window.setTimeout(() => !manual.current && !focusRef.current && fit(), 80)
+    }
+    window.addEventListener('resize', on)
+    return () => {
+      window.removeEventListener('resize', on)
+      clearTimeout(t)
+    }
+  }, [fit])
   const zoomAt = useCallback((f: number, mx: number, my: number) => {
+    manual.current = true
     setView((v) => {
       if (!v) return v
       const z = Math.max(ZMIN, Math.min(ZMAX, v.z * f))
@@ -999,7 +1042,10 @@ export function FolderBoard({
       if (focusRef.current || (e.target as HTMLElement).closest('.board-tools, .board-bar')) return
       e.preventDefault()
       const r = el.getBoundingClientRect()
-      if (e.shiftKey) return setView((v) => (v ? { ...v, x: v.x - (e.deltaY || e.deltaX) } : v))
+      if (e.shiftKey) {
+        manual.current = true
+        return setView((v) => (v ? { ...v, x: v.x - (e.deltaY || e.deltaX) } : v))
+      }
       const d = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY
       zoomAt(Math.exp(-d * 0.0015), e.clientX - r.left, e.clientY - r.top)
     }
@@ -1011,7 +1057,10 @@ export function FolderBoard({
     const move = (e: MouseEvent) => {
       const dx = e.clientX - drag.sx
       const dy = e.clientY - drag.sy
-      if (!drag.moved && Math.hypot(dx, dy) > 3) drag.moved = true
+      if (!drag.moved && Math.hypot(dx, dy) > 3) {
+        drag.moved = true
+        manual.current = true
+      }
       setView((v) => (v ? { ...v, x: drag.x + dx, y: drag.y + dy } : v))
     }
     const up = () => {
@@ -1031,7 +1080,7 @@ export function FolderBoard({
     if (el) zoomAt(f, el.clientWidth / 2, el.clientHeight / 2)
   }
 
-  const zone = (g: BoardGroup, big: boolean) => {
+  const zone = (g: BoardGroup<T>, big: boolean) => {
     const isFolded = !big && folded.has(g.id)
     return (
       <section
@@ -1065,16 +1114,16 @@ export function FolderBoard({
         {isFolded ? (
           <button className="board-pile" onClick={() => toggleFold(g.id)} title="Déplier la zone">
             {g.items.slice(0, 3).map((o, i) => (
-              <span key={o.id} className="pile-folder" style={{ '--i': i, '--fd-tab': tintOf(o).tab } as React.CSSProperties} />
+              <span key={o.id} className="pile-folder" style={{ '--i': i, '--fd-tab': tabOf(o) } as React.CSSProperties} />
             ))}
             <span className="pile-label">
               {g.items.length} dossier{g.items.length > 1 ? 's' : ''}
             </span>
           </button>
         ) : (
-          <div className="board-grid" style={{ '--cols': big ? cols : Math.min(3, Math.max(1, g.items.length)) } as React.CSSProperties}>
+          <div className="board-grid" style={{ '--cols': big ? cols : g.items.length <= 9 ? Math.min(3, Math.max(1, g.items.length)) : Math.min(8, Math.ceil(Math.sqrt(g.items.length * 1.8))) } as React.CSSProperties}>
             {g.items.map((o) => (
-              <FolderCard key={o.id} offer={o} docs={docsOf(o)} next={nextOf(o)} onOpen={(el) => onOpen(o, el)} />
+              <Fragment key={o.id}>{card(o)}</Fragment>
             ))}
           </div>
         )}

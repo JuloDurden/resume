@@ -14,6 +14,13 @@ describe('classement des emails de candidature (veille)', () => {
     expect(c('Suite à votre candidature chez Acme', 'Bonjour,\n\nAprès étude de votre profil, nous avons pris la décision de ne pas donner suite à votre candidature.').kind).toBe('refus')
     expect(c('Votre candidature', 'Nous sommes au regret de vous\ninformer que nous ne pourrons pas donner une suite favorable à cette\ncandidature.').kind).toBe('refus')
     expect(c("Votre candidature de Chef de projet n'est pas retenue", 'Bonjour').kind).toBe('refus')
+    // refus de Lidl : remerciement d'avoir postulé (formule d'accusé) mais fin du processus
+    expect(
+      c(
+        'Votre candidature pour le poste de Responsable des Ventes Secteur chez Lidl',
+        "Bonjour Julien,\n\nMerci d'avoir postulé pour le poste de Responsable des Ventes Secteur chez Lidl.\nNous apprécions le temps et les efforts que vous y avez déjà consacrés.\n\nLes profils des autres candidats correspondaient davantage à ce poste. Nous avons donc décidé de mettre fin à votre processus de candidature ici.",
+      ).kind,
+    ).toBe('refus')
   })
   it('un accusé de réception qui parle d’un éventuel refus ou entretien reste un accusé de réception', () => {
     const r = c('Accusé de réception', 'Nous avons bien reçu votre candidature. Si votre profil correspond, nous vous contacterons pour un entretien. Sans réponse de notre part sous 4 semaines, considérez que votre candidature n’a pas été retenue.')

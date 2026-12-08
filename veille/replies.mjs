@@ -76,6 +76,11 @@ const REFUS = [
   /(ne pouvoir|ne pouvons|ne pourrons) (pas )?(y )?(donner|reserver) (une )?suite/,
   /regret de ne (pas|pouvoir)/,
   /pas en mesure de repondre favorablement/,
+  // « Les profils des autres candidats correspondaient davantage à ce poste »
+  /(profils? des autres|autres candidat\w*|d'autres profils?)[^.]{0,60}(correspond\w*|plus proches?|mieux|davantage)/,
+  /correspond\w* davantage a (ce|ce poste|nos)/,
+  /mettre fin a (votre|ta) (processus|candidature|parcours)/,
+  /(mis|mettons) fin a (votre|ta) (processus|candidature)/,
 ]
 const CONVOC = /\b(entretien|rendez-vous|rdv|echange telephonique|echanger (avec vous )?par telephone|appel telephonique|vous rencontrer|rencontrons-nous|convocation|convie|disponibilites|creneaux?|visioconference|teams\.microsoft|meet\.google|zoom\.us|calendly|test technique|cas pratique|jury)\b/g
 const CONDITIONAL = /\b(si|s'il|s'ils|lorsque|des que|au cas ou|dans le cas ou|le cas echeant|eventuel(le)?|eventuellement|pourrait|pourrions|prochaine etape sera|sans (retour|reponse|nouvelles?)|considere[rz]?|faute de|cas contraire|n'aura)\b/

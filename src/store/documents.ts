@@ -207,7 +207,14 @@ export const useDocs = create<DocsState>()(
           for (const id of ids) trackFor[id] = { v: track, at }
           return { watch: { ...s.watch, trackFor } }
         }),
-      addManual: (i) => setState((s) => ({ watch: { ...s.watch, manual: [...(s.watch.manual ?? []).filter((x) => x.id !== i.id), i] } })),
+      // une annonce ajoutée à la main revient dans « À trier », même si elle avait été masquée ou supprimée auparavant
+      addManual: (i) =>
+        setState((s) => {
+          const marks = { ...s.watch.marks }
+          const m = marks[i.id]
+          if (m && (m.s === 'deleted' || m.s === 'hidden')) marks[i.id] = { ...m, s: 'none', at: Date.now() }
+          return { watch: { ...s.watch, marks, manual: [...(s.watch.manual ?? []).filter((x) => x.id !== i.id), i] } }
+        }),
       addReviews: (r) => setState((s) => ({ watch: { ...s.watch, reviews: { ...(s.watch.reviews ?? {}), ...r } } })),
       setExcludes: (terms) => setState((s) => ({ watch: { ...s.watch, excludes: terms, alertsAt: Date.now() } })),
       saveOffer: (o) =>

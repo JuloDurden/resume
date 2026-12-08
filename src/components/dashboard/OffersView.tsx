@@ -30,7 +30,7 @@ import { openPath } from './DocCard'
 import { useDocHover } from './DocsBrowser'
 import { CvPickModal } from './CvPick'
 import { CountUp } from '../../lib/useCountUp'
-import { FolderBoard, FolderOpen as FolderOpenView } from './Folders'
+import { FolderBoard, FolderCard, FolderOpen as FolderOpenView, tintOf } from './Folders'
 
 type Filter = 'all' | Stage
 type View = 'folders' | 'cards' | 'columns' | 'stats'
@@ -857,9 +857,8 @@ export function OffersView() {
         boardMode ? (
           <FolderBoard
             groups={(filter === 'all' ? STAGES : STAGES.filter((g) => g.id === filter)).map((g) => ({ id: g.id, title: g.title, sub: g.sub, items: shown.filter((o) => stageOf(o) === g.id) })).filter((g) => g.items.length)}
-            docsOf={docsOf}
-            nextOf={(o) => nextStep(o, docsOf(o)).text}
-            onOpen={(o, el) => setFolder({ id: o.id, el })}
+            card={(o) => <FolderCard offer={o} docs={docsOf(o)} next={nextStep(o, docsOf(o)).text} onOpen={(el) => setFolder({ id: o.id, el })} />}
+            tabOf={(o) => tintOf(o).tab}
             overlay={toolbar}
           />
         ) : (

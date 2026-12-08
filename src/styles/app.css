@@ -8605,8 +8605,10 @@ svg.filled { animation: star-pop var(--bounce-ms) var(--bounce); }
 .dash-head .sync-dot { width: 38px; height: 38px; padding: 0; justify-content: center; border-radius: 10px; }
 .dash-head .sync-dot span { display: none; }
 @media (max-width: 1000px) {
-  .dash-head { flex-wrap: wrap; }
-  .dash-head .dash-tabs { order: 3; flex-basis: 100%; margin-left: 0; }
+  /* écran étroit : les onglets restent sur la ligne, en icônes seules */
+  .dash-head .dash-tabs { justify-content: center; margin-left: 8px; }
+  .dash-head .dash-tabs .tab-label { display: none; }
+  .dash-head .brand span { display: none; }
 }
 .dash-head .dash-actions { flex-wrap: nowrap; align-items: center; }
 .dash-head .sync-dot:hover { background: var(--line-2); }
@@ -8617,3 +8619,8 @@ svg.filled { animation: star-pop var(--bounce-ms) var(--bounce); }
   .dash-head .dash-tabs { flex: none; margin-left: 0; justify-self: center; }
   .dash-head .dash-actions { justify-self: end; }
 }
+/* fiche détaillée d'une annonce ouverte depuis son dossier : seule la fenêtre est visible */
+.job-detail-host > .job-card { display: none; }
+.fd-title .new-dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; vertical-align: 2px; }
+.modal-backdrop { z-index: 110; }
+.dashboard:has(.folder-board) { max-width: none; }

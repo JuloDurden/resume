@@ -152,17 +152,17 @@ type Marks = { ok: Set<string>; ko: Set<string> } | null
 const keyOf = (w: string) => canon(stem(strip(w.replace(/[’']/g, ''))))
 
 /** Mots-clés de l'annonce croisés avec le CV de la candidature : trouvés (vert) ou manquants (orange). */
-function useMarks(offer: Offer, docs: AnyDoc[]): Marks {
+function useMarks(offer: Offer, docs: AnyDoc[], markWith?: ResumeDoc): Marks {
   return useMemo(() => {
     if (!offer.description?.trim()) return null
-    const cv = docs.find((d): d is ResumeDoc => d.kind === 'resume')
+    const cv = docs.find((d): d is ResumeDoc => d.kind === 'resume') ?? markWith
     if (!cv) return null
     const m = matchKeywords(cv ? resumeToText(cv) : '', offer.description, offer.ignored ?? [], offer.extra ?? [], { company: offer.company, location: offer.location })
     const ok = new Set<string>()
     const ko = new Set<string>()
     for (const k of m.keywords) for (const st of k.stems) (cv && k.match !== 'none' ? ok : ko).add(st)
     return { ok, ko }
-  }, [offer.description, offer.ignored, offer.extra, offer.company, offer.location, docs])
+  }, [offer.description, offer.ignored, offer.extra, offer.company, offer.location, docs, markWith])
 }
 
 function Marked({ text, marks }: { text: string; marks: Marks }) {
@@ -279,6 +279,7 @@ export function FolderOpen({
   initialPiece,
   look,
   actions,
+  markWith,
 }: {
   offer: Offer
   docs: AnyDoc[]
@@ -292,10 +293,12 @@ export function FolderOpen({
   look?: FolderLook
   /** boutons de la face du dossier (à la place de « Fiche détaillée ») */
   actions?: ReactNode
+  /** CV auquel comparer l'annonce quand le dossier n'en contient pas (page Annonces : CV de référence le plus proche) */
+  markWith?: ResumeDoc
 }) {
   const navigate = useNavigate()
   const pieces = useMemo(() => look?.pieces ?? piecesOf(offer, docs), [offer, docs, look?.pieces])
-  const marks = useMarks(offer, docs)
+  const marks = useMarks(offer, docs, markWith)
   const frontRef = useRef<HTMLDivElement>(null)
   const binRef = useRef<HTMLDivElement>(null)
   const n = pieces.length

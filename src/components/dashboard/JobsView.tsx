@@ -1602,8 +1602,14 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
     const out = matches[i.id]?.out
     const tint = out ? { tab: '#7c7c85', ink: '#f6f6f7' } : m === 'fav' ? { tab: '#c8871b', ink: '#3b2503' } : z === 'high' ? { tab: '#2f9a5a', ink: '#effcf3' } : z === 'mid' ? { tab: '#4b72b8', ink: '#f4f7ff' } : { tab: '#7c7c85', ink: '#f6f6f7' }
     const label = out ? 'Hors critères' : m === 'fav' ? 'Favori' : m === 'applied' || linkedOffer[i.id]?.sure ? 'Candidature créée' : i.contract ? (CONTRACT_LABEL[i.contract] ?? i.contract) : 'Annonce'
-    const sc = matches[i.id]?.score
+    // l'avis de Claude, quand il existe, prime sur la note calculée (comme sur les cartes)
+    const sc = reviews[i.id]?.score ?? matches[i.id]?.score
     return { label, tint, score: out ? undefined : sc, isNew: !!i.firstSeen && new Date(i.firstSeen).getTime() > lastSeen && lastSeen > 0, pieces: [{ key: 'offer', kind: 'offer', label: 'Annonce', color: '#b45309' }] }
+  }
+  // CV du profil de recherche de l'annonce, sinon le CV de référence le plus proche de l'intitulé
+  const refCvOf = (i: FeedItem) => {
+    const track = profile.tracks?.find((t) => t.id === matches[i.id]?.track?.id)
+    return (track?.cv?.reference ? track.cv : undefined) ?? bestReference(i.title, cvs.filter((d) => d.reference)) ?? track?.cv ?? profile.cv
   }
   const jobNext = (i: FeedItem) => `${ago(i.date)} · ${i.source.replace(' (alerte email)', '')}`
 
@@ -1625,8 +1631,7 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
     }
     if ((i.fullText ?? i.description ?? '').trim().length > 200 && cvs.length > 1) return setPickFor(i)
     // texte trop court pour comparer : CV du profil de recherche qui correspond le mieux, sinon le CV de référence le plus proche
-    const track = profile.tracks?.find((t) => t.id === matches[i.id]?.track?.id)
-    const cv = (track?.cv?.reference ? track.cv : undefined) ?? bestReference(i.title, cvs.filter((d) => d.reference)) ?? track?.cv ?? profile.cv
+    const cv = refCvOf(i)
     if (!cv) return toast.error('Aucun CV : créez-en un ou choisissez un CV de référence dans « Profil »')
     tailorFrom(i, cv)
   }
@@ -1903,8 +1908,9 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
 
         </>
       )}
-      {jobFolder && feed && (() => {
-        const it = feed.items.find((x) => x.id === jobFolder.id)
+      {jobFolder && (() => {
+        // annonces de la veille et annonces ajoutées à la main
+        const it = all.find((x) => x.id === jobFolder.id)
         if (!it) return null
         const m = markOf(it.id)
         return (
@@ -1914,6 +1920,7 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
             next={jobNext(it)}
             origin={jobFolder.el}
             look={jobLook(it)}
+            markWith={refCvOf(it)}
             onClose={() => setJobFolder(null)}
             onEditOffer={() => setJobDetail(it.id)}
             onDetails={() => setJobDetail(it.id)}
@@ -1941,8 +1948,8 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
           />
         )
       })()}
-      {jobDetail && feed && (() => {
-        const i = feed.items.find((x) => x.id === jobDetail)
+      {jobDetail && (() => {
+        const i = all.find((x) => x.id === jobDetail)
         if (!i) return null
         return (
           <div className="job-detail-host">

@@ -198,7 +198,15 @@ export const useDocs = create<DocsState>()(
           const texts = { ...(s.watch.texts ?? {}) }
           if (text.trim()) texts[id] = text.trim().slice(0, 7000)
           else delete texts[id]
-          return { watch: { ...s.watch, texts } }
+          // la candidature issue de cette annonce reçoit le texte collé si le sien est vide ou plus court (document Annonce du dossier)
+          const t = text.trim()
+          let offers = s.offers
+          for (const o of Object.values(s.offers)) {
+            if ((o.sourceId === id || o.jobIds?.includes(id)) && t.length > (o.description?.trim().length ?? 0)) {
+              offers = { ...offers, [o.id]: { ...o, description: t, updatedAt: Date.now() } }
+            }
+          }
+          return { watch: { ...s.watch, texts }, offers }
         }),
       setTrackFor: (ids, track) =>
         setState((s) => {

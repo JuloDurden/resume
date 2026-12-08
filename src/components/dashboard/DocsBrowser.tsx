@@ -99,7 +99,7 @@ function HoverPreview({ doc, rect }: { doc: AnyDoc; rect: DOMRect }) {
   )
 }
 
-export function DocsBrowser({ docs, left }: { docs: AnyDoc[]; left?: React.ReactNode }) {
+export function DocsBrowser({ docs, left, right }: { docs: AnyDoc[]; left?: React.ReactNode; right?: React.ReactNode }) {
   const navigate = useNavigate()
   const offers = useDocs((s) => s.offers)
   const watch = useDocs((s) => s.watch)
@@ -426,6 +426,7 @@ export function DocsBrowser({ docs, left }: { docs: AnyDoc[]; left?: React.React
             { value: 'list', label: <List size={15} />, title: 'Liste' },
           ]}
         />
+        {right}
       </div>
 
       {groups ? (

@@ -874,17 +874,52 @@ export function FolderBoard({
     setView(v)
     setTimeout(() => setGlide(false), 650)
   }
-  /** Clic sur une zone : elle vient remplir le plan. */
-  const focusZone = (el: HTMLElement) => {
-    const box = boxRef.current
-    if (!box || !view) return
-    const top = (barRef.current?.offsetHeight ?? 0) + 30
-    const w = el.offsetWidth
-    const h = el.offsetHeight
-    const z = Math.max(ZMIN, Math.min(ZMAX, (box.clientWidth - 64) / w, (box.clientHeight - top - 40) / h))
-    glideTo({ z, x: (box.clientWidth - w * z) / 2 - el.offsetLeft * z, y: top + Math.max(0, (box.clientHeight - top - 24 - h * z) / 2) - el.offsetTop * z })
+  /* ---- zone mise en avant : elle prend toute la largeur, ses dossiers se réorganisent, on fait défiler ---- */
+  const [focus, setFocus] = useState<string | null>(null)
+  const focusRef = useRef<string | null>(null)
+  focusRef.current = focus
+  const fromRect = useRef<DOMRect | null>(null)
+  const focusBox = useRef<HTMLDivElement>(null)
+  const [cols, setCols] = useState(4)
+  const moved = useRef(false)
+  const focusZone = (el: HTMLElement, id: string) => {
+    fromRect.current = el.getBoundingClientRect()
+    setFocus(id)
   }
+  const unfocus = () => {
+    if (!focusRef.current) return
+    setFocus(null)
+    requestAnimationFrame(() => fit(true))
+  }
+  useLayoutEffect(() => {
+    const box = focusBox.current
+    if (!focus || !box) return
+    const measure = () => setCols(Math.max(1, Math.floor((box.clientWidth - 128 - 56 + 30) / 280)))
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(box)
+    const sec = box.querySelector<HTMLElement>('.board-zone')
+    const a = fromRect.current
+    if (sec && a && !reduced()) {
+      const b = sec.getBoundingClientRect()
+      sec.animate(
+        [
+          { transform: `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.width / b.width})`, transformOrigin: '0 0', opacity: 0.6 },
+          { transform: 'none', transformOrigin: '0 0', opacity: 1 },
+        ],
+        { duration: 560, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+      )
+    }
+    return () => ro.disconnect()
+  }, [focus])
+  useEffect(() => {
+    if (!focus) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector('.fo-root, .modal-backdrop') && unfocus()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   const fit = useCallback((animate?: boolean) => {
     const box = boxRef.current
     const inner = innerRef.current
@@ -921,7 +956,7 @@ export function FolderBoard({
     const el = boxRef.current
     if (!el) return
     const onWheel = (e: WheelEvent) => {
-      if ((e.target as HTMLElement).closest('.board-tools, .board-bar')) return
+      if (focusRef.current || (e.target as HTMLElement).closest('.board-tools, .board-bar')) return
       e.preventDefault()
       const r = el.getBoundingClientRect()
       if (e.shiftKey) return setView((v) => (v ? { ...v, x: v.x - (e.deltaY || e.deltaX) } : v))
@@ -939,7 +974,10 @@ export function FolderBoard({
       if (!drag.moved && Math.hypot(dx, dy) > 3) drag.moved = true
       setView((v) => (v ? { ...v, x: drag.x + dx, y: drag.y + dy } : v))
     }
-    const up = () => setDrag(null)
+    const up = () => {
+      moved.current = drag.moved
+      setDrag(null)
+    }
     window.addEventListener('mousemove', move)
     window.addEventListener('mouseup', up)
     return () => {
@@ -953,12 +991,64 @@ export function FolderBoard({
     if (el) zoomAt(f, el.clientWidth / 2, el.clientHeight / 2)
   }
 
+  const zone = (g: BoardGroup, big: boolean) => {
+    const isFolded = !big && folded.has(g.id)
+    return (
+      <section
+        key={g.id}
+        className={`board-zone oz-${g.id}${isFolded ? ' folded' : ''}${big ? ' big' : ''}`}
+        onClick={(e) => {
+          if (big || moved.current) return
+          if ((e.target as HTMLElement).closest('.fd, .board-fold, .board-pile, .menu')) return
+          focusZone(e.currentTarget, g.id)
+        }}
+        title={big ? undefined : 'Afficher cette zone'}
+      >
+        <header>
+          <span className="board-zone-title">
+            <span className="zone-dot" />
+            <h3>{g.title}</h3>
+            <span className="board-count">{g.items.length}</span>
+          </span>
+          {big ? (
+            <button className="btn xs ghost" onClick={unfocus} title="Revoir toutes les candidatures (Échap)">
+              Toutes les candidatures
+            </button>
+          ) : (
+            <button className="icon-btn board-fold" onClick={() => toggleFold(g.id)} title={isFolded ? 'Déplier la zone' : 'Replier la zone'} aria-expanded={!isFolded}>
+              <ChevronDown size={16} />
+            </button>
+          )}
+        </header>
+        <p className="board-sub">{g.sub}</p>
+        {isFolded ? (
+          <button className="board-pile" onClick={() => toggleFold(g.id)} title="Déplier la zone">
+            {g.items.slice(0, 3).map((o, i) => (
+              <span key={o.id} className="pile-folder" style={{ '--i': i, '--fd-tab': tintOf(o).tab } as React.CSSProperties} />
+            ))}
+            <span className="pile-label">
+              {g.items.length} dossier{g.items.length > 1 ? 's' : ''}
+            </span>
+          </button>
+        ) : (
+          <div className="board-grid" style={{ '--cols': big ? cols : Math.min(3, Math.max(1, g.items.length)) } as React.CSSProperties}>
+            {g.items.map((o) => (
+              <FolderCard key={o.id} offer={o} docs={docsOf(o)} next={nextOf(o)} onOpen={(el) => onOpen(o, el)} />
+            ))}
+          </div>
+        )}
+      </section>
+    )
+  }
+  const focused = focus ? groups.find((g) => g.id === focus) : undefined
+
   return (
     <div
       ref={boxRef}
-      className={`folder-board${drag?.moved ? ' dragging' : ''}`}
+      className={`folder-board${drag?.moved ? ' dragging' : ''}${focused ? ' focused' : ''}`}
       onMouseDown={(e) => {
-        if (!view) return
+        moved.current = false
+        if (!view || focus) return
         if ((e.target as HTMLElement).closest('.board-bar, .board-tools, .menu')) return
         const onFolder = (e.target as HTMLElement).closest('.fd, button, a, input')
         if (e.button === 1 || (e.button === 0 && !onFolder)) {
@@ -967,47 +1057,37 @@ export function FolderBoard({
         }
       }}
       onAuxClick={(e) => e.button === 1 && e.preventDefault()}
+      onClick={(e) => {
+        // clic à côté des zones (sans avoir déplacé le plan) : on revoit toutes les candidatures
+        if (moved.current || focus) return
+        const t = e.target as HTMLElement
+        if (t.closest('.board-zone, .board-bar, .board-tools, .menu, .fd')) return
+        fit(true)
+      }}
     >
-      <div ref={innerRef} className={`board-inner${glide ? ' glide-view' : ''}`} style={view ? { transform: `translate(${view.x}px, ${view.y}px) scale(${view.z})` } : { visibility: 'hidden' }}>
-        {groups.map((g) => (
-          <section key={g.id} className={`board-zone oz-${g.id}${folded.has(g.id) ? ' folded' : ''}`}>
-            <header>
-              <button className="board-zone-title" onClick={(e) => focusZone(e.currentTarget.closest('section') as HTMLElement)} title="Cadrer cette zone">
-                <span className="zone-dot" />
-                <h3>{g.title}</h3>
-                <span className="board-count">{g.items.length}</span>
-              </button>
-              <button className="icon-btn board-fold" onClick={() => toggleFold(g.id)} title={folded.has(g.id) ? 'Déplier la zone' : 'Replier la zone'} aria-expanded={!folded.has(g.id)}>
-                <ChevronDown size={16} />
-              </button>
-            </header>
-            <p className="board-sub">{g.sub}</p>
-            {folded.has(g.id) ? (
-              <button className="board-pile" onClick={() => toggleFold(g.id)} title="Déplier la zone">
-                {g.items.slice(0, 3).map((o, i) => (
-                  <span key={o.id} className="pile-folder" style={{ '--i': i, '--fd-tab': tintOf(o).tab } as React.CSSProperties} />
-                ))}
-                <span className="pile-label">
-                  {g.items.length} dossier{g.items.length > 1 ? 's' : ''}
-                </span>
-              </button>
-            ) : (
-              <div className="board-grid" style={{ '--cols': Math.min(3, Math.max(1, g.items.length)) } as React.CSSProperties}>
-                {g.items.map((o) => (
-                  <FolderCard key={o.id} offer={o} docs={docsOf(o)} next={nextOf(o)} onOpen={(el) => onOpen(o, el)} />
-                ))}
-              </div>
-            )}
-          </section>
-        ))}
+      <div ref={innerRef} className={`board-inner${glide ? ' glide-view' : ''}`} style={focused ? { visibility: 'hidden' } : view ? { transform: `translate(${view.x}px, ${view.y}px) scale(${view.z})` } : { visibility: 'hidden' }}>
+        {groups.map((g) => zone(g, false))}
       </div>
+      {focused && (
+        <div
+          className="board-focus"
+          ref={focusBox}
+          style={{ paddingTop: (barRef.current?.offsetHeight ?? 0) + 30 }}
+          onClick={(e) => {
+            // clic dans la marge autour de la zone : retour à toutes les candidatures
+            if (!(e.target as HTMLElement).closest('.board-zone')) unfocus()
+          }}
+        >
+          {zone(focused, true)}
+        </div>
+      )}
       {!groups.length && <p className="board-empty">Aucune candidature pour cette recherche.</p>}
       {overlay && (
         <div className="board-bar" ref={barRef}>
           {overlay}
         </div>
       )}
-      <div className="board-tools">
+      <div className={`board-tools${focused ? ' hide-zoom' : ''}`}>
         <button className="icon-btn" onClick={() => step(1 / 1.2)} title="Dézoomer (molette)" aria-label="Dézoomer">
           −
         </button>
@@ -1015,7 +1095,7 @@ export function FolderBoard({
         <button className="icon-btn" onClick={() => step(1.2)} title="Zoomer (molette)" aria-label="Zoomer">
           +
         </button>
-        <button className="btn xs ghost" onClick={() => fit(true)} title="Tout afficher. Molette : zoom ; glisser sur le fond ou clic molette : se déplacer">
+        <button className="btn xs ghost" onClick={() => (focused ? unfocus() : fit(true))} title="Tout afficher. Molette : zoom ; glisser sur le fond ou clic molette : se déplacer">
           Tout afficher
         </button>
       </div>

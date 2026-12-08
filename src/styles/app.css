@@ -8564,3 +8564,31 @@ svg.filled { animation: star-pop var(--bounce-ms) var(--bounce); }
 .editor.leave-soft .preview-toolbar { opacity: 0; transition: opacity 0.2s; }
 @keyframes chrome-down { from { opacity: 0; transform: translateY(-14px); } }
 @keyframes chrome-up { from { opacity: 0; translate: 0 22px; } }
+/* recherche repliée en bouton */
+.xsearch { position: relative; display: flex; align-items: center; width: 38px; height: 38px; transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
+.xsearch.open { width: 260px; }
+.xsearch-btn { position: absolute; left: 0; top: 0; width: 38px; height: 38px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); z-index: 1; transition: opacity 0.2s; }
+.xsearch.open .xsearch-btn { opacity: 0; pointer-events: none; }
+.xsearch-input { width: 100%; height: 38px; padding-left: 14px; border-radius: 999px; opacity: 0; transition: opacity 0.25s 0.05s; }
+.xsearch.open .xsearch-input { opacity: 1; }
+.xsearch:not(.open) .xsearch-input { pointer-events: none; }
+.board-bar .xsearch-btn, .board-bar .xsearch-input { box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18); background: var(--panel); }
+/* zone mise en avant */
+.board-zone:not(.big) { cursor: zoom-in; }
+.board-zone:not(.big) .fd, .board-zone:not(.big) .board-pile { cursor: pointer; }
+.board-zone-title { cursor: inherit; }
+.board-zone:not(.big):hover { border-color: var(--line-strong, rgba(127, 127, 127, 0.35)); }
+.folder-board.focused { cursor: zoom-out; }
+.board-focus {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
+  padding: 0 64px 48px;
+  cursor: zoom-out;
+  animation: fade-in 0.3s ease-out both;
+}
+.board-zone.big { cursor: default; width: 100%; box-sizing: border-box; }
+.board-zone.big .board-grid { grid-template-columns: repeat(var(--cols, 4), minmax(250px, 1fr)); }
+.board-tools.hide-zoom > .icon-btn, .board-tools.hide-zoom > span { display: none; }

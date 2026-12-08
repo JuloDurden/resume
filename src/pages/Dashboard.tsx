@@ -317,37 +317,7 @@ export default function Dashboard() {
           <button className="icon-btn" onClick={() => setSettings('ui')} title="Réglages" aria-label="Réglages">
             <Settings size={18} />
           </button>
-          <Menu
-            align="right"
-            trigger={(t) => (
-              <button className="btn primary" onClick={t}>
-                <Plus size={16} /> Nouveau <ChevronDown size={14} />
-              </button>
-            )}
-          >
-            {(close) => (
-              <>
-                <MenuItem
-                  icon={<FilePlus2 size={15} />}
-                  onClick={() => {
-                    close()
-                    setModal('resume')
-                  }}
-                >
-                  CV…
-                </MenuItem>
-                <MenuItem
-                  icon={<FileSignature size={15} />}
-                  onClick={() => {
-                    close()
-                    setModal('letter')
-                  }}
-                >
-                  Lettre de motivation…
-                </MenuItem>
-              </>
-            )}
-          </Menu>
+
         </div>
         <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => e.target.files?.[0] && onImport(e.target.files[0]).finally(() => (e.target.value = ''))} />
       </header>
@@ -428,6 +398,39 @@ export default function Dashboard() {
       ) : (
         <DocsBrowser
           docs={shown}
+          right={
+          <Menu
+                align="right"
+                trigger={(t) => (
+                  <button className="btn primary" onClick={t}>
+                    <Plus size={16} /> Nouveau <ChevronDown size={14} />
+                  </button>
+                )}
+              >
+                {(close) => (
+                  <>
+                    <MenuItem
+                      icon={<FilePlus2 size={15} />}
+                      onClick={() => {
+                        close()
+                        setModal('resume')
+                      }}
+                    >
+                      CV…
+                    </MenuItem>
+                    <MenuItem
+                      icon={<FileSignature size={15} />}
+                      onClick={() => {
+                        close()
+                        setModal('letter')
+                      }}
+                    >
+                      Lettre de motivation…
+                    </MenuItem>
+                  </>
+                )}
+              </Menu>
+          }
           left={
             <Segmented
               value={filter}

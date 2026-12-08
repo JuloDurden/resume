@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, Layers, PanelTopOpen, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Layers, PanelTopOpen, Trash2, X } from 'lucide-react'
 import type { AnyDoc, Offer } from '../../types'
 import { useDocs } from '../../store/documents'
 import { JOB_STATUS } from '../../lib/offers'
@@ -9,6 +9,12 @@ import { payOf } from '../../lib/pay'
 import { commuteOf } from '../../lib/commute'
 import { reduced, SPRING, SOFT } from '../../lib/motion'
 import { DocThumb } from '../DocThumb'
+import { AnyDocView } from '../../render/DocumentView'
+import { PAGE_SIZES } from '../../render/Paginator'
+import { canon, matchKeywords, stem, strip } from '../../lib/ats'
+import { resumeToText } from '../../lib/export'
+import type { ResumeDoc } from '../../types'
+import { confirmAction, toast } from '../ui'
 import { OfferLogo } from '../editor/AtsPanel'
 import { Timeline } from './MetroTimeline'
 import { PayInline, useFuel } from './PayTools'
@@ -110,41 +116,117 @@ export function FolderCard({ offer, docs, next, onOpen, hidden }: { offer: Offer
 
 /* ---------- Papier : annonce et échanges, au format A4 ---------- */
 
-function Paper({ offer, kind, width }: { offer: Offer; kind: 'offer' | 'mail'; width: number }) {
+type Marks = { ok: Set<string>; ko: Set<string> } | null
+const keyOf = (w: string) => canon(stem(strip(w.replace(/[’']/g, ''))))
+
+/** Mots-clés de l'annonce croisés avec le CV de la candidature : trouvés (vert) ou manquants (orange). */
+function useMarks(offer: Offer, docs: AnyDoc[]): Marks {
+  return useMemo(() => {
+    if (!offer.description?.trim()) return null
+    const cv = docs.find((d): d is ResumeDoc => d.kind === 'resume')
+    const m = matchKeywords(cv ? resumeToText(cv) : '', offer.description, offer.ignored ?? [], offer.extra ?? [], { company: offer.company, location: offer.location })
+    const ok = new Set<string>()
+    const ko = new Set<string>()
+    for (const k of m.keywords) for (const st of k.stems) (cv && k.match !== 'none' ? ok : ko).add(st)
+    return { ok, ko }
+  }, [offer.description, offer.ignored, offer.extra, offer.company, offer.location, docs])
+}
+
+function Marked({ text, marks }: { text: string; marks: Marks }) {
+  if (!marks) return <>{text}</>
+  const out: ReactNode[] = []
+  const re = /[\p{L}\p{N}][\p{L}\p{N}+#'’-]*/gu
+  let last = 0
+  for (const m of text.matchAll(re)) {
+    const k = keyOf(m[0])
+    const cls = marks.ok.has(k) ? 'hl-ok' : marks.ko.has(k) ? 'hl-ko' : ''
+    if (!cls) continue
+    out.push(text.slice(last, m.index), <mark key={m.index} className={cls}>{m[0]}</mark>)
+    last = m.index! + m[0].length
+  }
+  out.push(text.slice(last))
+  return <>{out}</>
+}
+
+/** Découpe le texte de l'annonce en pages A4 (estimation par lignes). */
+function pagesOf(text: string): string[] {
+  const paras = text.trim().split(/\n/)
+  const pages: string[][] = [[]]
+  let budget = 30
+  for (const p of paras) {
+    const lines = Math.max(1, Math.ceil(p.length / 86))
+    if (lines > budget && pages[pages.length - 1].length) {
+      pages.push([])
+      budget = 40
+    }
+    pages[pages.length - 1].push(p)
+    budget -= lines
+  }
+  return pages.map((p) => p.join('\n'))
+}
+
+function Paper({ offer, kind, width, marks, all }: { offer: Offer; kind: 'offer' | 'mail'; width: number; marks?: Marks; all?: boolean }) {
   const k = width / 794
+  const text = offer.description?.trim() || "Le texte de l'annonce n'a pas été enregistré. Cliquez pour le compléter."
+  const pages = kind === 'offer' ? pagesOf(text) : ['']
+  const shown = all ? pages : pages.slice(0, 1)
   return (
-    <div className="paper-box" style={{ width, height: width * A4 }}>
-      <div className="paper" style={{ transform: `scale(${k})` }}>
-        {kind === 'offer' ? (
-          <>
-            <div className="paper-kicker">{offer.spontaneous ? 'Candidature spontanée' : 'Annonce'}</div>
-            <h1>{offer.title || 'Sans titre'}</h1>
-            <p className="paper-sub">
-              {[offer.company, offer.location, offer.contract].filter(Boolean).join(' · ')}
-            </p>
-            <p className="paper-pay">
-              <Pay offer={offer} />
-              {offer.salary ? <span className="paper-raw"> ({offer.salary})</span> : null}
-            </p>
-            {offer.url && <p className="paper-url">{offer.url}</p>}
-            <div className="paper-text">{offer.description?.trim() || "Le texte de l'annonce n'a pas été enregistré. Cliquez pour le compléter."}</div>
-          </>
-        ) : (
-          <>
-            <div className="paper-kicker">Échanges</div>
-            <h1>{offer.company ?? offer.title}</h1>
-            <p className="paper-sub">Envoi, accusés de réception, réponses et relances</p>
-            <Timeline offer={offer} />
-          </>
-        )}
-      </div>
+    <div className="paper-stack" style={{ width }}>
+      {shown.map((pg, i) => (
+        <div key={i} className="paper-box" style={{ width, height: width * A4 }}>
+          <div className="paper" style={{ transform: `scale(${k})` }}>
+            {kind === 'offer' ? (
+              <>
+                {i === 0 && (
+                  <>
+                    <div className="paper-kicker">{offer.spontaneous ? 'Candidature spontanée' : 'Annonce'}</div>
+                    <h1>{offer.title || 'Sans titre'}</h1>
+                    <p className="paper-sub">{[offer.company, offer.location, offer.contract].filter(Boolean).join(' · ')}</p>
+                    <p className="paper-pay">
+                      <Pay offer={offer} />
+                      {offer.salary ? <span className="paper-raw"> ({offer.salary})</span> : null}
+                    </p>
+                    {offer.url && <p className="paper-url">{offer.url}</p>}
+                    {marks && all && (
+                      <p className="paper-legend">
+                        <mark className="hl-ok">dans ton CV</mark> <mark className="hl-ko">absent de ton CV</mark>
+                      </p>
+                    )}
+                  </>
+                )}
+                <div className={`paper-text${i ? ' cont' : ''}`}>
+                  <Marked text={pg} marks={all ? marks ?? null : null} />
+                </div>
+                {pages.length > 1 && <span className="paper-folio">{i + 1} / {pages.length}</span>}
+              </>
+            ) : (
+              <>
+                <div className="paper-kicker">Échanges</div>
+                <h1>{offer.company ?? offer.title}</h1>
+                <p className="paper-sub">Envoi, accusés de réception, réponses et relances</p>
+                <Timeline offer={offer} />
+              </>
+            )}
+          </div>
+        </div>
+      ))}
     </div>
   )
 }
 
-function PieceContent({ piece, offer, width }: { piece: Piece; offer: Offer; width: number }) {
-  if (piece.doc) return <DocThumb doc={piece.doc} width={width} />
-  return <Paper offer={offer} kind={piece.kind === 'mail' ? 'mail' : 'offer'} width={width} />
+/** Document complet, toutes ses pages, pour l'aperçu. */
+function FullDoc({ doc, width }: { doc: AnyDoc; width: number }) {
+  const size = PAGE_SIZES[doc.style.pageFormat] ?? PAGE_SIZES.A4
+  return (
+    <div className="fo-fulldoc" style={{ zoom: width / size.w }}>
+      <AnyDocView doc={doc} />
+    </div>
+  )
+}
+
+function PieceContent({ piece, offer, width, full, marks }: { piece: Piece; offer: Offer; width: number; full?: boolean; marks?: Marks }) {
+  if (piece.doc) return full ? <FullDoc doc={piece.doc} width={width} /> : <DocThumb doc={piece.doc} width={width} />
+  return <Paper offer={offer} kind={piece.kind === 'mail' ? 'mail' : 'offer'} width={width} marks={marks} all={full} />
 }
 
 /* ---------- Le dossier ouvert ---------- */
@@ -157,10 +239,11 @@ export function FolderOpen({
   offer,
   docs,
   next,
-  origin,
+  origin: origin0,
   onClose,
   onEditOffer,
   onDetails,
+  initialPiece,
 }: {
   offer: Offer
   docs: AnyDoc[]
@@ -169,9 +252,14 @@ export function FolderOpen({
   onClose: () => void
   onEditOffer: () => void
   onDetails: () => void
+  /** retour de l'éditeur : rouvrir directement l'aperçu de cette pièce */
+  initialPiece?: string
 }) {
   const navigate = useNavigate()
   const pieces = useMemo(() => piecesOf(offer, docs), [offer, docs])
+  const marks = useMarks(offer, docs)
+  const frontRef = useRef<HTMLDivElement>(null)
+  const binRef = useRef<HTMLDivElement>(null)
   const n = pieces.length
   const t = tintOf(offer)
   const best = useBestScore(offer, docs)
@@ -190,30 +278,56 @@ export function FolderOpen({
   const pvRef = useRef<HTMLDivElement>(null)
   const [exploded, setExploded] = useState(false)
   const [fan, setFan] = useState<{ x: number; y: number; r: number; s: number }[]>([])
-  const [pv, setPv] = useState<number | null>(null)
-  const [away, setAway] = useState<number | null>(null) // pièce sortie du dossier
+  const start = initialPiece ? pieces.findIndex((p) => p.key === initialPiece) : -1
+  const [pv, setPv] = useState<number | null>(start >= 0 ? start : null)
+  const [away, setAway] = useState<number | null>(start >= 0 ? start : null) // pièce sortie du dossier
+  const [trashing, setTrashing] = useState(false)
   const [leaving, setLeaving] = useState<{ i: number; dir: number; k: number } | null>(null)
   const closing = useRef(false)
   const busy = useRef(false)
 
   // ouverture : la chemise vient de la grille, les pièces remontent l'une après l'autre
+  const origin = origin0
   useLayoutEffect(() => {
     document.body.style.overflow = 'hidden'
     const f = folderRef.current
-    if (f && origin && !reduced()) {
+    if (f && !reduced() && start >= 0) {
+      // retour de l'éditeur : le dossier est déjà ouvert, la pièce en aperçu
+      backdropRef.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' })
+      f.animate([{ opacity: 0, transform: 'translateY(30px)' }, { opacity: 1, transform: 'none' }], { duration: 380, easing: SOFT.ease })
+    } else if (f && origin && !reduced()) {
       const a = origin.getBoundingClientRect()
       const b = f.getBoundingClientRect()
       origin.style.visibility = 'hidden'
+      // le carton se soulève (léger basculement en profondeur) et vient au centre
       f.animate(
         [
           { transform: `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.width / b.width}, ${a.height / b.height})`, transformOrigin: '0 0' },
+          { offset: 0.45, transform: `translate(${(a.left - b.left) * 0.35}px, ${(a.top - b.top) * 0.35 - 30}px) scale(${0.65 + (a.width / b.width) * 0.35}) perspective(1600px) rotateX(9deg)`, transformOrigin: '0 0' },
           { transform: 'none', transformOrigin: '0 0' },
         ],
-        { duration: SPRING.ms + 80, easing: SPRING.ease },
+        { duration: 760, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+      )
+      // le rabat s'ouvre comme une charnière, avec un léger rebond du carton
+      frontRef.current?.animate(
+        [
+          { transform: 'perspective(1200px) rotateX(0deg)' },
+          { offset: 0.55, transform: 'perspective(1200px) rotateX(-16deg)' },
+          { offset: 0.8, transform: 'perspective(1200px) rotateX(-4deg)' },
+          { transform: 'perspective(1200px) rotateX(-7deg)' },
+        ],
+        { duration: 900, delay: 120, easing: 'cubic-bezier(0.3, 0.7, 0.3, 1)', fill: 'backwards' },
       )
       backdropRef.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' })
       pieceRefs.current.forEach((el, i) =>
-        el?.animate([{ transform: `translateY(${LH * 0.75}px)` }, { transform: 'none' }], { duration: SOFT.ms, easing: SOFT.ease, delay: 140 + (n - 1 - i) * 60, fill: 'backwards' }),
+        el?.animate(
+          [
+            { transform: `translateY(${LH * 0.75}px) perspective(1000px) rotateX(-14deg)` },
+            { offset: 0.7, transform: 'translateY(-10px) perspective(1000px) rotateX(3deg)' },
+            { transform: 'none' },
+          ],
+          { duration: 820, easing: 'cubic-bezier(0.25, 1, 0.4, 1)', delay: 220 + i * 70, fill: 'backwards' },
+        ),
       )
     }
     return () => {
@@ -226,6 +340,7 @@ export function FolderOpen({
     if (closing.current) return
     closing.current = true
     const f = folderRef.current
+    const origin = origin0 ?? document.querySelector<HTMLElement>(`.fd[data-offer="${CSS.escape(offer.id)}"]`)
     const done = () => {
       if (origin) {
         origin.style.visibility = ''
@@ -240,7 +355,7 @@ export function FolderOpen({
     const b = f.getBoundingClientRect()
     const to = r && r.width ? `translate(${r.left - b.left}px, ${r.top - b.top}px) scale(${r.width / b.width}, ${r.height / b.height})` : 'translateY(40px) scale(0.92)'
     f.animate([{ transform: 'none', transformOrigin: '0 0', opacity: 1 }, { transform: to, transformOrigin: '0 0', opacity: r ? 1 : 0 }], { duration: 360, delay: 120, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'forwards' }).finished.then(done, done)
-  }, [origin, onClose, LH])
+  }, [origin0, onClose, LH, offer.id])
 
   /* ---- vue éclatée : toutes les pièces debout, en éventail au-dessus du dossier ---- */
   const explode = (on: boolean) => {
@@ -280,10 +395,12 @@ export function FolderOpen({
     }
     const s = a.width / b.height // couchée : sa largeur à l'écran est la hauteur de la page
     const lift = a.height * 0.62
+    // la feuille est tirée par le haut : elle fléchit (bascule en profondeur) en sortant, puis se détend à plat
     return [
-      { transform: `translate(${dx}px, ${dy}px) rotate(-90deg) scale(${s})`, easing: 'cubic-bezier(0.35, 0, 0.25, 1)' },
-      { offset: 0.3, transform: `translate(${dx}px, ${dy - lift}px) rotate(-90deg) scale(${s * 1.03})`, easing: 'cubic-bezier(0.3, 0.6, 0.2, 1)' },
-      { offset: 0.78, transform: 'translate(0, -10px) rotate(1.4deg) scale(1.015)', easing: 'cubic-bezier(0.4, 0, 0.3, 1)' },
+      { transform: `translate(${dx}px, ${dy}px) perspective(1400px) rotate(-90deg) scale(${s}) rotateY(0deg)`, easing: 'cubic-bezier(0.4, 0, 0.3, 1)' },
+      { offset: 0.28, transform: `translate(${dx}px, ${dy - lift}px) perspective(1400px) rotate(-90deg) scale(${s * 1.03}) rotateY(-16deg)`, easing: 'cubic-bezier(0.3, 0.5, 0.3, 1)' },
+      { offset: 0.6, transform: `translate(${dx * 0.25}px, ${dy * 0.2 - 40}px) perspective(1400px) rotate(-22deg) scale(0.86) rotateY(-8deg) rotateX(6deg)`, easing: 'cubic-bezier(0.3, 0.6, 0.3, 1)' },
+      { offset: 0.84, transform: 'translate(0, -8px) perspective(1400px) rotate(1.2deg) scale(1.012) rotateX(-2deg)', easing: 'cubic-bezier(0.35, 0, 0.3, 1)' },
       { transform: 'none' },
     ]
   }
@@ -294,12 +411,18 @@ export function FolderOpen({
   }
   useLayoutEffect(() => {
     if (pv === null || leaving || !pvRef.current || reduced()) return
+    if (start >= 0 && pv === start && !pvRef.current.dataset.flown) {
+      // retour de l'éditeur : l'aperçu réapparaît sans quitter le dossier
+      pvRef.current.dataset.flown = String(pv)
+      pvRef.current.animate([{ opacity: 0, transform: 'scale(0.96)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: SOFT.ease })
+      return
+    }
     if (pvRef.current.dataset.flown === String(pv)) return
     pvRef.current.dataset.flown = String(pv)
     const kf = flight(pv)
     if (!kf) return
     busy.current = true
-    pvRef.current.animate(kf as Keyframe[], { duration: exploded ? 620 : 860 }).finished.finally(() => (busy.current = false))
+    pvRef.current.animate(kf as Keyframe[], { duration: exploded ? 680 : 1050 }).finished.finally(() => (busy.current = false))
   }, [pv]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const unpreview = () => {
@@ -315,7 +438,7 @@ export function FolderOpen({
     const kf = el && !reduced() ? flight(i) : null
     if (!el || !kf) return done()
     busy.current = true
-    const anim = el.animate(kf as Keyframe[], { duration: exploded ? 520 : 680, fill: 'both' })
+    const anim = el.animate(kf as Keyframe[], { duration: exploded ? 560 : 820, fill: 'both' })
     anim.reverse()
     anim.finished.then(done, done).finally(() => (busy.current = false))
   }
@@ -341,8 +464,63 @@ export function FolderOpen({
     )
   }, [leaving?.k]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  /* ---- jeter un document : il se froisse, se met en boule et part à la corbeille ---- */
+  const trash = (p: Piece) => {
+    if (!p.doc || busy.current || trashing) return
+    if (!confirmAction(`Jeter « ${p.doc.name} » ? Le document est supprimé définitivement.`)) return
+    const el = pvRef.current
+    const bin = binRef.current
+    const finish = () => {
+      useDocs.getState().remove(p.doc!.id)
+      toast.ok(`« ${p.doc!.name} » est à la corbeille`)
+      setTrashing(false)
+      setPv(null)
+      setAway(null)
+    }
+    setTrashing(true)
+    if (!el || !bin || reduced()) return finish()
+    busy.current = true
+    const a = el.getBoundingClientRect()
+    const b = bin.getBoundingClientRect()
+    const bx = b.left + b.width / 2 - (a.left + a.width / 2)
+    const by = b.top + b.height / 2 - (a.top + a.height / 2)
+    const sheet = 'polygon(0% 0%, 25% 0%, 50% 0%, 75% 0%, 100% 0%, 100% 25%, 100% 50%, 100% 75%, 100% 100%, 75% 100%, 50% 100%, 25% 100%, 0% 100%, 0% 75%, 0% 50%, 0% 25%)'
+    const crumpled = 'polygon(8% 14%, 30% 4%, 52% 12%, 72% 2%, 94% 16%, 86% 34%, 98% 54%, 88% 72%, 92% 92%, 70% 86%, 50% 98%, 28% 88%, 6% 94%, 14% 72%, 2% 50%, 12% 30%)'
+    const ball = 'polygon(30% 6%, 46% 2%, 62% 6%, 78% 12%, 92% 28%, 96% 46%, 94% 62%, 86% 80%, 70% 92%, 52% 98%, 34% 94%, 18% 86%, 6% 70%, 2% 52%, 6% 34%, 16% 18%)'
+    el.querySelector('.fo-crinkle')?.animate([{ opacity: 0 }, { opacity: 0.9, offset: 0.45 }, { opacity: 1 }], { duration: 1500, fill: 'forwards' })
+    bin.animate([{ opacity: 0, transform: 'translateY(30px) scale(0.8)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: SPRING.ease, fill: 'forwards' })
+    bin.querySelector('.fo-bin-lid')?.animate(
+      [{ transform: 'rotate(0)' }, { transform: 'rotate(-38deg)', offset: 0.25 }, { transform: 'rotate(-38deg)', offset: 0.82 }, { transform: 'rotate(0)' }],
+      { duration: 1700, easing: 'ease-in-out' },
+    )
+    el.animate(
+      [
+        { transform: 'none', clipPath: sheet, filter: 'brightness(1)' },
+        { offset: 0.16, transform: 'scale(0.94) rotate(-2deg) skew(3deg, -2deg)', clipPath: sheet },
+        { offset: 0.32, transform: 'scale(0.7) rotate(6deg) skew(-7deg, 4deg)', clipPath: crumpled, filter: 'brightness(0.92)' },
+        { offset: 0.46, transform: 'scale(0.36) rotate(-24deg) skew(5deg, -3deg)', clipPath: ball, filter: 'brightness(0.85)' },
+        { offset: 0.56, transform: 'scale(0.22) rotate(40deg)', clipPath: ball },
+        { offset: 0.78, transform: `translate(${bx * 0.55}px, ${by * 0.55 - 220}px) scale(0.16) rotate(260deg)`, clipPath: ball, easing: 'cubic-bezier(0.5, 0, 0.8, 0.6)' },
+        { transform: `translate(${bx}px, ${by}px) scale(0.07) rotate(420deg)`, clipPath: ball, filter: 'brightness(0.8)', opacity: 0.9 },
+      ],
+      { duration: 1550, easing: 'cubic-bezier(0.4, 0, 0.3, 1)', fill: 'forwards' },
+    ).finished.then(() => {
+      bin.animate([{ transform: 'none' }, { transform: 'translateY(4px) scale(1.06, 0.94)' }, { transform: 'none' }, { opacity: 0 }], { duration: 650, easing: 'ease-out', fill: 'forwards' })
+      busy.current = false
+      setTimeout(finish, 250)
+    })
+  }
+
   const edit = (p: Piece) => {
-    if (p.doc) navigate(openPath(p.doc))
+    if (p.doc) {
+      // au retour de l'éditeur, on retrouve le dossier ouvert sur cet aperçu
+      try {
+        sessionStorage.setItem('resume-folder-return', JSON.stringify({ offer: offer.id, piece: p.key }))
+      } catch {
+        /* ignore */
+      }
+      navigate(openPath(p.doc))
+    }
     else if (p.kind === 'offer') onEditOffer()
     else onDetails()
   }
@@ -407,7 +585,7 @@ export function FolderOpen({
             )
           })}
         </div>
-        <div className="fo-front" style={{ height: FRONT }}>
+        <div className="fo-front" ref={frontRef} style={{ height: FRONT }}>
           <div className="fd-top">
             <span className="fd-status">{JOB_STATUS[offer.status ?? 'todo']}</span>
             {best !== undefined && <span className="fd-score big">{best}</span>}
@@ -434,12 +612,24 @@ export function FolderOpen({
           <button className="fo-arrow left" onClick={() => go(-1)} aria-label="Pièce précédente" title="Pièce précédente (←)">
             <ChevronLeft size={24} />
           </button>
-          {leaving && <Leaving key={leaving.k} dir={leaving.dir} onDone={() => setLeaving(null)}>
-            <PieceContent piece={pieces[leaving.i]} offer={offer} width={PW} />
+          {leaving && pieces[leaving.i] && <Leaving key={leaving.k} dir={leaving.dir} onDone={() => setLeaving(null)} w={PW} h={PH}>
+            <PieceContent piece={pieces[leaving.i]} offer={offer} width={PW} full marks={marks} />
           </Leaving>}
-          <div ref={pvRef} key="pv" className="fo-pv" style={{ width: PW, height: PH }} onClick={() => edit(cur)} role="button" tabIndex={0} aria-label={`Modifier : ${cur.label}`}>
-            <PieceContent piece={cur} offer={offer} width={PW} />
-            <span className="fo-edit">{cur.doc ? 'Ouvrir dans l’éditeur' : cur.kind === 'offer' ? "Modifier l'annonce" : 'Voir la fiche détaillée'}</span>
+          <div ref={pvRef} key="pv" className="fo-pv" style={{ width: PW, height: PH }} onClick={() => !trashing && edit(cur)} role="button" tabIndex={0} aria-label={`Modifier : ${cur.label}`}>
+            <div className="fo-pv-scroll">
+              <PieceContent piece={cur} offer={offer} width={PW} full marks={marks} />
+            </div>
+            <span className="fo-crinkle" />
+            {!trashing && <span className="fo-edit">{cur.doc ? 'Ouvrir dans l’éditeur' : cur.kind === 'offer' ? "Modifier l'annonce" : 'Voir la fiche détaillée'}</span>}
+          </div>
+          {cur.doc && !trashing && (
+            <button className="fo-trash" onClick={() => trash(cur)} title="Jeter ce document" aria-label="Jeter ce document">
+              <Trash2 size={17} />
+            </button>
+          )}
+          <div className="fo-bin" ref={binRef} aria-hidden="true">
+            <span className="fo-bin-lid" />
+            <span className="fo-bin-body" />
           </div>
           <button className="fo-arrow right" onClick={() => go(1)} aria-label="Pièce suivante" title="Pièce suivante (→)">
             <ChevronRight size={24} />
@@ -457,7 +647,7 @@ export function FolderOpen({
 const BOUNCE_MS = 520
 
 /** Pièce qui s'en va de côté quand on feuillette. */
-function Leaving({ dir, onDone, children }: { dir: number; onDone: () => void; children: ReactNode }) {
+function Leaving({ dir, onDone, children, w, h }: { dir: number; onDone: () => void; children: ReactNode; w: number; h: number }) {
   const ref = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const el = ref.current
@@ -471,8 +661,8 @@ function Leaving({ dir, onDone, children }: { dir: number; onDone: () => void; c
     ).finished.then(onDone, onDone)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div ref={ref} className="fo-pv leaving">
-      {children}
+    <div ref={ref} className="fo-pv leaving" style={{ width: w, height: h }}>
+      <div className="fo-pv-scroll">{children}</div>
     </div>
   )
 }

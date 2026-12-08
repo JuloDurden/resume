@@ -706,7 +706,16 @@ export function OffersView() {
   const [q, setQ] = useState('')
   const [openId, setOpenId] = useState<string | null>(null)
   const [doneOpen, setDoneOpen] = useState(false)
-  const [folder, setFolder] = useState<{ id: string; el: HTMLElement } | null>(null)
+  // retour de l'éditeur : le dossier se rouvre sur l'aperçu de la pièce modifiée
+  const [folder, setFolder] = useState<{ id: string; el: HTMLElement | null; piece?: string } | null>(() => {
+    try {
+      const r = JSON.parse(sessionStorage.getItem('resume-folder-return') ?? 'null') as { offer: string; piece: string } | null
+      sessionStorage.removeItem('resume-folder-return')
+      return r ? { id: r.offer, el: null, piece: r.piece } : null
+    } catch {
+      return null
+    }
+  })
   const [details, setDetails] = useState<string | null>(null)
   // candidature ouverte depuis une autre vue (carte des entreprises)
   useEffect(() => {
@@ -943,6 +952,7 @@ export function OffersView() {
           docs={docsOf(offersMap[folder.id])}
           next={nextStep(offersMap[folder.id], docsOf(offersMap[folder.id])).text}
           origin={folder.el}
+          initialPiece={folder.piece}
           onClose={() => setFolder(null)}
           onEditOffer={() => setEditing(folder.id)}
           onDetails={() => {

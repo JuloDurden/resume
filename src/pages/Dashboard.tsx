@@ -277,13 +277,30 @@ export default function Dashboard() {
           <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" width={30} height={30} />
           <span>Resume</span>
         </div>
+        <div className="dash-tabs">
+          <button className={view === 'docs' ? 'on' : ''} onClick={() => setView('docs')}>
+            <Files size={16} /> Documents
+          </button>
+          <button className={view === 'offers' ? 'on' : ''} onClick={() => setView('offers')}>
+            <Briefcase size={16} /> Candidatures <em>{offersCount}</em>
+          </button>
+          <button className={view === 'jobs' ? 'on' : ''} onClick={() => setView('jobs')}>
+            <BellRing size={16} /> Annonces {newJobs > 0 && view !== 'jobs' && <em className="badge-new">{newJobs}</em>}
+          </button>
+          <button className={view === 'metiers' ? 'on' : ''} onClick={() => setView('metiers')}>
+            <Radar size={16} /> Métiers {pendingSkills > 0 && view !== 'metiers' && <em className="badge-new">{pendingSkills}</em>}
+          </button>
+          <button className={view === 'sites' ? 'on' : ''} onClick={() => setView('sites')}>
+            <Globe size={16} /> Sites et entreprises
+          </button>
+        </div>
         <div className="dash-actions">
           {!slug && <MailBell />}
           <Menu
             align="right"
             trigger={(t) => (
-              <button className="btn" onClick={t}>
-                <Wrench size={15} /> Outils <ChevronDown size={14} />
+              <button className="icon-btn" onClick={t} title="Outils : salaire brut / net, trajet domicile-travail" aria-label="Outils">
+                <Wrench size={18} />
               </button>
             )}
           >
@@ -336,23 +353,6 @@ export default function Dashboard() {
         </div>
       )}
 
-      <div className="dash-tabs">
-        <button className={view === 'docs' ? 'on' : ''} onClick={() => setView('docs')}>
-          <Files size={16} /> Documents
-        </button>
-        <button className={view === 'offers' ? 'on' : ''} onClick={() => setView('offers')}>
-          <Briefcase size={16} /> Candidatures <em>{offersCount}</em>
-        </button>
-        <button className={view === 'jobs' ? 'on' : ''} onClick={() => setView('jobs')}>
-          <BellRing size={16} /> Annonces {newJobs > 0 && view !== 'jobs' && <em className="badge-new">{newJobs}</em>}
-        </button>
-        <button className={view === 'metiers' ? 'on' : ''} onClick={() => setView('metiers')}>
-          <Radar size={16} /> Métiers {pendingSkills > 0 && view !== 'metiers' && <em className="badge-new">{pendingSkills}</em>}
-        </button>
-        <button className={view === 'sites' ? 'on' : ''} onClick={() => setView('sites')}>
-          <Globe size={16} /> Sites et entreprises
-        </button>
-      </div>
 
       {view === 'sites' ? (
         <SitesView />

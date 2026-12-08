@@ -886,10 +886,46 @@ export function FolderBoard({
     fromRect.current = el.getBoundingClientRect()
     setFocus(id)
   }
+  // retour à toutes les candidatures : la zone rapetisse jusqu'à sa place dans le plan, les autres zones réapparaissent autour
+  const [exiting, setExiting] = useState<string | null>(null)
   const unfocus = () => {
-    if (!focusRef.current) return
-    setFocus(null)
-    requestAnimationFrame(() => fit(true))
+    const id = focusRef.current
+    if (!id || exiting) return
+    const box = boxRef.current
+    const inner = innerRef.current
+    const big = focusBox.current?.querySelector<HTMLElement>('.board-zone')
+    const v = fitView()
+    const done = () => {
+      setFocus(null)
+      setExiting(null)
+    }
+    if (!box || !inner || !big || !v || reduced()) {
+      if (v) setView(v)
+      return done()
+    }
+    setView(v)
+    setExiting(id)
+    requestAnimationFrame(() => {
+      const sec = inner.querySelector<HTMLElement>(`.board-zone[data-zone="${id}"]`)
+      const a = big.getBoundingClientRect()
+      const r = box.getBoundingClientRect()
+      if (!sec) return done()
+      const t = { left: r.left + v.x + sec.offsetLeft * v.z, top: r.top + v.y + sec.offsetTop * v.z, width: sec.offsetWidth * v.z }
+      const k = t.width / a.width
+      big.animate(
+        [
+          { transform: 'none', transformOrigin: '0 0', opacity: 1 },
+          { offset: 0.75, opacity: 1 },
+          { transform: `translate(${t.left - a.left}px, ${t.top - a.top}px) scale(${k})`, transformOrigin: '0 0', opacity: 0 },
+        ],
+        { duration: 620, easing: 'cubic-bezier(0.5, 0, 0.2, 1)', fill: 'forwards' },
+      )
+      inner.querySelectorAll<HTMLElement>(`.board-zone:not([data-zone="${id}"])`).forEach((z, i) =>
+        z.animate([{ opacity: 0, transform: 'scale(0.96)' }, { opacity: 1, transform: 'none' }], { duration: 520, delay: 160 + i * 50, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' }),
+      )
+      sec.animate([{ opacity: 0 }, { opacity: 0, offset: 0.7 }, { opacity: 1 }], { duration: 620 })
+      setTimeout(done, 620)
+    })
   }
   useLayoutEffect(() => {
     const box = focusBox.current
@@ -919,16 +955,20 @@ export function FolderBoard({
     return () => window.removeEventListener('keydown', onKey)
   })
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const fit = useCallback((animate?: boolean) => {
+  const fitView = () => {
     const box = boxRef.current
     const inner = innerRef.current
-    if (!box || !inner) return
+    if (!box || !inner) return null
     const w = inner.offsetWidth
     const h = inner.offsetHeight
     const top = (barRef.current?.offsetHeight ?? 0) + 30
     const z = Math.max(ZMIN, Math.min(1, (box.clientWidth - 48) / w, (box.clientHeight - top - 24) / h))
-    const v = { z, x: Math.max(24, (box.clientWidth - w * z) / 2), y: top }
+    return { z, x: Math.max(24, (box.clientWidth - w * z) / 2), y: top }
+  }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const fit = useCallback((animate?: boolean) => {
+    const v = fitView()
+    if (!v) return
     if (animate) glideTo(v)
     else setView(v)
   }, [])
@@ -996,6 +1036,7 @@ export function FolderBoard({
     return (
       <section
         key={g.id}
+        data-zone={big ? undefined : g.id}
         className={`board-zone oz-${g.id}${isFolded ? ' folded' : ''}${big ? ' big' : ''}`}
         onClick={(e) => {
           if (big || moved.current) return
@@ -1065,7 +1106,7 @@ export function FolderBoard({
         fit(true)
       }}
     >
-      <div ref={innerRef} className={`board-inner${glide ? ' glide-view' : ''}`} style={focused ? { visibility: 'hidden' } : view ? { transform: `translate(${view.x}px, ${view.y}px) scale(${view.z})` } : { visibility: 'hidden' }}>
+      <div ref={innerRef} className={`board-inner${glide ? ' glide-view' : ''}`} style={focused && !exiting ? { visibility: 'hidden' } : view ? { transform: `translate(${view.x}px, ${view.y}px) scale(${view.z})` } : { visibility: 'hidden' }}>
         {groups.map((g) => zone(g, false))}
       </div>
       {focused && (

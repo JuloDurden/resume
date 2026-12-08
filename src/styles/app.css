@@ -8592,3 +8592,21 @@ svg.filled { animation: star-pop var(--bounce-ms) var(--bounce); }
 .board-zone.big { cursor: default; width: 100%; box-sizing: border-box; }
 .board-zone.big .board-grid { grid-template-columns: repeat(var(--cols, 4), minmax(250px, 1fr)); }
 .board-tools.hide-zoom > .icon-btn, .board-tools.hide-zoom > span { display: none; }
+
+/* =========================================================
+   En-tête unifié : marque, onglets et icônes sur une seule ligne
+   ========================================================= */
+.dash-head { flex-wrap: nowrap; gap: 12px; }
+.dash-head .brand { flex: none; }
+.dash-head .dash-tabs { flex: 1; min-width: 0; border-bottom: 0; margin-left: 18px; overflow-x: auto; scrollbar-width: none; }
+.dash-head .dash-tabs button { white-space: nowrap; }
+.dash-head .dash-actions { flex: none; gap: 2px; }
+.dash-head .dash-actions .icon-btn,
+.dash-head .sync-dot { width: 38px; height: 38px; padding: 0; justify-content: center; border-radius: 10px; }
+.dash-head .sync-dot span { display: none; }
+@media (max-width: 1000px) {
+  .dash-head { flex-wrap: wrap; }
+  .dash-head .dash-tabs { order: 3; flex-basis: 100%; margin-left: 0; }
+}
+.dash-head .dash-actions { flex-wrap: nowrap; align-items: center; }
+.dash-head .sync-dot:hover { background: var(--line-2); }

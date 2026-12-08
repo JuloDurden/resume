@@ -8610,3 +8610,10 @@ svg.filled { animation: star-pop var(--bounce-ms) var(--bounce); }
 }
 .dash-head .dash-actions { flex-wrap: nowrap; align-items: center; }
 .dash-head .sync-dot:hover { background: var(--line-2); }
+/* onglets centrés dans la ligne de l'en-tête */
+@media (min-width: 1001px) {
+  .dash-head { display: grid; grid-template-columns: 1fr auto 1fr; }
+  .dash-head .brand { justify-self: start; }
+  .dash-head .dash-tabs { flex: none; margin-left: 0; justify-self: center; }
+  .dash-head .dash-actions { justify-self: end; }
+}

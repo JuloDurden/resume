@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { strip } from '../../lib/ats'
 import { loadRomeIndex } from '../../lib/rome'
 import { buildRomeNear, type RomeNear } from '../../lib/romeNear'
-import { Inbox, Folder, LayoutGrid, List, Rows3, ListFilter, Link2, Plus, Pin, ShieldBan, Flag, Wand2, BellRing, BookOpen, CalendarClock, Ban, Trash2, X, Target, Sparkles, Check, AlertTriangle, ArrowDownWideNarrow, Briefcase, ChevronDown, ChevronUp, Clock, Euro, ExternalLink, Eye, EyeOff, MapPin, MoreVertical, Send, RefreshCw, Search, Settings2, Star } from 'lucide-react'
+import { Inbox, Folder, List, Square, SquareCheck, SquareMinus, Rows3, ListFilter, Link2, Plus, Pin, ShieldBan, Flag, Wand2, BellRing, BookOpen, CalendarClock, Ban, Trash2, X, Target, Sparkles, Check, AlertTriangle, ArrowDownWideNarrow, Briefcase, ChevronDown, ChevronUp, Clock, Euro, ExternalLink, Eye, EyeOff, MapPin, MoreVertical, Send, RefreshCw, Search, Settings2, Star } from 'lucide-react'
 import type { FeedItem, JobReview, JobStatus, MarkState, Offer, ResumeDoc } from '../../types'
 import { useNavigate } from 'react-router-dom'
 import { uid } from '../../lib/ids'
@@ -124,6 +124,64 @@ function ExpandFilter({ terms, onChange, count, onPin, banned, onManage }: { ter
             <ShieldBan size={14} />
           </button>
         </div>
+      )}
+    </div>
+  )
+}
+
+type Density = 'folders' | 'cards' | 'compact' | 'detailed'
+type PickOption<T> = { value: T; icon: typeof Folder; title: string; label: string }
+const VIEWS: PickOption<Density>[] = [
+  { value: 'folders', icon: Folder, label: 'Dossiers', title: 'Dossiers : les annonces regroupées par note, sur un plan à zoomer' },
+  { value: 'compact', icon: List, label: 'Liste', title: 'Liste : une ligne par annonce, les critères décisifs seulement' },
+  { value: 'detailed', icon: Rows3, label: 'Détaillé', title: 'Détaillé : tous les critères et toutes les actions sur chaque carte' },
+]
+/** Un seul bouton, à l'icône du choix en cours (et sa pastille) ; au clic, tous les choix se déplient. */
+function IconPicker<T extends string>({ value, onChange, options, badge, what }: { value: T; onChange: (v: T) => void; options: PickOption<T>[]; badge?: number; what: string }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const out = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false)
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    document.addEventListener('pointerdown', out)
+    document.addEventListener('keydown', esc)
+    return () => {
+      document.removeEventListener('pointerdown', out)
+      document.removeEventListener('keydown', esc)
+    }
+  }, [open])
+  const cur = options.find((v) => v.value === value) ?? options[0]
+  const Cur = cur.icon
+  const dot = badge !== undefined && badge > 0 && <i className="pick-badge">{badge}</i>
+  return (
+    <div ref={ref} className={`bar-group view-picker${open ? ' open' : ''}`}>
+      {open ? (
+        options.map((v) => {
+          const I = v.icon
+          const on = v.value === cur.value
+          return (
+            <button
+              key={v.value}
+              className={`icon-btn${on ? ' on' : ''}`}
+              title={v.title}
+              aria-label={v.label}
+              aria-pressed={on}
+              onClick={() => {
+                onChange(v.value)
+                setOpen(false)
+              }}
+            >
+              <I size={16} />
+              {on && dot}
+            </button>
+          )
+        })
+      ) : (
+        <button className="icon-btn" onClick={() => setOpen(true)} title={`${what} : ${cur.title} (cliquer pour changer)`} aria-label={`${what} : ${cur.label}`} aria-expanded={false}>
+          <Cur size={16} />
+          {dot}
+        </button>
       )}
     </div>
   )
@@ -1330,14 +1388,18 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
         localStorage.removeItem('resume-jobs-density')
       }
       const v = localStorage.getItem('resume-jobs-density')
-      return v === 'detailed' || v === 'compact' || v === 'cards' ? v : 'folders'
+      // l'affichage en cartes n'existe plus : les dossiers le remplacent
+      return v === 'detailed' || v === 'compact' ? v : 'folders'
     } catch {
       return 'folders'
     }
   })
   // réglage changé depuis la fenêtre Réglages
   useEffect(() => {
-    const on = (e: Event) => setDensity((e as CustomEvent<'folders' | 'cards' | 'compact' | 'detailed'>).detail)
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<'folders' | 'cards' | 'compact' | 'detailed'>).detail
+      setDensity(d === 'cards' ? 'folders' : d)
+    }
     window.addEventListener('resume-density', on)
     return () => window.removeEventListener('resume-density', on)
   }, [])
@@ -1686,15 +1748,17 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
   const bar = (
     <div className={`dash-filter jobs-bar${boardMode ? ' board-overlay' : ''}`}>
       <div className="row-gap">
-        <Segmented
+        <IconPicker
+          what="Statut"
           value={filter}
           onChange={setFilter}
+          badge={counts[filter]}
           options={[
-            { value: 'new', label: <span className="seg-ic"><Inbox size={16} />{counts.new > 0 && <i>{counts.new}</i>}</span>, title: `À trier (${counts.new})` },
-            { value: 'fav', label: <Star size={16} />, title: `Favoris (${counts.fav})` },
-            { value: 'applied', label: <Send size={16} />, title: `Postulées (${counts.applied})` },
-            { value: 'hidden', label: <EyeOff size={16} />, title: `Masquées (${counts.hidden})` },
-            { value: 'out', label: <Ban size={16} />, title: `Hors critères (${counts.out}) : offres en présentiel au-delà de votre périmètre, dont le type de contrat n'est pas recherché, ou dont le métier est sans rapport avec vos profils` },
+            { value: 'new', icon: Inbox, label: 'À trier', title: `À trier (${counts.new})` },
+            { value: 'fav', icon: Star, label: 'Favoris', title: `Favoris (${counts.fav})` },
+            { value: 'applied', icon: Send, label: 'Postulées', title: `Postulées (${counts.applied})` },
+            { value: 'hidden', icon: EyeOff, label: 'Masquées', title: `Masquées (${counts.hidden})` },
+            { value: 'out', icon: Ban, label: 'Hors critères', title: `Hors critères (${counts.out}) : offres en présentiel au-delà de votre périmètre, dont le type de contrat n'est pas recherché, ou dont le métier est sans rapport avec vos profils` },
           ]}
         />
         <div className="bar-group">
@@ -1705,6 +1769,7 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
             <RefreshCw size={16} className={veilleBusy || syncStatus === 'syncing' ? 'spin' : ''} />
           </button>
         </div>
+        {feed && <span className="bar-note">Veille du {new Date(feed.updatedAt).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>}
       </div>
       <div className="row-gap">
         <ExpandSearch value={q} onChange={setQ} placeholder="Poste, entreprise, ville…" label="Rechercher une annonce" />
@@ -1725,7 +1790,9 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
             {sort === 'score' ? <ArrowDownWideNarrow size={16} /> : <Clock size={16} />}
           </button>
         </div>
-        <Segmented
+        <IconPicker
+          what="Affichage"
+          options={VIEWS}
           value={density}
           onChange={(v) => {
             setDensity(v)
@@ -1735,15 +1802,59 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
               /* ignore */
             }
           }}
-          options={[
-            { value: 'folders', label: <Folder size={16} />, title: 'Dossiers : les annonces regroupées par note, sur un plan à zoomer' },
-            { value: 'cards', label: <LayoutGrid size={16} />, title: "Cartes : le détail au survol, l'annonce complète en fenêtre au clic" },
-            { value: 'compact', label: <List size={16} />, title: "Liste : une ligne par annonce, les critères décisifs seulement" },
-            { value: 'detailed', label: <Rows3 size={16} />, title: 'Détaillé : tous les critères et toutes les actions sur chaque carte' },
-          ]}
         />
         <button className="btn primary icon-only" onClick={() => setAddOpen(true)} title="Ajouter une annonce trouvée ailleurs, depuis son lien" aria-label="Ajouter une annonce">
           <Plus size={17} />
+        </button>
+      </div>
+    </div>
+  )
+
+  // en bas à gauche : sélection et actions groupées, « Affiner avec Claude »
+  const bottom = feed && shown.length > 0 && (
+    <div className={`jobs-bottom${boardMode ? '' : ' floating'}`}>
+      <div className={`bar-group${sel.length ? ' wide' : ''}`}>
+        <button
+          className={`icon-btn${sel.length ? ' on' : ''}`}
+          onClick={() => setSelected(allSel ? new Set() : new Set(shownIds))}
+          title={allSel ? 'Tout désélectionner' : sel.length ? `${sel.length} sélectionnée${sel.length > 1 ? 's' : ''} : tout sélectionner` : `Sélectionner les ${shownIds.length} annonces (ou cochez-en quelques-unes)`}
+          aria-label="Sélectionner les annonces"
+        >
+          {allSel ? <SquareCheck size={16} /> : sel.length ? <SquareMinus size={16} /> : <Square size={16} />}
+        </button>
+        {sel.length > 0 ? (
+          <>
+            <span className="bar-count">{sel.length}</span>
+            {filter !== 'fav' && (
+              <button className="icon-btn" onClick={() => bulk('fav', 'en favori')} title="Mettre en favori" aria-label="Mettre en favori">
+                <Star size={16} />
+              </button>
+            )}
+            {filter === 'hidden' || filter === 'fav' ? (
+              <button className="icon-btn" onClick={() => bulk('none', 'remises à trier')} title="Restaurer (remettre à trier)" aria-label="Restaurer">
+                <Eye size={16} />
+              </button>
+            ) : (
+              <button className="icon-btn" onClick={() => bulk('hidden', 'masquée(s)')} title="Masquer" aria-label="Masquer">
+                <EyeOff size={16} />
+              </button>
+            )}
+            <button className="icon-btn danger" onClick={() => removeAll(sel)} title="Supprimer définitivement" aria-label="Supprimer">
+              <Trash2 size={16} />
+            </button>
+            <button className="icon-btn" onClick={() => setSelected(new Set())} title="Annuler la sélection" aria-label="Annuler la sélection">
+              <X size={16} />
+            </button>
+          </>
+        ) : (
+          (filter === 'hidden' || filter === 'out') && (
+            <button className="icon-btn danger" onClick={() => removeAll(shownIds)} title={`Tout supprimer (${shownIds.length})`} aria-label="Tout supprimer">
+              <Trash2 size={16} />
+            </button>
+          )
+        )}
+        <button className="icon-btn claude" onClick={() => setClaudeOpen(true)} title="Affiner avec Claude : faire évaluer les meilleures annonces" aria-label="Affiner avec Claude">
+          <Sparkles size={16} />
         </button>
       </div>
     </div>
@@ -1801,51 +1912,6 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
             </div>
           )}
 
-          {feed && shown.length > 0 && (
-            <div className={`bulk-bar${sel.length ? ' active' : ''}`}>
-              <label className="bulk-all">
-                <input type="checkbox" checked={allSel} ref={(el) => { if (el) el.indeterminate = sel.length > 0 && !allSel }} onChange={(e) => setSelected(e.target.checked ? new Set(shownIds) : new Set())} />
-                {sel.length ? `${sel.length} sélectionnée${sel.length > 1 ? 's' : ''}` : `${shownIds.length} annonce${shownIds.length > 1 ? 's' : ''}`}
-              </label>
-              {sel.length > 0 ? (
-                <>
-                  {filter !== 'fav' && (
-                    <button className="btn sm" onClick={() => bulk('fav', 'en favori')}>
-                      <Star size={13} /> Favori
-                    </button>
-                  )}
-                  {filter === 'hidden' || filter === 'fav' ? (
-                    <button className="btn sm" onClick={() => bulk('none', 'remises à trier')}>
-                      <Eye size={13} /> Restaurer
-                    </button>
-                  ) : (
-                    <button className="btn sm" onClick={() => bulk('hidden', 'masquée(s)')}>
-                      <EyeOff size={13} /> Masquer
-                    </button>
-                  )}
-                  <button className="btn sm danger" onClick={() => removeAll(sel)}>
-                    <Trash2 size={13} /> Supprimer
-                  </button>
-                  <button className="btn sm ghost" onClick={() => setSelected(new Set())}>
-                    Annuler
-                  </button>
-                </>
-              ) : (
-                <>
-                  <span className="muted small">Veille du {new Date(feed.updatedAt).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
-                  {(filter === 'hidden' || filter === 'out') && (
-                    <button className="btn sm ghost danger" onClick={() => removeAll(shownIds)}>
-                      <Trash2 size={13} /> Tout supprimer
-                    </button>
-                  )}
-                  <button className="btn sm claude" onClick={() => setClaudeOpen(true)} title="Faire évaluer les meilleures annonces par Claude">
-                    <Sparkles size={14} /> Affiner avec Claude
-                  </button>
-                </>
-              )}
-            </div>
-          )}
-
           {!feed ? (
             <div className="empty-state">
               <p>Les annonces apparaîtront ici une fois la veille automatique activée.</p>
@@ -1867,7 +1933,8 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
               })).filter((g) => g.items.length)}
               tabOf={(i) => jobLook(i).tint!.tab}
               overlay={bar}
-              card={(i) => <FolderCard offer={asOffer(i)} docs={[]} next={jobNext(i)} look={jobLook(i)} onOpen={(el) => setJobFolder({ id: i.id, el })} />}
+              overlayBottom={bottom}
+              card={(i) => <FolderCard offer={asOffer(i)} docs={[]} next={jobNext(i)} look={jobLook(i)} onOpen={(el) => setJobFolder({ id: i.id, el })} selected={selected.has(i.id)} onSelect={(v) => toggle(i.id, v)} selecting={sel.length > 0} />}
             />
           ) : shown.length ? (
             <div ref={listRef} className={`job-list${density === 'compact' ? ' dense' : ''}${density === 'cards' ? ' tiles' : ''}${openId && shown.some((x) => x.id === openId) ? ' has-open' : ''}${sel.length ? ' selecting' : ''}`}>
@@ -1912,6 +1979,7 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
             </div>
           )}
 
+          {!boardMode && bottom}
         </>
       )}
       {jobFolder && (() => {

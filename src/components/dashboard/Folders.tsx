@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
-import { ChevronDown, ChevronLeft, ChevronRight, Layers, PanelTopOpen, Trash2, X } from 'lucide-react'
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Layers, PanelTopOpen, Trash2, X } from 'lucide-react'
 import type { AnyDoc, Offer } from '../../types'
 import { useDocs } from '../../store/documents'
 import { JOB_STATUS } from '../../lib/offers'
@@ -103,20 +103,36 @@ export interface FolderLook {
   isNew?: boolean
 }
 
-export function FolderCard({ offer, docs, next, onOpen, hidden, look }: { offer: Offer; docs: AnyDoc[]; next: string; onOpen: (el: HTMLElement) => void; hidden?: boolean; look?: FolderLook }) {
+export function FolderCard({ offer, docs, next, onOpen, hidden, look, selected, onSelect, selecting }: { offer: Offer; docs: AnyDoc[]; next: string; onOpen: (el: HTMLElement) => void; hidden?: boolean; look?: FolderLook; selected?: boolean; onSelect?: (v: boolean) => void; selecting?: boolean }) {
   const t = look?.tint ?? tintOf(offer)
   const best0 = useBestScore(offer, docs)
   const best = look && 'score' in look ? look.score : best0
   const pieces = look?.pieces ?? piecesOf(offer, docs)
   return (
     <button
-      className={`fd${hidden ? ' fd-away' : ''}`}
+      className={`fd${hidden ? ' fd-away' : ''}${selected ? ' fd-selected' : ''}${selecting ? ' fd-selecting' : ''}`}
       data-offer={offer.id}
-      onClick={(e) => onOpen(e.currentTarget)}
+      // en cours de sélection, un clic coche ou décoche le dossier au lieu de l'ouvrir
+      onClick={(e) => (selecting && onSelect ? onSelect(!selected) : onOpen(e.currentTarget))}
       aria-label={`Ouvrir le dossier ${offer.title ?? offer.company ?? ''}`}
       style={{ '--fd-tab': t.tab, '--fd-tab-ink': t.ink } as React.CSSProperties}
     >
       <span className="fd-tab">{look?.label ?? JOB_STATUS[offer.status ?? 'todo']}</span>
+      {onSelect && (
+        <span
+          className="fd-check"
+          role="checkbox"
+          aria-checked={!!selected}
+          aria-label="Sélectionner"
+          title={selected ? 'Retirer de la sélection' : 'Sélectionner'}
+          onClick={(e) => {
+            e.stopPropagation()
+            onSelect(!selected)
+          }}
+        >
+          {selected && <Check size={13} strokeWidth={3} />}
+        </span>
+      )}
       <span className="fd-back" />
       {pieces.slice(0, 3).map((p, i) => (
         <span key={p.key} className={`fd-sheet s${i}`}>
@@ -834,6 +850,7 @@ export function FolderBoard<T extends { id: string }>({
   card,
   tabOf,
   overlay,
+  overlayBottom,
   defaultFolded = ['done'],
   storeKey = 'resume-board',
 }: {
@@ -844,6 +861,8 @@ export function FolderBoard<T extends { id: string }>({
   tabOf: (item: T) => string
   /** barre d'outils posée en surimpression en haut du plan */
   overlay?: ReactNode
+  /** outils posés en bas à gauche du plan (sélection, actions groupées) */
+  overlayBottom?: ReactNode
   defaultFolded?: string[]
   storeKey?: string
 }) {
@@ -1180,6 +1199,7 @@ export function FolderBoard<T extends { id: string }>({
           {overlay}
         </div>
       )}
+      {overlayBottom && <div className="board-bar-bottom">{overlayBottom}</div>}
       <div className={`board-tools${focused ? ' hide-zoom' : ''}`}>
         <button className="icon-btn" onClick={() => step(1 / 1.2)} title="Dézoomer (molette)" aria-label="Dézoomer">
           −

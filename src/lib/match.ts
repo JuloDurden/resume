@@ -3,6 +3,7 @@
 import type { Alert, FeedItem, MatchProfile, ResumeDoc } from '../types'
 import { experiencePool, trackRomeSkills, trackYears } from './tracks'
 import { romeGuess, type RomeNear } from './romeNear'
+import { isRomeCode } from './rome'
 import { stem, strip } from './ats'
 import { salaryOf } from './salary'
 import { STOPWORDS } from './stopwords'
@@ -217,6 +218,9 @@ export function deptOf(loc?: string): string | undefined {
  */
 export function textLocation(i: FeedItem): string | undefined {
   const t = `${i.fullText ?? ''}\n${i.description ?? ''}`
+  // fiche France Travail : « Lieu de travail 34 - Montpellier »
+  const ft = t.match(/[Ll]ieu de travail\s*:?\s*(\d{2,3}|2[AB])\s*-\s*([A-ZÉÈÎÂ][\wÀ-ÿ'’ -]*?)\s*(?:\n|$)/)
+  if (ft) return `${ft[2].trim()} (${ft[1]})`
   const re =
     /(?:[Bb]as[ée]e?s?\s+(?:à|a|au|sur|en|dans)|[Ll]ocalisation\s*:|[Ll]ieu\s+de\s+travail\s*:|[Ll]ieu\s*:|[Ll]ocalis[ée]e?\s+(?:à|a|au)|[Ss]itu[ée]e?\s+(?:à|a|au)|[Pp]oste\s+(?:situ[ée]\s+|bas[ée]\s+)?(?:à|a|sur))\s*(?:la ville de\s+)?((?:[A-ZÉÈÎÂ][\wÀ-ÿ'’-]*|de|du|des|la|le|les|sur|en|l['’])(?:[ \t-]+(?:[A-ZÉÈÎÂ][\wÀ-ÿ'’-]*|de|du|des|la|le|les|sur|en|l['’]))*(?:\s*\(\s*(?:\d{2,3}|2[AB])\s*\))?)/g
   for (const m of t.matchAll(re)) {
@@ -554,6 +558,21 @@ export function matchItem(i: FeedItem, p: ProfileData, pref: LevelPref = 'any'):
       const far = guess[0].sure && guess.every((g) => !p.rome!.groups.has(g.code.slice(0, 3))) && title.v < 0.3
       romeRes = { code: guess[0].code, label: guess[0].label, far }
     }
+  }
+
+  // métier ROME officiel de l'annonce (France Travail : « Intitulé métier Chef / Cheffe de rayon fruits et légumes (D1502) ») :
+  // plus fiable que l'intitulé. Le métier d'une de vos expériences, ou un métier d'encadrement du même domaine
+  // qu'une expérience d'encadrement, compte comme une forte correspondance d'intitulé.
+  const official = isRomeCode(i.rome) ? i.rome : text.match(/Intitul[ée] m[ée]tier[^\n(]*\(([A-N]\d{4})\)/)?.[1]
+  if (p.rome && official) {
+    const label = p.rome.ix.metiers[official] ?? official
+    const done = [...(p.romeClose ?? [])].filter(([, w]) => w.startsWith('métier exercé')).map(([c]) => c)
+    const lead = (l?: string) => /\b(chef|cheffe|responsable|directeur|directrice|manager|gerant|gerante|superviseur|superviseuse|encadrant)\b/.test(strip(l ?? ''))
+    const peer = done.find((c) => c.slice(0, 3) === official.slice(0, 3) && lead(p.rome!.ix.metiers[c]) && lead(label))
+    const why = done.includes(official) ? 'votre métier exercé' : peer ? `même domaine et même niveau d'encadrement que « ${p.rome.ix.metiers[peer]} »` : p.romeClose?.get(official)
+    const v = done.includes(official) ? 0.85 : peer ? 0.8 : why ? 0.6 : 0
+    if (why) romeRes = { code: official, label, near: why }
+    if (v > title.v) title = { v, target: `ROME : ${label}` }
   }
 
   // compétences : seulement si l'annonce a un vrai texte

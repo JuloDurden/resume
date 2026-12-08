@@ -30,7 +30,7 @@ import { openPath } from './DocCard'
 import { useDocHover } from './DocsBrowser'
 import { CvPickModal } from './CvPick'
 import { CountUp } from '../../lib/useCountUp'
-import { FolderCard, FolderOpen as FolderOpenView } from './Folders'
+import { FolderBoard, FolderOpen as FolderOpenView } from './Folders'
 
 type Filter = 'all' | Stage
 type View = 'folders' | 'cards' | 'columns' | 'stats'
@@ -849,41 +849,16 @@ export function OffersView() {
       ) : view === 'stats' ? (
         <OfferStats offers={offers} />
       ) : view === 'folders' ? (
-        <div className="folder-list">
-          {!shown.length && <p className="muted">Aucune candidature ici{nq ? ' pour cette recherche' : ''}.</p>}
-          {(filter === 'all' ? STAGES : STAGES.filter((g) => g.id === filter)).map((g) => {
-            const items = shown.filter((o) => stageOf(o) === g.id)
-            if (!items.length) return null
-            const collapsed = g.id === 'done' && filter === 'all' && !doneOpen && !nq
-            return (
-              <section key={g.id} className={`job-zone oz-${g.id}`}>
-                <div className="zone-head">
-                  <span className="zone-dot" />
-                  <h3>{g.title}</h3>
-                  <span className="muted small">{g.sub}</span>
-                  <span className="zone-line" />
-                  <span className="muted small">{items.length}</span>
-                  {g.id === 'done' && doneOpen && filter === 'all' && (
-                    <button className="btn xs ghost" onClick={() => setDoneOpen(false)}>
-                      Replier
-                    </button>
-                  )}
-                </div>
-                {collapsed ? (
-                  <button className="zone-more" onClick={() => setDoneOpen(true)}>
-                    Afficher les {items.length} candidature{items.length > 1 ? 's' : ''} refusée{items.length > 1 ? 's' : ''}
-                  </button>
-                ) : (
-                  <div className="folder-grid">
-                    {items.map((o) => (
-                      <FolderCard key={o.id} offer={o} docs={docsOf(o)} next={nextStep(o, docsOf(o)).text} onOpen={(el) => setFolder({ id: o.id, el })} />
-                    ))}
-                  </div>
-                )}
-              </section>
-            )
-          })}
-        </div>
+        shown.length ? (
+          <FolderBoard
+            groups={(filter === 'all' ? STAGES : STAGES.filter((g) => g.id === filter)).map((g) => ({ id: g.id, title: g.title, sub: g.sub, items: shown.filter((o) => stageOf(o) === g.id) })).filter((g) => g.items.length)}
+            docsOf={docsOf}
+            nextOf={(o) => nextStep(o, docsOf(o)).text}
+            onOpen={(o, el) => setFolder({ id: o.id, el })}
+          />
+        ) : (
+          <p className="muted">Aucune candidature ici{nq ? ' pour cette recherche' : ''}.</p>
+        )
       ) : view === 'columns' ? (
         <div className={`offer-columns${openId && shown.some((o) => o.id === openId) ? ' has-open' : ''}`}>
           {(Object.keys(JOB_STATUS) as JobStatus[]).map((st) => {

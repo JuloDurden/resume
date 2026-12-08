@@ -19,6 +19,7 @@ import { OfferLogo } from '../editor/AtsPanel'
 import { Timeline } from './MetroTimeline'
 import { PayInline, useFuel } from './PayTools'
 import { openPath } from './DocCard'
+import { useCountUp } from '../../lib/useCountUp'
 
 /* Candidatures en dossiers : chaque candidature est une chemise cartonnée qui contient
    ses pièces (annonce, CV, lettres, échanges). Les mouvements imitent du vrai papier :
@@ -48,13 +49,13 @@ export function piecesOf(o: Offer, docs: AnyDoc[]): Piece[] {
   ]
 }
 
-/** Teinte de la chemise selon le statut. */
-const TINT: Record<string, { back: string; front: string; ink: string }> = {
-  todo: { back: '#7a5414', front: '#946819', ink: '#ffe3a3' },
-  applied: { back: '#25344d', front: '#33486b', ink: '#c3d7ff' },
-  interview: { back: '#3d5214', front: '#4f6b1a', ink: '#e1f8a8' },
-  offer: { back: '#0f5a52', front: '#13756a', ink: '#b8f5e8' },
-  rejected: { back: '#2c2c31', front: '#3b3b41', ink: '#c9c9d1' },
+/** Couleur de l'onglet selon le statut ; le reste de la chemise reste sobre. */
+const TINT: Record<string, { tab: string; ink: string }> = {
+  todo: { tab: '#c8871b', ink: '#3b2503' },
+  applied: { tab: '#4b72b8', ink: '#f4f7ff' },
+  interview: { tab: '#6f9a1e', ink: '#f5fbe7' },
+  offer: { tab: '#14857a', ink: '#effcf9' },
+  rejected: { tab: '#7c7c85', ink: '#f6f6f7' },
 }
 const tintOf = (o: Offer) => TINT[o.status ?? 'todo'] ?? TINT.todo
 
@@ -72,6 +73,23 @@ function Pay({ offer }: { offer: Offer }) {
   return <PayInline pay={pay} minBrut={minPay} commute={commuteOf(offer, profile, prices)} />
 }
 
+/** Note dans un anneau qui se remplit. */
+function ScoreRing({ value, size = 40 }: { value: number; size?: number }) {
+  const v = useCountUp(value, 900) ?? value
+  const r = size / 2 - 3.5
+  const c = 2 * Math.PI * r
+  const tone = value >= 75 ? 'good' : value >= 50 ? 'mid' : 'low'
+  return (
+    <span className={`fd-ring ${tone}`} style={{ width: size, height: size }} title={`Note ATS : ${value}`}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
+        <circle cx={size / 2} cy={size / 2} r={r} className="trk" />
+        <circle cx={size / 2} cy={size / 2} r={r} className="val" strokeDasharray={c} strokeDashoffset={c * (1 - v / 100)} transform={`rotate(-90 ${size / 2} ${size / 2})`} />
+      </svg>
+      <b style={{ fontSize: size * 0.34 }}>{v}</b>
+    </span>
+  )
+}
+
 /* ---------- La chemise dans la grille ---------- */
 
 export function FolderCard({ offer, docs, next, onOpen, hidden }: { offer: Offer; docs: AnyDoc[]; next: string; onOpen: (el: HTMLElement) => void; hidden?: boolean }) {
@@ -84,9 +102,9 @@ export function FolderCard({ offer, docs, next, onOpen, hidden }: { offer: Offer
       data-offer={offer.id}
       onClick={(e) => onOpen(e.currentTarget)}
       aria-label={`Ouvrir le dossier ${offer.title ?? offer.company ?? ''}`}
-      style={{ '--fd-back': t.back, '--fd-front': t.front, '--fd-ink': t.ink } as React.CSSProperties}
+      style={{ '--fd-tab': t.tab, '--fd-tab-ink': t.ink } as React.CSSProperties}
     >
-      <span className="fd-tab" />
+      <span className="fd-tab">{JOB_STATUS[offer.status ?? 'todo']}</span>
       <span className="fd-back" />
       {pieces.slice(0, 3).map((p, i) => (
         <span key={p.key} className={`fd-sheet s${i}`}>
@@ -97,10 +115,9 @@ export function FolderCard({ offer, docs, next, onOpen, hidden }: { offer: Offer
       ))}
       <span className="fd-front">
         <span className="fd-top">
-          <span className="fd-status">{JOB_STATUS[offer.status ?? 'todo']}</span>
-          {best !== undefined && <span className="fd-score">{best}</span>}
+          <span className="fd-title">{offer.title || 'Sans titre'}</span>
+          {best !== undefined && <ScoreRing value={best} />}
         </span>
-        <span className="fd-title">{offer.title || 'Sans titre'}</span>
         <span className="fd-company">{offer.company ?? 'Entreprise non renseignée'}</span>
         <span className="fd-next">{next}</span>
         <span className="fd-foot">
@@ -422,7 +439,9 @@ export function FolderOpen({
     const kf = flight(pv)
     if (!kf) return
     busy.current = true
-    pvRef.current.animate(kf as Keyframe[], { duration: exploded ? 680 : 1050 }).finished.finally(() => (busy.current = false))
+    const dur = exploded ? 680 : 1050
+    foldWith(pvRef.current, dur, exploded, false)
+    pvRef.current.animate(kf as Keyframe[], { duration: dur }).finished.finally(() => (busy.current = false))
   }, [pv]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const unpreview = () => {
@@ -438,6 +457,7 @@ export function FolderOpen({
     const kf = el && !reduced() ? flight(i) : null
     if (!el || !kf) return done()
     busy.current = true
+    foldWith(el, exploded ? 560 : 820, exploded, true)
     const anim = el.animate(kf as Keyframe[], { duration: exploded ? 560 : 820, fill: 'both' })
     anim.reverse()
     anim.finished.then(done, done).finally(() => (busy.current = false))
@@ -551,8 +571,8 @@ export function FolderOpen({
           <X size={18} />
         </button>
       </div>
-      <div className="fo-folder" ref={folderRef} style={{ width: FW, height: FH, '--fd-back': t.back, '--fd-front': t.front, '--fd-ink': t.ink } as React.CSSProperties}>
-        <span className="fo-tab" />
+      <div className="fo-folder" ref={folderRef} style={{ width: FW, height: FH, '--fd-tab': t.tab, '--fd-tab-ink': t.ink } as React.CSSProperties}>
+        <span className="fo-tab">{JOB_STATUS[offer.status ?? 'todo']}</span>
         <span className="fo-back" />
         <div className={`fo-pieces${exploded ? ' exploded' : ''}`} style={{ width: LW, height: FH - 40 }}>
           {pieces.map((p, j) => {
@@ -587,10 +607,9 @@ export function FolderOpen({
         </div>
         <div className="fo-front" ref={frontRef} style={{ height: FRONT }}>
           <div className="fd-top">
-            <span className="fd-status">{JOB_STATUS[offer.status ?? 'todo']}</span>
-            {best !== undefined && <span className="fd-score big">{best}</span>}
+            <div className="fo-title">{offer.title || 'Sans titre'}</div>
+            {best !== undefined && <ScoreRing value={best} size={58} />}
           </div>
-          <div className="fo-title">{offer.title || 'Sans titre'}</div>
           <div className="fo-sub">
             {offer.company ?? 'Entreprise non renseignée'}
             {offer.location ? ` · ${offer.location}` : ''} · <Pay offer={offer} />
@@ -619,6 +638,7 @@ export function FolderOpen({
             <div className="fo-pv-scroll">
               <PieceContent piece={cur} offer={offer} width={PW} full marks={marks} />
             </div>
+            <span className="fo-fold" />
             <span className="fo-crinkle" />
             {!trashing && <span className="fo-edit">{cur.doc ? 'Ouvrir dans l’éditeur' : cur.kind === 'offer' ? "Modifier l'annonce" : 'Voir la fiche détaillée'}</span>}
           </div>
@@ -646,6 +666,27 @@ export function FolderOpen({
 
 const BOUNCE_MS = 520
 
+/** Ombre qui suit le pli : une bande sombre puis claire glisse sur la feuille pendant qu'elle fléchit. */
+function foldWith(el: HTMLElement, duration: number, flat: boolean, back: boolean) {
+  const f = el.querySelector<HTMLElement>('.fo-fold')
+  if (!f) return
+  const kf: Keyframe[] = flat
+    ? [
+        { opacity: 0, backgroundPosition: '50% 0%' },
+        { offset: 0.35, opacity: 0.55, backgroundPosition: '50% 35%' },
+        { opacity: 0, backgroundPosition: '50% 100%' },
+      ]
+    : [
+        { opacity: 0, backgroundPosition: '50% 0%' },
+        { offset: 0.2, opacity: 0.95, backgroundPosition: '50% 18%' },
+        { offset: 0.45, opacity: 0.8, backgroundPosition: '50% 46%' },
+        { offset: 0.72, opacity: 0.45, backgroundPosition: '50% 78%' },
+        { opacity: 0, backgroundPosition: '50% 100%' },
+      ]
+  const a = f.animate(kf, { duration, easing: 'linear', fill: 'both' })
+  if (back) a.reverse()
+}
+
 /** Pièce qui s'en va de côté quand on feuillette. */
 function Leaving({ dir, onDone, children, w, h }: { dir: number; onDone: () => void; children: ReactNode; w: number; h: number }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -663,6 +704,153 @@ function Leaving({ dir, onDone, children, w, h }: { dir: number; onDone: () => v
   return (
     <div ref={ref} className="fo-pv leaving" style={{ width: w, height: h }}>
       <div className="fo-pv-scroll">{children}</div>
+    </div>
+  )
+}
+
+/* ---------- Plan de travail : les dossiers regroupés par statut ---------- */
+
+export interface BoardGroup {
+  id: string
+  title: string
+  sub: string
+  items: Offer[]
+}
+
+const ZMIN = 0.3
+const ZMAX = 1.6
+
+/** Plan libre façon Figma : molette pour zoomer autour du pointeur, clic molette ou glisser sur le fond pour se déplacer. */
+export function FolderBoard({
+  groups,
+  docsOf,
+  nextOf,
+  onOpen,
+}: {
+  groups: BoardGroup[]
+  docsOf: (o: Offer) => AnyDoc[]
+  nextOf: (o: Offer) => string
+  onOpen: (o: Offer, el: HTMLElement) => void
+}) {
+  const boxRef = useRef<HTMLDivElement>(null)
+  const innerRef = useRef<HTMLDivElement>(null)
+  const [view, setView] = useState<{ z: number; x: number; y: number } | null>(() => {
+    try {
+      return JSON.parse(sessionStorage.getItem('resume-board-view') ?? 'null')
+    } catch {
+      return null
+    }
+  })
+  const [drag, setDrag] = useState<{ sx: number; sy: number; x: number; y: number; moved: boolean } | null>(null)
+
+  const fit = useCallback(() => {
+    const box = boxRef.current
+    const inner = innerRef.current
+    if (!box || !inner) return
+    const w = inner.offsetWidth
+    const h = inner.offsetHeight
+    const z = Math.max(ZMIN, Math.min(1, (box.clientWidth - 48) / w, (box.clientHeight - 48) / h))
+    setView({ z, x: Math.max(24, (box.clientWidth - w * z) / 2), y: 24 })
+  }, [])
+  useLayoutEffect(() => {
+    if (!view) fit()
+  }, [view, fit])
+  useEffect(() => {
+    if (view)
+      try {
+        sessionStorage.setItem('resume-board-view', JSON.stringify(view))
+      } catch {
+        /* ignore */
+      }
+  }, [view])
+
+  const zoomAt = useCallback((f: number, mx: number, my: number) => {
+    setView((v) => {
+      if (!v) return v
+      const z = Math.max(ZMIN, Math.min(ZMAX, v.z * f))
+      const k = z / v.z
+      return { z, x: mx - (mx - v.x) * k, y: my - (my - v.y) * k }
+    })
+  }, [])
+  useEffect(() => {
+    const el = boxRef.current
+    if (!el) return
+    const onWheel = (e: WheelEvent) => {
+      if ((e.target as HTMLElement).closest('.board-tools')) return
+      e.preventDefault()
+      const r = el.getBoundingClientRect()
+      if (e.shiftKey) return setView((v) => (v ? { ...v, x: v.x - (e.deltaY || e.deltaX) } : v))
+      const d = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY
+      zoomAt(Math.exp(-d * 0.0015), e.clientX - r.left, e.clientY - r.top)
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => el.removeEventListener('wheel', onWheel)
+  }, [zoomAt])
+  useEffect(() => {
+    if (!drag) return
+    const move = (e: MouseEvent) => {
+      const dx = e.clientX - drag.sx
+      const dy = e.clientY - drag.sy
+      if (!drag.moved && Math.hypot(dx, dy) > 3) drag.moved = true
+      setView((v) => (v ? { ...v, x: drag.x + dx, y: drag.y + dy } : v))
+    }
+    const up = () => setDrag(null)
+    window.addEventListener('mousemove', move)
+    window.addEventListener('mouseup', up)
+    return () => {
+      window.removeEventListener('mousemove', move)
+      window.removeEventListener('mouseup', up)
+    }
+  }, [drag])
+
+  const step = (f: number) => {
+    const el = boxRef.current
+    if (el) zoomAt(f, el.clientWidth / 2, el.clientHeight / 2)
+  }
+
+  return (
+    <div
+      ref={boxRef}
+      className={`folder-board${drag?.moved ? ' dragging' : ''}`}
+      onMouseDown={(e) => {
+        if (!view) return
+        const onFolder = (e.target as HTMLElement).closest('.fd, button, a, input')
+        if (e.button === 1 || (e.button === 0 && !onFolder)) {
+          e.preventDefault()
+          setDrag({ sx: e.clientX, sy: e.clientY, x: view.x, y: view.y, moved: false })
+        }
+      }}
+      onAuxClick={(e) => e.button === 1 && e.preventDefault()}
+    >
+      <div ref={innerRef} className="board-inner" style={view ? { transform: `translate(${view.x}px, ${view.y}px) scale(${view.z})` } : { visibility: 'hidden' }}>
+        {groups.map((g) => (
+          <section key={g.id} className={`board-zone oz-${g.id}`}>
+            <header>
+              <span className="zone-dot" />
+              <h3>{g.title}</h3>
+              <span className="board-count">{g.items.length}</span>
+            </header>
+            <p className="board-sub">{g.sub}</p>
+            <div className="board-grid" style={{ '--cols': Math.min(3, Math.max(1, g.items.length)) } as React.CSSProperties}>
+              {g.items.map((o) => (
+                <FolderCard key={o.id} offer={o} docs={docsOf(o)} next={nextOf(o)} onOpen={(el) => onOpen(o, el)} />
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
+      <div className="board-tools">
+        <button className="icon-btn" onClick={() => step(1 / 1.2)} title="Dézoomer (molette)" aria-label="Dézoomer">
+          −
+        </button>
+        <span>{Math.round((view?.z ?? 1) * 100)} %</span>
+        <button className="icon-btn" onClick={() => step(1.2)} title="Zoomer (molette)" aria-label="Zoomer">
+          +
+        </button>
+        <button className="btn xs ghost" onClick={fit} title="Tout afficher. Molette : zoom ; glisser sur le fond ou clic molette : se déplacer">
+          Tout afficher
+        </button>
+      </div>
     </div>
   )
 }

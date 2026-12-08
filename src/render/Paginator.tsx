@@ -141,16 +141,20 @@ export function Paginator(props: Props) {
   useLayoutEffect(() => {
     const root = measureRef.current
     if (!root) return
-    // getBoundingClientRect tient compte du zoom CSS de l'aperçu : on ramène les mesures à l'échelle 1
-    const ref = root.querySelector<HTMLElement>('[data-mref]')
-    const refW = ref?.getBoundingClientRect().width ?? 0
-    const scale = refW > 0 ? refW / mainInner : 1
+    // hauteurs mesurées sur le style calculé : indépendantes du zoom CSS et des transformations
+    // (aperçu pivoté ou en mouvement dans les dossiers), contrairement à getBoundingClientRect
+    const boxH = (el: HTMLElement) => {
+      const cs = getComputedStyle(el)
+      const h = parseFloat(cs.height) || 0
+      if (cs.boxSizing === 'border-box') return h
+      return h + (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0) + (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0)
+    }
     const heights = new Map<string, number>()
     root.querySelectorAll<HTMLElement>('[data-mkey]').forEach((el) => {
-      heights.set(el.dataset.mkey!, el.getBoundingClientRect().height / scale)
+      heights.set(el.dataset.mkey!, boxH(el))
     })
     const headerEl = root.querySelector<HTMLElement>('[data-mheader]')
-    const headerH = headerEl ? headerEl.getBoundingClientRect().height / scale : 0
+    const headerH = headerEl ? boxH(headerEl) : 0
     const first = H - (header ? headerH : margin) - margin
     const other = H - 2 * margin
     const res = paginate(heights, main, side, first, other)

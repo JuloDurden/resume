@@ -1,7 +1,7 @@
 import { docNameFor } from '../../lib/filename'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Mail, MailCheck, Building2, ChevronDown, Sparkles, BarChart3, BellRing, Undo2, BookOpen, CalendarClock, CalendarDays, Globe, Briefcase, Columns3, ExternalLink, FolderOpen, Search, FilePlus2, FileSignature, List, Link2, MessagesSquare, MoreVertical, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Mail, MailCheck, Building2, ChevronDown, Sparkles, BarChart3, BellRing, Undo2, BookOpen, CalendarClock, CalendarDays, Globe, Briefcase, Columns3, ExternalLink, FolderOpen, FilePlus2, FileSignature, List, Link2, MessagesSquare, MoreVertical, Pencil, Plus, Trash2 } from 'lucide-react'
 import { FollowUpModal, FollowUpPlanner, InterviewModal, InterviewPlanner, InterviewReport, RecruiterUpdateModal, ShareModal, followUpLabel } from './OfferTools'
 import { FEELING, MODE_LABEL, withOutcome, toReport, datedInterviews, daysUntil, fmtIn, fmtLong, fmtShort, slotWhere, upcomingInterview } from '../../lib/interviews'
 import { announcedBy, followUpsSinceUpdate, nextFollowUp, setDefaultFollowUpDays, setSilentDays, silentSince } from '../../lib/followup'
@@ -30,6 +30,7 @@ import { openPath } from './DocCard'
 import { useDocHover } from './DocsBrowser'
 import { CvPickModal } from './CvPick'
 import { CountUp } from '../../lib/useCountUp'
+import { ExpandSearch } from './Expand'
 import { FolderBoard, FolderCard, FolderOpen as FolderOpenView, tintOf } from './Folders'
 
 type Filter = 'all' | Stage
@@ -953,42 +954,3 @@ export function OffersView() {
   )
 }
 
-/** Recherche repliée en bouton ; au clic, le champ s'ouvre en douceur. */
-function ExpandSearch({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const [open, setOpen] = useState(!!value)
-  const ref = useRef<HTMLInputElement>(null)
-  const show = open || !!value
-  return (
-    <div className={`xsearch${show ? ' open' : ''}`}>
-      <button
-        className="icon-btn xsearch-btn"
-        onClick={() => {
-          setOpen(true)
-          requestAnimationFrame(() => ref.current?.focus())
-        }}
-        title="Rechercher (poste, entreprise)"
-        aria-label="Rechercher une candidature"
-        tabIndex={show ? -1 : 0}
-      >
-        <Search size={17} />
-      </button>
-      <input
-        ref={ref}
-        className="input xsearch-input"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        onBlur={() => !value && setOpen(false)}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') {
-            onChange('')
-            setOpen(false)
-            ;(e.target as HTMLInputElement).blur()
-          }
-        }}
-        placeholder="Poste, entreprise…"
-        aria-label="Rechercher une candidature"
-        tabIndex={show ? 0 : -1}
-      />
-    </div>
-  )
-}

@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { strip } from '../../lib/ats'
 import { loadRomeIndex } from '../../lib/rome'
 import { buildRomeNear, type RomeNear } from '../../lib/romeNear'
-import { Link2, Plus, Pin, ShieldBan, Flag, Wand2, BellRing, BookOpen, CalendarClock, Ban, Trash2, X, Target, Sparkles, Check, AlertTriangle, ArrowDownWideNarrow, Briefcase, ChevronDown, ChevronUp, Clock, Euro, ExternalLink, Eye, EyeOff, MapPin, MoreVertical, Send, RefreshCw, Search, Settings2, Star } from 'lucide-react'
+import { Inbox, Folder, LayoutGrid, List, Rows3, ListFilter, Link2, Plus, Pin, ShieldBan, Flag, Wand2, BellRing, BookOpen, CalendarClock, Ban, Trash2, X, Target, Sparkles, Check, AlertTriangle, ArrowDownWideNarrow, Briefcase, ChevronDown, ChevronUp, Clock, Euro, ExternalLink, Eye, EyeOff, MapPin, MoreVertical, Send, RefreshCw, Search, Settings2, Star } from 'lucide-react'
 import type { FeedItem, JobReview, JobStatus, MarkState, Offer, ResumeDoc } from '../../types'
 import { useNavigate } from 'react-router-dom'
 import { uid } from '../../lib/ids'
@@ -13,7 +13,6 @@ import { benchFor, compareSalary, fmtK, fmtSalary, salaryBenchmarks, salaryOf, t
 import { redFlags, type RedFlag } from '../../lib/redflags'
 import { applyLearning, titleSimilarity, locationOf, regionOf, REGIONS, prefFor, bestReference, learnFromMarks, geocode, matchBest, resolveProfile, scoreClass, type MatchResult } from '../../lib/match'
 import { ClaudeRankModal } from './MatchTools'
-import { openSettings } from '../SettingsModal'
 import { AddJobModal } from './AddJobModal'
 import { useDocs } from '../../store/documents'
 import { useFeed } from '../../store/feed'
@@ -25,6 +24,7 @@ import { CvPickModal, useCvRanking } from './CvPick'
 import { AlertsModal } from './AlertsModal'
 import { Menu, MenuItem, Modal, Segmented, toast } from '../ui'
 import { CountUp, useCountUp } from '../../lib/useCountUp'
+import { ExpandSearch } from './Expand'
 import { FolderBoard, FolderCard, FolderOpen, type FolderLook } from './Folders'
 
 type Filter = 'new' | 'fav' | 'applied' | 'hidden' | 'out'
@@ -81,29 +81,50 @@ function TermInput({ terms, onAdd, placeholder }: { terms: string[]; onAdd: (t: 
   )
 }
 
-/** Filtre rapide (le temps de la visite) : titre, entreprise ou contrat. Une épingle le rend définitif. */
-function ExcludeBar({ terms, onChange, count, onPin, banned, onManage }: { terms: string[]; onChange: (t: string[]) => void; count: number; onPin: (t: string) => void; banned: number; onManage: () => void }) {
+/** Filtre rapide replié en bouton : il s'ouvre pour saisir des mots, et reste ouvert tant qu'un mot filtre la liste. */
+function ExpandFilter({ terms, onChange, count, onPin, banned, onManage }: { terms: string[]; onChange: (t: string[]) => void; count: number; onPin: (t: string) => void; banned: number; onManage: () => void }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  const show = open || terms.length > 0
+  useEffect(() => {
+    if (!open) return
+    const out = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false)
+    document.addEventListener('pointerdown', out)
+    return () => document.removeEventListener('pointerdown', out)
+  }, [open])
   return (
-    <div className="exclude-bar">
-      <span className="muted small" title="Masque le temps de la visite les annonces dont le titre, l'entreprise ou le contrat contient ces mots">
-        <Ban size={13} /> Filtrer :
-      </span>
-      {terms.map((t) => (
-        <span key={t} className="exclude-chip">
-          {t}
-          <button title={`Exclure « ${t} » définitivement (titre des annonces)`} onClick={() => onPin(t)}>
-            <Pin size={12} />
-          </button>
-          <button title={`Ne plus filtrer « ${t} »`} onClick={() => onChange(terms.filter((x) => x !== t))}>
-            <X size={12} />
-          </button>
-        </span>
-      ))}
-      <TermInput terms={terms} onAdd={(p) => onChange([...terms, ...p])} placeholder={terms.length ? 'Ajouter un mot' : 'Filtre rapide : ex. alternance, B2B (Entrée pour valider)'} />
-      {count > 0 && <span className="muted small">{count} masquée{count > 1 ? 's' : ''} par le filtre</span>}
-      <button className="btn sm ghost" onClick={onManage} title="Mots qui retirent définitivement les annonces dont le titre les contient">
-        <ShieldBan size={14} /> Mots exclus ({banned})
+    <div ref={ref} className={`xfilter${show ? ' open' : ''}`}>
+      <button
+        className={`icon-btn${terms.length ? ' on' : ''}`}
+        onClick={() => {
+          setOpen(!open || !!terms.length)
+          requestAnimationFrame(() => ref.current?.querySelector<HTMLInputElement>('.exclude-input')?.focus())
+        }}
+        title="Filtrer : masque le temps de la visite les annonces dont le titre, l'entreprise ou le contrat contient ces mots"
+        aria-label="Filtrer les annonces"
+      >
+        <ListFilter size={16} />
       </button>
+      {show && (
+        <div className="xfilter-body">
+          {terms.map((t) => (
+            <span key={t} className="exclude-chip">
+              {t}
+              <button title={`Exclure « ${t} » définitivement (titre des annonces)`} onClick={() => onPin(t)}>
+                <Pin size={12} />
+              </button>
+              <button title={`Ne plus filtrer « ${t} »`} onClick={() => onChange(terms.filter((x) => x !== t))}>
+                <X size={12} />
+              </button>
+            </span>
+          ))}
+          <TermInput terms={terms} onAdd={(p) => onChange([...terms, ...p])} placeholder={terms.length ? 'Ajouter un mot' : 'ex. alternance, B2B (Entrée)'} />
+          {count > 0 && <span className="muted small nowrap">{count} masquée{count > 1 ? 's' : ''}</span>}
+          <button className="icon-btn xs" onClick={onManage} title={`Mots exclus définitivement (${banned})`} aria-label="Mots exclus définitivement">
+            <ShieldBan size={14} />
+          </button>
+        </div>
+      )}
     </div>
   )
 }
@@ -1268,7 +1289,7 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
     return () => clearTimeout(t)
   }, [veille])
   const [filter, setFilter] = useState<Filter>('new')
-  const [alert, setAlert] = useState<string>('all')
+  const [alert] = useState<string>('all')
   // métier choisi depuis la page Métiers (loupe) : annonces de la veille rattachées à ce métier
   const [metier, setMetier] = useState<{ code: string; label: string } | null>(() => {
     try {
@@ -1652,35 +1673,85 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
   }
 
   const noAlerts = !watch.alerts.length
-  return (
-    <>
-      <div className="jobs-head">
+  // barre de la page : en mode dossiers, elle flotte sur le plan (comme sur Candidatures), en icônes seules
+  const boardMode = !noAlerts && !!feed && ready && shown.length > 0 && density === 'folders'
+  const setSortKeep = (v: 'date' | 'score') => {
+    setSort(v)
+    try {
+      localStorage.setItem('resume-jobs-sort', v)
+    } catch {
+      /* ignore */
+    }
+  }
+  const bar = (
+    <div className={`dash-filter jobs-bar${boardMode ? ' board-overlay' : ''}`}>
+      <div className="row-gap">
         <Segmented
           value={filter}
           onChange={setFilter}
           options={[
-            { value: 'new', label: `À trier (${counts.new})` },
-            { value: 'fav', label: `Favoris (${counts.fav})` },
-            { value: 'applied', label: `Postulées (${counts.applied})` },
-            { value: 'hidden', label: `Masquées (${counts.hidden})` },
-            { value: 'out', label: `Hors critères (${counts.out})`, title: "Offres en présentiel au-delà de votre périmètre, dont le type de contrat n'est pas recherché, ou dont le métier est sans rapport avec vos profils (note 0)" },
+            { value: 'new', label: <span className="seg-ic"><Inbox size={16} />{counts.new > 0 && <i>{counts.new}</i>}</span>, title: `À trier (${counts.new})` },
+            { value: 'fav', label: <Star size={16} />, title: `Favoris (${counts.fav})` },
+            { value: 'applied', label: <Send size={16} />, title: `Postulées (${counts.applied})` },
+            { value: 'hidden', label: <EyeOff size={16} />, title: `Masquées (${counts.hidden})` },
+            { value: 'out', label: <Ban size={16} />, title: `Hors critères (${counts.out}) : offres en présentiel au-delà de votre périmètre, dont le type de contrat n'est pas recherché, ou dont le métier est sans rapport avec vos profils` },
           ]}
         />
-        <div className="row-gap">
-          <button className="btn" onClick={() => setAddOpen(true)} title="Ajouter une annonce trouvée ailleurs, depuis son lien">
-            <Plus size={16} /> Ajouter une annonce
+        <div className="bar-group">
+          <button className="icon-btn" onClick={() => setSettings(true)} title="Alertes et veille" aria-label="Alertes et veille">
+            <BellRing size={16} />
           </button>
-          <button className="btn" onClick={() => openSettings('profile')} title="Ouvre le profil de recherche dans les Réglages : CV de référence, métiers visés, diplôme, domicile">
-            <Target size={16} /> Mon profil
-          </button>
-          <button className="btn" onClick={() => setSettings(true)}>
-            <Settings2 size={16} /> Alertes et veille
-          </button>
-          <button className="btn" onClick={launchVeille} disabled={veilleBusy || syncStatus === 'off'} title="Lance la veille maintenant (emails d'alerte, pages carrières, offres publiques), attend sa fin puis récupère les nouvelles annonces">
-            <RefreshCw size={16} className={veilleBusy || syncStatus === 'syncing' ? 'spin' : ''} /> {veilleBusy ? 'Veille en cours' : 'Lancer la veille'}
+          <button className="icon-btn" onClick={launchVeille} disabled={veilleBusy || syncStatus === 'off'} title={veilleBusy ? 'Veille en cours' : "Lancer la veille maintenant (emails d'alerte, pages carrières, offres publiques), puis récupérer les nouvelles annonces"} aria-label="Lancer la veille">
+            <RefreshCw size={16} className={veilleBusy || syncStatus === 'syncing' ? 'spin' : ''} />
           </button>
         </div>
       </div>
+      <div className="row-gap">
+        <ExpandSearch value={q} onChange={setQ} placeholder="Poste, entreprise, ville…" label="Rechercher une annonce" />
+        <div className="bar-group">
+          <ExpandFilter
+            terms={quick}
+            onChange={setQuick}
+            count={excludedCount}
+            banned={terms.length}
+            onManage={() => setBannedOpen(true)}
+            onPin={(t) => {
+              setQuick(quick.filter((x) => x !== t))
+              if (!terms.some((x) => norm(x) === norm(t))) setExcludes([...terms, t])
+              toast.ok(`« ${t} » exclu définitivement : gérez la liste avec le bouclier du filtre`)
+            }}
+          />
+          <button className="icon-btn" onClick={() => setSortKeep(sort === 'score' ? 'date' : 'score')} title={sort === 'score' ? 'Trié par correspondance, avis de Claude en priorité (cliquer : les plus récentes d\'abord)' : 'Trié par date, les plus récentes d\'abord (cliquer : par correspondance)'} aria-label="Changer le tri">
+            {sort === 'score' ? <ArrowDownWideNarrow size={16} /> : <Clock size={16} />}
+          </button>
+        </div>
+        <Segmented
+          value={density}
+          onChange={(v) => {
+            setDensity(v)
+            try {
+              localStorage.setItem('resume-jobs-density', v)
+            } catch {
+              /* ignore */
+            }
+          }}
+          options={[
+            { value: 'folders', label: <Folder size={16} />, title: 'Dossiers : les annonces regroupées par note, sur un plan à zoomer' },
+            { value: 'cards', label: <LayoutGrid size={16} />, title: "Cartes : le détail au survol, l'annonce complète en fenêtre au clic" },
+            { value: 'compact', label: <List size={16} />, title: "Liste : une ligne par annonce, les critères décisifs seulement" },
+            { value: 'detailed', label: <Rows3 size={16} />, title: 'Détaillé : tous les critères et toutes les actions sur chaque carte' },
+          ]}
+        />
+        <button className="btn primary icon-only" onClick={() => setAddOpen(true)} title="Ajouter une annonce trouvée ailleurs, depuis son lien" aria-label="Ajouter une annonce">
+          <Plus size={17} />
+        </button>
+      </div>
+    </div>
+  )
+
+  return (
+    <>
+      {!boardMode && bar}
       {(veille || (syncStatus === 'error' && syncMessage)) && (
         <p className={`veille-status ${veille?.tone ?? (veille ? '' : 'error')}`}>
           {veille ? veille.text : `Synchronisation impossible : ${syncMessage}`}
@@ -1703,64 +1774,9 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
         </div>
       ) : (
         <>
-          <div className="jobs-filters">
-            <div className="jf-row">
-              <div className="rome-search small">
-                <Search size={15} />
-                <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher (poste, entreprise, ville)" />
-                {q && (
-                  <button className="icon-btn xs" onClick={() => setQ('')} title="Effacer">
-                    <X size={13} />
-                  </button>
-                )}
-              </div>
-              <select className="input select alert-select" value={alert} onChange={(e) => setAlert(e.target.value)} title="Filtrer par alerte">
-                <option value="all">Toutes les alertes</option>
-                {myRomes.size > 0 && <option value="metiers">★ Mes métiers (visés et suggérés)</option>}
-                {gitems.some((i) => i.alerts.includes('email')) && <option value="email">Alertes email</option>}
-                {watch.alerts.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.keywords || 'Sans titre'}
-                  </option>
-                ))}
-              </select>
-              <div className="jf-sort">
-                <span className="muted small">Trier :</span>
-                <Segmented
-                  value={sort}
-                  onChange={(v) => {
-                    setSort(v)
-                    try {
-                      localStorage.setItem('resume-jobs-sort', v)
-                    } catch {
-                      /* ignore */
-                    }
-                  }}
-                  options={[
-                    { value: 'date', label: 'Récentes' },
-                    { value: 'score', label: <><ArrowDownWideNarrow size={13} /> Correspondance</>, title: 'Trier par indice de correspondance (avis de Claude en priorité)' },
-                  ]}
-                />
-              </div>
-              <Segmented
-                value={density}
-                onChange={(v) => {
-                  setDensity(v)
-                  try {
-                    localStorage.setItem('resume-jobs-density', v)
-                  } catch {
-                    /* ignore */
-                  }
-                }}
-                options={[
-                  { value: 'folders', label: 'Dossiers', title: 'Les annonces en dossiers, regroupées par note, sur un plan à zoomer' },
-                  { value: 'cards', label: 'Cartes', title: "Des cartes épurées : le détail au survol, l'annonce complète en fenêtre au clic" },
-                  { value: 'compact', label: 'Liste', title: "Une ligne par annonce, les critères décisifs seulement ; un clic ouvre l'annonce" },
-                  { value: 'detailed', label: 'Détaillé', title: 'Tous les critères et toutes les actions sur chaque carte' },
-                ]}
-              />
-            </div>
-            {metier && (
+          {metier && (
+            <div className="jobs-filters">
+            {(
               <div className="jobs-metier">
                 <span>
                   Annonces pour <strong>{metier.label}</strong> : {filtered.length}
@@ -1773,19 +1789,8 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
                 </button>
               </div>
             )}
-            <ExcludeBar
-              terms={quick}
-              onChange={setQuick}
-              count={excludedCount}
-              banned={terms.length}
-              onManage={() => setBannedOpen(true)}
-              onPin={(t) => {
-                setQuick(quick.filter((x) => x !== t))
-                if (!terms.some((x) => norm(x) === norm(t))) setExcludes([...terms, t])
-                toast.ok(`« ${t} » exclu définitivement : gérez la liste dans « Mots exclus »`)
-              }}
-            />
-          </div>
+            </div>
+          )}
 
           {feed?.status === 'error' && (
             <div className="notice warn">
@@ -1861,6 +1866,7 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
                 items: z === 'all' ? shown : shown.filter((i) => zoneOf(i) === z),
               })).filter((g) => g.items.length)}
               tabOf={(i) => jobLook(i).tint!.tab}
+              overlay={bar}
               card={(i) => <FolderCard offer={asOffer(i)} docs={[]} next={jobNext(i)} look={jobLook(i)} onOpen={(el) => setJobFolder({ id: i.id, el })} />}
             />
           ) : shown.length ? (

@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
-import { Check, ChevronDown, ChevronLeft, ChevronRight, Layers, PanelTopOpen, Trash2, X } from 'lucide-react'
+import { Check, ChevronDown, ExternalLink, ChevronLeft, ChevronRight, Layers, PanelTopOpen, Trash2, X } from 'lucide-react'
 import type { AnyDoc, Offer } from '../../types'
 import { useDocs } from '../../store/documents'
 import { JOB_STATUS } from '../../lib/offers'
@@ -734,7 +734,14 @@ export function FolderOpen({
             {best !== undefined && <ScoreRing value={best} size={58} />}
           </div>
           <div className="fo-sub">
-            {offer.company ?? 'Entreprise non renseignée'}
+            {offer.url ? (
+              <a className="fo-company-link" href={offer.url} target="_blank" rel="noreferrer" title="Ouvrir l'annonce sur le site (pour copier son texte)">
+                {offer.company ?? 'Entreprise non renseignée'}
+                <ExternalLink size={12} />
+              </a>
+            ) : (
+              offer.company ?? 'Entreprise non renseignée'
+            )}
             {offer.location ? ` · ${offer.location}` : ''} · <Pay offer={offer} />
           </div>
           <div className="fo-foot">

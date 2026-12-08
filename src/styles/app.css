@@ -8703,3 +8703,6 @@ svg.filled { animation: star-pop var(--bounce-ms) var(--bounce); }
 .rome-chip-add:hover { border-color: var(--accent); color: var(--ink); }
 .rome-chip-add.on { border-style: solid; border-color: color-mix(in srgb, var(--accent) 60%, transparent); background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--ink); }
 .fo-title .fo-ic.sm { display: inline-grid; width: 30px; height: 30px; margin-left: 10px; vertical-align: 3px; }
+.fo-company-link { display: inline-flex; align-items: center; gap: 4px; color: inherit; text-decoration: none; border-bottom: 1px dashed color-mix(in srgb, currentColor 45%, transparent); transition: color 0.2s, border-color 0.2s; }
+.fo-company-link:hover { color: var(--accent); border-color: var(--accent); }
+.fo-company-link svg { opacity: 0.6; }

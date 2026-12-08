@@ -2039,8 +2039,8 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
             look={jobLook(it)}
             markWith={refCvOf(it)}
             onClose={() => setJobFolder(null)}
-            // un clic sur l'aperçu de l'annonce : coller son texte complet
-            onEditOffer={() => setPasteFor(it.id)}
+            // un clic sur l'aperçu de l'annonce : sa fiche détaillée
+            onEditOffer={() => setJobDetail(it.id)}
             titleExtra={
               <button
                 className="fo-ic sm"

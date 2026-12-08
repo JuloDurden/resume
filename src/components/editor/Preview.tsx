@@ -25,6 +25,16 @@ interface Props {
   canvas?: { reserve: number }
 }
 
+/** Place qu'occupe la première page dans l'éditeur à son ouverture (même calcul que le cadrage du plan de travail). */
+export function editorPageRect(pageW = 794, reserve = 476) {
+  const w = window.innerWidth
+  const avail = w - (w > 1100 ? reserve : 0)
+  const z = Math.max(0.25, Math.min(1.6, (avail - 96) / pageW))
+  const left = Math.max(24, (avail - pageW * z) / 2)
+  const top = 55 + 28
+  return { left, top, width: pageW * z }
+}
+
 export function Preview(props: Props) {
   return props.canvas ? <CanvasPreview {...props} canvas={props.canvas} /> : <ScrollPreview {...props} />
 }

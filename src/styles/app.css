@@ -8526,3 +8526,41 @@ svg.filled { animation: star-pop var(--bounce-ms) var(--bounce); }
 .pile-label { position: absolute; left: 0; bottom: 0; font-size: 13px; color: var(--ink-3); }
 .board-pile { --fd-front: #f6f6f7; }
 :root[data-theme='dark'] .board-pile { --fd-front: #1b1c20; }
+/* ---- aperçu : pages posées l'une sur l'autre ---- */
+.fo-pv-scroll.deck { overflow: hidden; }
+.fo-pv-scroll.deck .fo-fulldoc,
+.fo-pv-scroll.deck .paper-stack { position: relative; }
+.fo-pv-scroll.deck .cv-page,
+.fo-pv-scroll.deck .paper-box {
+  position: absolute !important;
+  left: 0;
+  top: 0;
+  margin: 0 !important;
+  transform-origin: 50% 0;
+  box-shadow: 0 -6px 26px rgba(0, 0, 0, 0.22);
+  transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1), filter 0.45s ease;
+}
+.fo-dots { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); z-index: 3; display: flex; flex-direction: column; gap: 7px; padding: 8px 5px; border-radius: 999px; background: rgba(24, 24, 27, 0.55); }
+.fo-dots button { width: 7px; height: 7px; padding: 0; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.45); cursor: pointer; transition: height 0.3s var(--spring), background 0.2s; }
+.fo-dots button.on { height: 18px; background: #fff; }
+.fo-arrow.left, .fo-arrow.right { left: auto; right: auto; }
+/* ---- passage aperçu → éditeur ---- */
+.fo-root.to-editor .fo-folder,
+.fo-root.to-editor .fo-bar,
+.fo-root.to-editor .fo-arrow,
+.fo-root.to-editor .fo-count,
+.fo-root.to-editor .fo-trash,
+.fo-root.to-editor .fo-pv-catch,
+.fo-root.to-editor .fo-edit,
+.fo-root.to-editor .fo-dots { opacity: 0 !important; transition: opacity 0.3s ease; pointer-events: none; }
+.fo-root.to-editor .fo-backdrop { background: #dfe3e8; transition: background 0.5s ease; }
+:root[data-theme='dark'] .fo-root.to-editor .fo-backdrop { background: #16181d; }
+.fo-pv-scroll.to-editor { background: transparent; }
+.editor.enter-soft .topbar { animation: chrome-down 0.45s 0.08s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.editor.enter-soft .editor-dock { animation: chrome-up 0.5s 0.18s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.editor.enter-soft .preview-toolbar { animation: fade-in 0.4s 0.3s both; }
+.editor.leave-soft .topbar { animation: chrome-down 0.24s ease-in reverse both; }
+.editor.leave-soft .editor-dock { animation: chrome-up 0.24s ease-in reverse both; }
+.editor.leave-soft .preview-toolbar { opacity: 0; transition: opacity 0.2s; }
+@keyframes chrome-down { from { opacity: 0; transform: translateY(-14px); } }
+@keyframes chrome-up { from { opacity: 0; translate: 0 22px; } }

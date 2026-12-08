@@ -7,7 +7,7 @@ import { useDocs } from '../../store/documents'
 import { JOB_STATUS } from '../../lib/offers'
 import { payOf } from '../../lib/pay'
 import { commuteOf } from '../../lib/commute'
-import { reduced, SPRING, SOFT } from '../../lib/motion'
+import { reduced, SPRING } from '../../lib/motion'
 import { DocThumb } from '../DocThumb'
 import { AnyDocView } from '../../render/DocumentView'
 import { PAGE_SIZES } from '../../render/Paginator'
@@ -20,6 +20,7 @@ import { Timeline } from './MetroTimeline'
 import { PayInline, useFuel } from './PayTools'
 import { openPath } from './DocCard'
 import { useCountUp } from '../../lib/useCountUp'
+import { editorPageRect } from '../editor/Preview'
 
 /* Candidatures en dossiers : chaque candidature est une chemise cartonnée qui contient
    ses pièces (annonce, CV, lettres, échanges). Les mouvements imitent du vrai papier :
@@ -299,6 +300,39 @@ export function FolderOpen({
   const [pv, setPv] = useState<number | null>(start >= 0 ? start : null)
   const [away, setAway] = useState<number | null>(start >= 0 ? start : null) // pièce sortie du dossier
   const [trashing, setTrashing] = useState(false)
+  // pages de la pièce en aperçu : elles se posent l'une sur l'autre à la molette
+  const [pg, setPg] = useState(0)
+  const [pgCount, setPgCount] = useState(1)
+  const wheelAcc = useRef(0)
+  const wheelLock = useRef(0)
+  useEffect(() => setPg(0), [pv])
+  useLayoutEffect(() => {
+    const el = pvRef.current?.querySelector<HTMLElement>('.fo-pv-scroll')
+    if (!el) return
+    const pages = [...el.querySelectorAll<HTMLElement>('.cv-page, .paper-box')]
+    if (pages.length !== pgCount) setPgCount(pages.length || 1)
+    el.classList.toggle('deck', pages.length > 1)
+    pages.forEach((p, i) => {
+      p.style.zIndex = String(i + 1)
+      // les pages déjà lues restent dessous, leur bord dépasse en haut comme une pile
+      p.style.transform = i < pg ? `translateY(${i * 9}px) scale(${1 - (pg - i) * 0.025})` : i === pg ? `translateY(${i * 9}px)` : 'translateY(104%) rotate(1.6deg)'
+      p.style.filter = i < pg ? 'brightness(0.86)' : ''
+    })
+  })
+  const turn = (dir: number) => {
+    setPg((v) => Math.max(0, Math.min(pgCount - 1, v + dir)))
+  }
+  const onDeckWheel = (e: React.WheelEvent) => {
+    if (pgCount < 2) return
+    const now = Date.now()
+    if (now < wheelLock.current) return
+    wheelAcc.current += e.deltaY
+    if (Math.abs(wheelAcc.current) > 50) {
+      turn(wheelAcc.current > 0 ? 1 : -1)
+      wheelAcc.current = 0
+      wheelLock.current = now + 520
+    }
+  }
   const [leaving, setLeaving] = useState<{ i: number; dir: number; k: number } | null>(null)
   const closing = useRef(false)
   const busy = useRef(false)
@@ -309,9 +343,13 @@ export function FolderOpen({
     document.body.style.overflow = 'hidden'
     const f = folderRef.current
     if (f && !reduced() && start >= 0) {
-      // retour de l'éditeur : le dossier est déjà ouvert, la pièce en aperçu
-      backdropRef.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' })
-      f.animate([{ opacity: 0, transform: 'translateY(30px)' }, { opacity: 1, transform: 'none' }], { duration: 380, easing: SOFT.ease })
+      // retour de l'éditeur : on part du fond de l'éditeur, le dossier et les autres dossiers réapparaissent
+      const bg = document.documentElement.dataset.theme === 'dark' ? '#16181d' : '#dfe3e8'
+      backdropRef.current?.animate([{ background: bg, opacity: 1 }, { background: bg, opacity: 1, offset: 0.35 }, {}], { duration: 900, easing: 'ease-in-out' })
+      f.animate([{ opacity: 0, transform: 'translateY(40px)' }, { opacity: 0, offset: 0.35, transform: 'translateY(40px)' }, { opacity: 1, transform: 'none' }], { duration: 820, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' })
+      document.querySelectorAll<HTMLElement>('.fo-bar, .fo-arrow, .fo-count, .fo-trash').forEach((x) =>
+        x.animate([{ opacity: 0 }, { opacity: 0, offset: 0.5 }, { opacity: 1 }], { duration: 800, easing: 'ease-out' }),
+      )
     } else if (f && origin && !reduced()) {
       const a = origin.getBoundingClientRect()
       const b = f.getBoundingClientRect()
@@ -431,7 +469,13 @@ export function FolderOpen({
     if (start >= 0 && pv === start && !pvRef.current.dataset.flown) {
       // retour de l'éditeur : l'aperçu réapparaît sans quitter le dossier
       pvRef.current.dataset.flown = String(pv)
-      pvRef.current.animate([{ opacity: 0, transform: 'scale(0.96)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: SOFT.ease })
+      // retour de l'éditeur : la feuille dézoome de sa place dans l'éditeur jusqu'à l'aperçu
+      const b = pvRef.current.getBoundingClientRect()
+      const t = editorPageRect()
+      const k = t.width / b.width
+      const dx = t.left + t.width / 2 - (b.left + b.width / 2)
+      const dy = t.top + (b.height * k) / 2 - (b.top + b.height / 2)
+      pvRef.current.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${k})`, borderRadius: '0px' }, { transform: 'none', borderRadius: '8px' }], { duration: 640, easing: 'cubic-bezier(0.3, 0, 0.2, 1)' })
       return
     }
     if (pvRef.current.dataset.flown === String(pv)) return
@@ -539,7 +583,31 @@ export function FolderOpen({
       } catch {
         /* ignore */
       }
-      navigate(openPath(p.doc))
+      const go2 = () => navigate(openPath(p.doc!))
+      const el = pvRef.current
+      if (!el || reduced()) return go2()
+      busy.current = true
+      setPg(0)
+      // la feuille glisse et grandit jusqu'à sa place dans l'éditeur ; le dossier et le fond s'effacent
+      const a = el.getBoundingClientRect()
+      const t = editorPageRect()
+      const k = t.width / a.width
+      const dx = t.left + t.width / 2 - (a.left + a.width / 2)
+      const dy = t.top + (a.height * k) / 2 - (a.top + a.height / 2)
+      el.querySelector('.fo-pv-scroll')?.classList.add('to-editor')
+      el.animate([{ transform: 'none', borderRadius: '8px' }, { transform: `translate(${dx}px, ${dy}px) scale(${k})`, borderRadius: '0px', boxShadow: '0 2px 12px rgba(0,0,0,0.16)' }], {
+        duration: 620,
+        easing: 'cubic-bezier(0.65, 0, 0.25, 1)',
+        fill: 'forwards',
+      })
+      const root = el.closest('.fo-root') as HTMLElement | null
+      root?.classList.add('to-editor')
+      try {
+        sessionStorage.setItem('resume-editor-enter', '1')
+      } catch {
+        /* ignore */
+      }
+      setTimeout(go2, 600)
     }
     else if (p.kind === 'offer') onEditOffer()
     else onDetails()
@@ -552,6 +620,12 @@ export function FolderOpen({
         e.preventDefault()
         if (pv !== null) unpreview()
         else close()
+      } else if (pv !== null && (e.key === 'ArrowDown' || e.key === 'PageDown')) {
+        e.preventDefault()
+        turn(1)
+      } else if (pv !== null && (e.key === 'ArrowUp' || e.key === 'PageUp')) {
+        e.preventDefault()
+        turn(-1)
       } else if (pv !== null && e.key === 'ArrowRight') go(1)
       else if (pv !== null && e.key === 'ArrowLeft') go(-1)
     }
@@ -628,16 +702,23 @@ export function FolderOpen({
       {cur && pv !== null && (
         <div className="fo-pv-layer">
           <div className="fo-pv-catch" onClick={unpreview} />
-          <button className="fo-arrow left" onClick={() => go(-1)} aria-label="Pièce précédente" title="Pièce précédente (←)">
+          <button className="fo-arrow left" style={{ left: `calc(50% - ${PW / 2 + 84}px)` }} onClick={() => go(-1)} aria-label="Pièce précédente" title="Pièce précédente (←)">
             <ChevronLeft size={24} />
           </button>
           {leaving && pieces[leaving.i] && <Leaving key={leaving.k} dir={leaving.dir} onDone={() => setLeaving(null)} w={PW} h={PH}>
             <PieceContent piece={pieces[leaving.i]} offer={offer} width={PW} full marks={marks} />
           </Leaving>}
-          <div ref={pvRef} key="pv" className="fo-pv" style={{ width: PW, height: PH }} onClick={() => !trashing && edit(cur)} role="button" tabIndex={0} aria-label={`Modifier : ${cur.label}`}>
+          <div ref={pvRef} key="pv" className="fo-pv" style={{ width: PW, height: PH }} onWheel={onDeckWheel} onClick={() => !trashing && edit(cur)} role="button" tabIndex={0} aria-label={`Modifier : ${cur.label}`}>
             <div className="fo-pv-scroll">
               <PieceContent piece={cur} offer={offer} width={PW} full marks={marks} />
             </div>
+            {pgCount > 1 && (
+              <span className="fo-dots" onClick={(e) => e.stopPropagation()}>
+                {Array.from({ length: pgCount }, (_, i) => (
+                  <button key={i} className={i === pg ? 'on' : ''} onClick={() => setPg(i)} aria-label={`Page ${i + 1}`} />
+                ))}
+              </span>
+            )}
             <span className="fo-fold" />
             <span className="fo-crinkle" />
             {!trashing && <span className="fo-edit">{cur.doc ? 'Ouvrir dans l’éditeur' : cur.kind === 'offer' ? "Modifier l'annonce" : 'Voir la fiche détaillée'}</span>}
@@ -651,11 +732,12 @@ export function FolderOpen({
             <span className="fo-bin-lid" />
             <span className="fo-bin-body" />
           </div>
-          <button className="fo-arrow right" onClick={() => go(1)} aria-label="Pièce suivante" title="Pièce suivante (→)">
+          <button className="fo-arrow right" style={{ right: `calc(50% - ${PW / 2 + 84}px)` }} onClick={() => go(1)} aria-label="Pièce suivante" title="Pièce suivante (→)">
             <ChevronRight size={24} />
           </button>
           <span className="fo-count">
             <b style={{ color: cur.color }}>{cur.label}</b> · {pv + 1} / {n}
+            {pgCount > 1 ? ` · page ${pg + 1} / ${pgCount}` : ''}
           </span>
         </div>
       )}

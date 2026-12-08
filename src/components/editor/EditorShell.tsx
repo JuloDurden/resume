@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Link } from 'react-router-dom'
 import { ChevronLeft, Download, FileJson, FileSignature, FileText, FileType2, Redo2, Undo2, X } from 'lucide-react'
 import type { AnyDoc } from '../../types'
@@ -91,10 +92,36 @@ export function EditorShell({ doc, tabs, tab, setTab, panel, preview, onPrint, e
     return () => window.removeEventListener('keydown', onKey)
   }, [open])
   const current = tabs.find((t) => t.id === tab)
+  // arrivée depuis l'aperçu d'un dossier : le document est déjà à sa place, les outils apparaissent en fondu
+  const [enter] = useState(() => {
+    try {
+      const v = sessionStorage.getItem('resume-editor-enter')
+      sessionStorage.removeItem('resume-editor-enter')
+      return !!v
+    } catch {
+      return false
+    }
+  })
+  const [leaving, setLeaving] = useState(false)
+  const navigate = useNavigate()
+  const back = (e: React.MouseEvent) => {
+    // retour vers le dossier : les outils s'effacent avant que la feuille ne revienne à l'aperçu
+    let toFolder = false
+    try {
+      toFolder = !!sessionStorage.getItem('resume-folder-return')
+    } catch {
+      /* ignore */
+    }
+    if (!toFolder || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    e.preventDefault()
+    setOpen(false)
+    setLeaving(true)
+    setTimeout(() => navigate('/'), 260)
+  }
   return (
-    <div className="editor">
+    <div className={`editor${enter ? ' enter-soft' : ''}${leaving ? ' leave-soft' : ''}`}>
       <header className="topbar">
-        <Link to="/" className="icon-btn" title="Mes documents">
+        <Link to="/" className="icon-btn" title="Mes documents" onClick={back}>
           <ChevronLeft size={18} />
         </Link>
         <span className={`kind-badge ${doc.kind}`}>{doc.kind === 'resume' ? 'CV' : 'Lettre'}</span>

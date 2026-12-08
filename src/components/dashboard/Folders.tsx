@@ -726,17 +726,40 @@ export function FolderBoard({
   docsOf,
   nextOf,
   onOpen,
+  overlay,
 }: {
   groups: BoardGroup[]
   docsOf: (o: Offer) => AnyDoc[]
   nextOf: (o: Offer) => string
   onOpen: (o: Offer, el: HTMLElement) => void
+  /** barre d'outils posée en surimpression en haut du plan */
+  overlay?: ReactNode
 }) {
   const boxRef = useRef<HTMLDivElement>(null)
+  const barRef = useRef<HTMLDivElement>(null)
+  // le plan occupe toute la hauteur jusqu'au bas de la fenêtre
+  useLayoutEffect(() => {
+    const el = boxRef.current
+    if (!el) return
+    const size = () => {
+      const top = el.getBoundingClientRect().top + window.scrollY
+      let h = Math.max(420, window.innerHeight - top - 14)
+      el.style.height = `${h}px`
+      // marges de la page sous le plan : on les retire pour qu'il touche le bas sans faire défiler
+      const over = document.documentElement.scrollHeight - window.innerHeight
+      if (over > 0) {
+        h = Math.max(420, h - over)
+        el.style.height = `${h}px`
+      }
+    }
+    size()
+    window.addEventListener('resize', size)
+    return () => window.removeEventListener('resize', size)
+  }, [])
   const innerRef = useRef<HTMLDivElement>(null)
   const [view, setView] = useState<{ z: number; x: number; y: number } | null>(() => {
     try {
-      return JSON.parse(sessionStorage.getItem('resume-board-view') ?? 'null')
+      return JSON.parse(sessionStorage.getItem('resume-board-view2') ?? 'null')
     } catch {
       return null
     }
@@ -749,8 +772,9 @@ export function FolderBoard({
     if (!box || !inner) return
     const w = inner.offsetWidth
     const h = inner.offsetHeight
-    const z = Math.max(ZMIN, Math.min(1, (box.clientWidth - 48) / w, (box.clientHeight - 48) / h))
-    setView({ z, x: Math.max(24, (box.clientWidth - w * z) / 2), y: 24 })
+    const top = (barRef.current?.offsetHeight ?? 0) + 30
+    const z = Math.max(ZMIN, Math.min(1, (box.clientWidth - 48) / w, (box.clientHeight - top - 24) / h))
+    setView({ z, x: Math.max(24, (box.clientWidth - w * z) / 2), y: top })
   }, [])
   useLayoutEffect(() => {
     if (!view) fit()
@@ -758,7 +782,7 @@ export function FolderBoard({
   useEffect(() => {
     if (view)
       try {
-        sessionStorage.setItem('resume-board-view', JSON.stringify(view))
+        sessionStorage.setItem('resume-board-view2', JSON.stringify(view))
       } catch {
         /* ignore */
       }
@@ -776,7 +800,7 @@ export function FolderBoard({
     const el = boxRef.current
     if (!el) return
     const onWheel = (e: WheelEvent) => {
-      if ((e.target as HTMLElement).closest('.board-tools')) return
+      if ((e.target as HTMLElement).closest('.board-tools, .board-bar')) return
       e.preventDefault()
       const r = el.getBoundingClientRect()
       if (e.shiftKey) return setView((v) => (v ? { ...v, x: v.x - (e.deltaY || e.deltaX) } : v))
@@ -814,6 +838,7 @@ export function FolderBoard({
       className={`folder-board${drag?.moved ? ' dragging' : ''}`}
       onMouseDown={(e) => {
         if (!view) return
+        if ((e.target as HTMLElement).closest('.board-bar, .board-tools, .menu')) return
         const onFolder = (e.target as HTMLElement).closest('.fd, button, a, input')
         if (e.button === 1 || (e.button === 0 && !onFolder)) {
           e.preventDefault()
@@ -839,6 +864,12 @@ export function FolderBoard({
           </section>
         ))}
       </div>
+      {!groups.length && <p className="board-empty">Aucune candidature pour cette recherche.</p>}
+      {overlay && (
+        <div className="board-bar" ref={barRef}>
+          {overlay}
+        </div>
+      )}
       <div className="board-tools">
         <button className="icon-btn" onClick={() => step(1 / 1.2)} title="Dézoomer (molette)" aria-label="Dézoomer">
           −

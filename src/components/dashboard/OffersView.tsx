@@ -752,9 +752,10 @@ export function OffersView() {
     { id: 'done', title: 'Refusées', sub: 'repliées' },
   ]
 
-  return (
-    <>
-      <div className="dash-filter">
+  // en mode dossiers, la barre (compteurs, recherche, affichage, ajout) flotte sur le plan de travail
+  const boardMode = view === 'folders' && offers.length > 0
+  const toolbar = (
+      <div className={`dash-filter${boardMode ? ' board-overlay' : ''}`}>
         <div className="offer-counters" role="tablist" aria-label="Filtrer les candidatures">
           {([
             { id: 'all', n: offers.length, label: 'candidatures' },
@@ -832,6 +833,10 @@ export function OffersView() {
           </Menu>
         </div>
       </div>
+  )
+  return (
+    <>
+      {!boardMode && toolbar}
       {!offers.length ? (
         <div className="empty-state">
           <Briefcase size={28} className="muted" />
@@ -849,12 +854,13 @@ export function OffersView() {
       ) : view === 'stats' ? (
         <OfferStats offers={offers} />
       ) : view === 'folders' ? (
-        shown.length ? (
+        boardMode ? (
           <FolderBoard
             groups={(filter === 'all' ? STAGES : STAGES.filter((g) => g.id === filter)).map((g) => ({ id: g.id, title: g.title, sub: g.sub, items: shown.filter((o) => stageOf(o) === g.id) })).filter((g) => g.items.length)}
             docsOf={docsOf}
             nextOf={(o) => nextStep(o, docsOf(o)).text}
             onOpen={(o, el) => setFolder({ id: o.id, el })}
+            overlay={toolbar}
           />
         ) : (
           <p className="muted">Aucune candidature ici{nq ? ' pour cette recherche' : ''}.</p>

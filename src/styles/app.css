@@ -8478,3 +8478,18 @@ svg.filled { animation: star-pop var(--bounce-ms) var(--bounce); }
 }
 .board-tools .icon-btn { width: 28px; height: 28px; font-size: 16px; }
 .board-tools span { min-width: 44px; text-align: center; color: var(--ink-2); }
+/* barre de la page posée sur le plan des dossiers */
+.folder-board { height: 600px; margin-bottom: 0; }
+.board-bar { position: absolute; top: 12px; left: 12px; right: 12px; z-index: 5; pointer-events: none; cursor: default; }
+.board-bar .dash-filter.board-overlay {
+  margin: 0;
+  pointer-events: auto;
+  padding: 8px 10px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--panel) 88%, transparent);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--line);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.16);
+}
+.dashboard:has(.folder-board) { padding-bottom: 14px; }
+.board-empty { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); margin: 0; color: var(--ink-3); font-size: 14px; }

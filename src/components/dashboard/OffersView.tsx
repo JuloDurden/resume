@@ -1,7 +1,7 @@
 import { docNameFor } from '../../lib/filename'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Mail, MailCheck, Building2, ChevronDown, Sparkles, BarChart3, BellRing, Undo2, BookOpen, CalendarClock, CalendarDays, Globe, Briefcase, Columns3, ExternalLink, FilePlus2, FileSignature, List, Link2, MessagesSquare, MoreVertical, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Mail, MailCheck, Building2, ChevronDown, Sparkles, BarChart3, BellRing, Undo2, BookOpen, CalendarClock, CalendarDays, Globe, Briefcase, Columns3, ExternalLink, FolderOpen, FilePlus2, FileSignature, List, Link2, MessagesSquare, MoreVertical, Pencil, Plus, Trash2 } from 'lucide-react'
 import { FollowUpModal, FollowUpPlanner, InterviewModal, InterviewPlanner, InterviewReport, RecruiterUpdateModal, ShareModal, followUpLabel } from './OfferTools'
 import { FEELING, MODE_LABEL, withOutcome, toReport, datedInterviews, daysUntil, fmtIn, fmtLong, fmtShort, slotWhere, upcomingInterview } from '../../lib/interviews'
 import { announcedBy, followUpsSinceUpdate, nextFollowUp, setDefaultFollowUpDays, setSilentDays, silentSince } from '../../lib/followup'
@@ -30,9 +30,10 @@ import { openPath } from './DocCard'
 import { useDocHover } from './DocsBrowser'
 import { CvPickModal } from './CvPick'
 import { CountUp } from '../../lib/useCountUp'
+import { FolderCard, FolderOpen as FolderOpenView } from './Folders'
 
 type Filter = 'all' | Stage
-type View = 'cards' | 'columns' | 'stats'
+type View = 'folders' | 'cards' | 'columns' | 'stats'
 
 const docName = (o: Offer) => (o.spontaneous ? (o.posts?.length === 1 ? docNameFor(o.posts[0]) : 'Candidature spontanée') : docNameFor(o.title, o.location))
 
@@ -688,9 +689,14 @@ export function OffersView() {
   const [filter, setFilter] = useState<Filter>('all')
   const [view, setView] = useState<View>(() => {
     try {
-      return (localStorage.getItem('resume-offers-view') as View) || 'cards'
+      // passage aux dossiers : proposé une fois à tout le monde
+      if (!localStorage.getItem('resume-offers-v2')) {
+        localStorage.setItem('resume-offers-v2', '1')
+        localStorage.removeItem('resume-offers-view')
+      }
+      return (localStorage.getItem('resume-offers-view') as View) || 'folders'
     } catch {
-      return 'cards'
+      return 'folders'
     }
   })
   const [editing, setEditing] = useState<string | null>(null)
@@ -700,6 +706,8 @@ export function OffersView() {
   const [q, setQ] = useState('')
   const [openId, setOpenId] = useState<string | null>(null)
   const [doneOpen, setDoneOpen] = useState(false)
+  const [folder, setFolder] = useState<{ id: string; el: HTMLElement } | null>(null)
+  const [details, setDetails] = useState<string | null>(null)
   // candidature ouverte depuis une autre vue (carte des entreprises)
   useEffect(() => {
     const take = () => {
@@ -765,6 +773,7 @@ export function OffersView() {
               }
             }}
             options={[
+              { value: 'folders', label: <FolderOpen size={15} />, title: 'Dossiers' },
               { value: 'cards', label: <List size={15} />, title: 'Liste par étapes' },
               { value: 'columns', label: <Columns3 size={15} />, title: 'Colonnes par statut' },
               { value: 'stats', label: <BarChart3 size={15} />, title: 'Statistiques de recherche' },
@@ -830,6 +839,42 @@ export function OffersView() {
         </div>
       ) : view === 'stats' ? (
         <OfferStats offers={offers} />
+      ) : view === 'folders' ? (
+        <div className="folder-list">
+          {!shown.length && <p className="muted">Aucune candidature ici{nq ? ' pour cette recherche' : ''}.</p>}
+          {(filter === 'all' ? STAGES : STAGES.filter((g) => g.id === filter)).map((g) => {
+            const items = shown.filter((o) => stageOf(o) === g.id)
+            if (!items.length) return null
+            const collapsed = g.id === 'done' && filter === 'all' && !doneOpen && !nq
+            return (
+              <section key={g.id} className={`job-zone oz-${g.id}`}>
+                <div className="zone-head">
+                  <span className="zone-dot" />
+                  <h3>{g.title}</h3>
+                  <span className="muted small">{g.sub}</span>
+                  <span className="zone-line" />
+                  <span className="muted small">{items.length}</span>
+                  {g.id === 'done' && doneOpen && filter === 'all' && (
+                    <button className="btn xs ghost" onClick={() => setDoneOpen(false)}>
+                      Replier
+                    </button>
+                  )}
+                </div>
+                {collapsed ? (
+                  <button className="zone-more" onClick={() => setDoneOpen(true)}>
+                    Afficher les {items.length} candidature{items.length > 1 ? 's' : ''} refusée{items.length > 1 ? 's' : ''}
+                  </button>
+                ) : (
+                  <div className="folder-grid">
+                    {items.map((o) => (
+                      <FolderCard key={o.id} offer={o} docs={docsOf(o)} next={nextStep(o, docsOf(o)).text} onOpen={(el) => setFolder({ id: o.id, el })} />
+                    ))}
+                  </div>
+                )}
+              </section>
+            )
+          })}
+        </div>
       ) : view === 'columns' ? (
         <div className={`offer-columns${openId && shown.some((o) => o.id === openId) ? ' has-open' : ''}`}>
           {(Object.keys(JOB_STATUS) as JobStatus[]).map((st) => {
@@ -890,6 +935,25 @@ export function OffersView() {
           }
         >
           <OfferFields offer={editingOffer} onChange={saveOffer} compact />
+        </Modal>
+      )}
+      {folder && offersMap[folder.id] && (
+        <FolderOpenView
+          offer={offersMap[folder.id]}
+          docs={docsOf(offersMap[folder.id])}
+          next={nextStep(offersMap[folder.id], docsOf(offersMap[folder.id])).text}
+          origin={folder.el}
+          onClose={() => setFolder(null)}
+          onEditOffer={() => setEditing(folder.id)}
+          onDetails={() => {
+            setOpenId(folder.id)
+            setDetails(folder.id)
+          }}
+        />
+      )}
+      {details && offersMap[details] && (
+        <Modal open wide onClose={() => setDetails(null)} title="Fiche de la candidature">
+          <div className="offer-list details-in-modal">{row(offersMap[details])}</div>
         </Modal>
       )}
       <OfferImportModal open={importing} onClose={() => setImporting(false)} />

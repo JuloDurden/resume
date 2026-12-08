@@ -105,7 +105,11 @@ export function DocsBrowser({ docs, left }: { docs: AnyDoc[]; left?: React.React
   const watch = useDocs((s) => s.watch)
   const allDocs = useDocs((s) => s.docs)
   const tracks = useMemo(() => watch.profile?.tracks ?? [], [watch.profile])
-  const [groupBy, setGroupBy] = useState<GroupBy>(() => read('resume-docs-group', 'none'))
+  // le regroupement par candidature est remplacé par les dossiers de la page Candidatures
+  const [groupBy, setGroupBy] = useState<GroupBy>(() => {
+    const g = read<GroupBy>('resume-docs-group', 'none')
+    return g === 'offer' ? 'none' : g
+  })
   const [layout, setLayout] = useState<'stack' | 'side'>(() => read('resume-docs-layout', 'stack'))
   const [folded, setFolded] = useState<Set<string>>(() => new Set(read<string[]>('resume-docs-folded', [])))
   // profils calculés sur tous les documents (une lettre suit le CV auquel elle est liée)
@@ -387,7 +391,6 @@ export function DocsBrowser({ docs, left }: { docs: AnyDoc[]; left?: React.React
               {(
                 [
                   ['profile', 'Par profil de recherche'],
-                  ['offer', 'Par candidature (CV et lettre de chaque offre)'],
                   ['none', 'Sans groupe'],
                 ] as const
               ).map(([v, l]) => (

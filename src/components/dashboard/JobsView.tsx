@@ -1943,6 +1943,17 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
                 <button className="fo-chip" onClick={() => setJobDetail(it.id)}>
                   Fiche détaillée
                 </button>
+                <button
+                  className="fo-chip danger"
+                  title="Supprimer définitivement cette annonce"
+                  onClick={() => {
+                    markGroup([it.id], 'deleted')
+                    setJobFolder(null)
+                    toast.ok('Annonce supprimée')
+                  }}
+                >
+                  <Trash2 size={12} /> Supprimer
+                </button>
               </>
             }
           />

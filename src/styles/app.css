@@ -8204,9 +8204,11 @@ svg.filled { animation: star-pop var(--bounce-ms) var(--bounce); }
 .fo-sub { font-size: 14px; color: rgba(250, 250, 250, 0.75); }
 .fo-foot { margin-top: auto; display: flex; align-items: center; gap: 10px; }
 .fo-next { font-size: 13px; color: var(--fd-ink); font-weight: 600; }
-.fo-chip { margin-right: auto; height: 32px; padding: 0 14px; border: 0; border-radius: 999px; background: rgba(0, 0, 0, 0.26); color: #fafafa; font: inherit; font-size: 12.5px; cursor: pointer; transition: background 0.2s, transform 0.25s var(--spring); }
+.fo-chip { margin-right: auto; height: 32px; padding: 0 14px; border: 0; border-radius: 999px; background: rgba(0, 0, 0, 0.26); color: #fafafa; font: inherit; font-size: 12.5px; cursor: pointer; white-space: nowrap; flex-shrink: 0; transition: background 0.2s, transform 0.25s var(--spring); }
 .fo-chip:hover { background: rgba(0, 0, 0, 0.4); }
 .fo-chip:active { transform: scale(0.95); }
+.fo-chip.danger { display: inline-flex; align-items: center; gap: 6px; color: #fecaca; }
+.fo-chip.danger:hover { background: rgba(185, 28, 28, 0.55); color: #fff; }
 .fo-pv-layer { position: absolute; inset: 0; z-index: 60; display: grid; place-items: center; pointer-events: none; }
 .fo-pv-layer > * { pointer-events: auto; }
 .fo-pv {

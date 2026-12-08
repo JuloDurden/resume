@@ -1,5 +1,5 @@
 import { docNameFor } from '../../lib/filename'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { strip } from '../../lib/ats'
 import { loadRomeIndex } from '../../lib/rome'
 import { buildRomeNear, type RomeNear } from '../../lib/romeNear'
@@ -129,6 +129,27 @@ function ExpandFilter({ terms, onChange, count, onPin, banned, onManage }: { ter
   )
 }
 
+/** Pastille dont la largeur suit son contenu en douceur : elle s'étire quand des boutons apparaissent et se resserre quand ils partent. */
+function Morph({ className, children }: { className: string; children: ReactNode }) {
+  const inner = useRef<HTMLDivElement>(null)
+  const [w, setW] = useState<number>()
+  useLayoutEffect(() => {
+    const el = inner.current
+    if (!el) return
+    const ro = new ResizeObserver(() => setW(el.offsetWidth))
+    ro.observe(el)
+    setW(el.offsetWidth)
+    return () => ro.disconnect()
+  }, [])
+  return (
+    <div className={`morph ${className}`} style={{ width: w }}>
+      <div ref={inner} className="morph-in">
+        {children}
+      </div>
+    </div>
+  )
+}
+
 type Density = 'folders' | 'cards' | 'compact' | 'detailed'
 type PickOption<T> = { value: T; icon: typeof Folder; title: string; label: string }
 const VIEWS: PickOption<Density>[] = [
@@ -155,7 +176,8 @@ function IconPicker<T extends string>({ value, onChange, options, badge, what }:
   const Cur = cur.icon
   const dot = badge !== undefined && badge > 0 && <i className="pick-badge">{badge}</i>
   return (
-    <div ref={ref} className={`bar-group view-picker${open ? ' open' : ''}`}>
+    <div ref={ref} className="pick-wrap">
+     <Morph className={`bar-group view-picker${open ? ' open' : ''}`}>
       {open ? (
         options.map((v) => {
           const I = v.icon
@@ -183,6 +205,7 @@ function IconPicker<T extends string>({ value, onChange, options, badge, what }:
           {dot}
         </button>
       )}
+     </Morph>
     </div>
   )
 }
@@ -1625,10 +1648,20 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
     return () => clearTimeout(t)
   }, [flash, frozen])
 
-  useEffect(() => setSelected(new Set()), [filter, alert, q, terms, quick])
+  // mode sélection : une case sur chaque annonce, les actions groupées en bas à gauche
+  const [picking, setPicking] = useState(false)
+  useEffect(() => {
+    setSelected(new Set())
+    setPicking(false)
+  }, [filter, alert, q, terms, quick])
   const shownIds = shown.map((i) => i.id)
   const sel = shownIds.filter((id) => selected.has(id))
   const allSel = shownIds.length > 0 && sel.length === shownIds.length
+  const selMode = picking || sel.length > 0
+  const endPick = () => {
+    setSelected(new Set())
+    setPicking(false)
+  }
   const toggle = (id: string, v: boolean) =>
     setSelected((p) => {
       const n = new Set(p)
@@ -1639,13 +1672,13 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
   const bulk = (st: MarkState, msg: string) => {
     markGroup(sel, st)
     toast.ok(`${sel.length} annonce${sel.length > 1 ? 's' : ''} ${msg}`)
-    setSelected(new Set())
+    endPick()
   }
   const removeAll = (ids: string[]) => {
     if (!ids.length || !window.confirm(`Supprimer définitivement ${ids.length} annonce${ids.length > 1 ? 's' : ''} ? Elles ne reviendront pas, même si une alerte les renvoie.`)) return
     markGroup(ids, 'deleted')
     toast.ok(`${ids.length} annonce${ids.length > 1 ? 's' : ''} supprimée${ids.length > 1 ? 's' : ''}`)
-    setSelected(new Set())
+    endPick()
   }
 
   /** Candidature de l'annonce (créée une seule fois, même si l'annonce existe sur plusieurs sites). */
@@ -1773,7 +1806,7 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
       </div>
       <div className="row-gap">
         <ExpandSearch value={q} onChange={setQ} placeholder="Poste, entreprise, ville…" label="Rechercher une annonce" />
-        <div className="bar-group">
+        <Morph className="bar-group">
           <ExpandFilter
             terms={quick}
             onChange={setQuick}
@@ -1789,7 +1822,7 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
           <button className="icon-btn" onClick={() => setSortKeep(sort === 'score' ? 'date' : 'score')} title={sort === 'score' ? 'Trié par correspondance, avis de Claude en priorité (cliquer : les plus récentes d\'abord)' : 'Trié par date, les plus récentes d\'abord (cliquer : par correspondance)'} aria-label="Changer le tri">
             {sort === 'score' ? <ArrowDownWideNarrow size={16} /> : <Clock size={16} />}
           </button>
-        </div>
+        </Morph>
         <IconPicker
           what="Affichage"
           options={VIEWS}
@@ -1813,50 +1846,55 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
   // en bas à gauche : sélection et actions groupées, « Affiner avec Claude »
   const bottom = feed && shown.length > 0 && (
     <div className={`jobs-bottom${boardMode ? '' : ' floating'}`}>
-      <div className={`bar-group${sel.length ? ' wide' : ''}`}>
-        <button
-          className={`icon-btn${sel.length ? ' on' : ''}`}
-          onClick={() => setSelected(allSel ? new Set() : new Set(shownIds))}
-          title={allSel ? 'Tout désélectionner' : sel.length ? `${sel.length} sélectionnée${sel.length > 1 ? 's' : ''} : tout sélectionner` : `Sélectionner les ${shownIds.length} annonces (ou cochez-en quelques-unes)`}
-          aria-label="Sélectionner les annonces"
-        >
-          {allSel ? <SquareCheck size={16} /> : sel.length ? <SquareMinus size={16} /> : <Square size={16} />}
-        </button>
-        {sel.length > 0 ? (
+      <Morph className={`bar-group${selMode ? ' picking' : ''}`}>
+        {selMode ? (
           <>
-            <span className="bar-count">{sel.length}</span>
+            <button
+              className="icon-btn on"
+              onClick={() => setSelected(allSel ? new Set() : new Set(shownIds))}
+              title={allSel ? 'Tout désélectionner' : `Tout sélectionner (${shownIds.length})`}
+              aria-label={allSel ? 'Tout désélectionner' : 'Tout sélectionner'}
+            >
+              {allSel ? <SquareCheck size={16} /> : sel.length ? <SquareMinus size={16} /> : <Square size={16} />}
+            </button>
+            <span className="bar-count" title={`${sel.length} annonce${sel.length > 1 ? 's' : ''} sélectionnée${sel.length > 1 ? 's' : ''}`}>{sel.length}</span>
             {filter !== 'fav' && (
-              <button className="icon-btn" onClick={() => bulk('fav', 'en favori')} title="Mettre en favori" aria-label="Mettre en favori">
+              <button className="icon-btn" disabled={!sel.length} onClick={() => bulk('fav', 'en favori')} title="Mettre en favori" aria-label="Mettre en favori">
                 <Star size={16} />
               </button>
             )}
             {filter === 'hidden' || filter === 'fav' ? (
-              <button className="icon-btn" onClick={() => bulk('none', 'remises à trier')} title="Restaurer (remettre à trier)" aria-label="Restaurer">
+              <button className="icon-btn" disabled={!sel.length} onClick={() => bulk('none', 'remises à trier')} title="Restaurer (remettre à trier)" aria-label="Restaurer">
                 <Eye size={16} />
               </button>
             ) : (
-              <button className="icon-btn" onClick={() => bulk('hidden', 'masquée(s)')} title="Masquer" aria-label="Masquer">
+              <button className="icon-btn" disabled={!sel.length} onClick={() => bulk('hidden', 'masquée(s)')} title="Masquer" aria-label="Masquer">
                 <EyeOff size={16} />
               </button>
             )}
-            <button className="icon-btn danger" onClick={() => removeAll(sel)} title="Supprimer définitivement" aria-label="Supprimer">
+            <button className="icon-btn danger" disabled={!sel.length} onClick={() => removeAll(sel)} title="Supprimer définitivement" aria-label="Supprimer">
               <Trash2 size={16} />
             </button>
-            <button className="icon-btn" onClick={() => setSelected(new Set())} title="Annuler la sélection" aria-label="Annuler la sélection">
+            <button className="icon-btn" onClick={endPick} title="Annuler la sélection" aria-label="Annuler la sélection">
               <X size={16} />
             </button>
           </>
         ) : (
-          (filter === 'hidden' || filter === 'out') && (
-            <button className="icon-btn danger" onClick={() => removeAll(shownIds)} title={`Tout supprimer (${shownIds.length})`} aria-label="Tout supprimer">
-              <Trash2 size={16} />
+          <>
+            <button className="icon-btn" onClick={() => setPicking(true)} title="Sélectionner des annonces : une case apparaît sur chacune" aria-label="Sélectionner des annonces">
+              <SquareCheck size={16} />
             </button>
-          )
+            {(filter === 'hidden' || filter === 'out') && (
+              <button className="icon-btn danger" onClick={() => removeAll(shownIds)} title={`Tout supprimer (${shownIds.length})`} aria-label="Tout supprimer">
+                <Trash2 size={16} />
+              </button>
+            )}
+            <button className="icon-btn claude" onClick={() => setClaudeOpen(true)} title="Affiner avec Claude : faire évaluer les meilleures annonces" aria-label="Affiner avec Claude">
+              <Sparkles size={16} />
+            </button>
+          </>
         )}
-        <button className="icon-btn claude" onClick={() => setClaudeOpen(true)} title="Affiner avec Claude : faire évaluer les meilleures annonces" aria-label="Affiner avec Claude">
-          <Sparkles size={16} />
-        </button>
-      </div>
+      </Morph>
     </div>
   )
 
@@ -1934,10 +1972,10 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
               tabOf={(i) => jobLook(i).tint!.tab}
               overlay={bar}
               overlayBottom={bottom}
-              card={(i) => <FolderCard offer={asOffer(i)} docs={[]} next={jobNext(i)} look={jobLook(i)} onOpen={(el) => setJobFolder({ id: i.id, el })} selected={selected.has(i.id)} onSelect={(v) => toggle(i.id, v)} selecting={sel.length > 0} />}
+              card={(i) => <FolderCard offer={asOffer(i)} docs={[]} next={jobNext(i)} look={jobLook(i)} onOpen={(el) => setJobFolder({ id: i.id, el })} selected={selected.has(i.id)} onSelect={(v) => toggle(i.id, v)} selecting={selMode} />}
             />
           ) : shown.length ? (
-            <div ref={listRef} className={`job-list${density === 'compact' ? ' dense' : ''}${density === 'cards' ? ' tiles' : ''}${openId && shown.some((x) => x.id === openId) ? ' has-open' : ''}${sel.length ? ' selecting' : ''}`}>
+            <div ref={listRef} className={`job-list${density === 'compact' ? ' dense' : ''}${density === 'cards' ? ' tiles' : ''}${openId && shown.some((x) => x.id === openId) ? ' has-open' : ''}${selMode ? ' selecting' : ''}`}>
               {(zoned ? (['high', 'mid', 'low'] as const) : ([null] as const)).map((z) => {
                 const items = z ? shown.filter((i) => zoneOf(i) === z) : shown
                 if (!items.length) return null

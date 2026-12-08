@@ -8637,7 +8637,7 @@ svg.filled { animation: star-pop var(--bounce-ms) var(--bounce); }
 .jobs-bar .btn.primary.icon-only { width: 38px; height: 38px; padding: 0; border-radius: 999px; justify-content: center; }
 .jobs-bar .xsearch-btn { background: var(--panel); }
 .xfilter { display: inline-flex; align-items: center; gap: 4px; }
-.xfilter-body { display: inline-flex; align-items: center; gap: 6px; max-width: 420px; overflow: hidden; padding-right: 4px; animation: xfilter-in 0.4s cubic-bezier(0.22, 1, 0.36, 1); }
+.xfilter-body { display: inline-flex; align-items: center; gap: 6px; max-width: 420px; overflow: hidden; padding-right: 4px; animation: xfilter-fade 0.35s 0.08s ease both; }
 .xfilter-body .exclude-input { width: 170px; height: 30px; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 13px; outline: none; }
 .xfilter-body .exclude-chip { white-space: nowrap; }
 .nowrap { white-space: nowrap; }
@@ -8656,9 +8656,6 @@ svg.filled { animation: star-pop var(--bounce-ms) var(--bounce); }
 .bar-group .icon-btn.danger:hover { background: rgba(220, 38, 38, 0.16); }
 .bar-group .icon-btn.claude { color: #c084fc; }
 .bar-group .icon-btn:disabled { opacity: 0.45; }
-.view-picker .icon-btn { animation: vp-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.view-picker.open .icon-btn:nth-child(2) { animation-delay: 0.03s; }
-.view-picker.open .icon-btn:nth-child(3) { animation-delay: 0.06s; }
 @keyframes vp-in { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
 /* case de sélection des dossiers : au survol, et toujours visible pendant une sélection */
 .fd-check { position: absolute; top: 2px; right: 6px; z-index: 6; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; border: 1.5px solid color-mix(in srgb, var(--ink) 35%, transparent); background: var(--panel); color: #0b0b0c; opacity: 0; transform: scale(0.8); transition: opacity 0.2s, transform 0.3s var(--spring), background 0.2s; }
@@ -8668,3 +8665,20 @@ svg.filled { animation: star-pop var(--bounce-ms) var(--bounce); }
 .fd-selected .fd-front { outline: 2px solid var(--accent); outline-offset: 2px; }
 .view-picker .icon-btn { position: relative; }
 .pick-badge { position: absolute; top: -5px; right: -6px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: var(--accent); color: #0b0b0c; font-family: inherit; font-size: 10px; font-weight: 700; line-height: 17px; font-style: normal; text-align: center; pointer-events: none; }
+
+/* pastilles qui s'étirent et se resserrent avec leur contenu (statut, affichage, filtre, sélection) */
+.morph { box-sizing: content-box; overflow-x: clip; overflow-y: visible; transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1), background 0.25s, border-color 0.25s; }
+.morph-in { display: inline-flex; align-items: center; gap: 2px; width: max-content; }
+.pick-wrap { display: inline-flex; }
+@keyframes xfilter-fade { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
+/* boutons qui apparaissent : petit rebond, en cascade */
+.morph-in > .icon-btn, .morph-in > .bar-count, .morph-in > .xfilter > .icon-btn { animation: vp-in 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.morph-in > :nth-child(2) { animation-delay: 0.03s; }
+.morph-in > :nth-child(3) { animation-delay: 0.06s; }
+.morph-in > :nth-child(4) { animation-delay: 0.09s; }
+.morph-in > :nth-child(5) { animation-delay: 0.12s; }
+.morph-in > :nth-child(6) { animation-delay: 0.15s; }
+.morph-in > :nth-child(7) { animation-delay: 0.18s; }
+.bar-group.picking { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
+.pick-badge { top: -3px; right: -3px; }
+@media (prefers-reduced-motion: reduce) { .morph { transition: none; } .morph-in > * { animation: none !important; } }

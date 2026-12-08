@@ -8682,3 +8682,24 @@ svg.filled { animation: star-pop var(--bounce-ms) var(--bounce); }
 .bar-group.picking { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
 .pick-badge { top: -3px; right: -3px; }
 @media (prefers-reduced-motion: reduce) { .morph { transition: none; } .morph-in > * { animation: none !important; } }
+/* face du dossier d'annonce : actions en icônes, à gauche et près du logo */
+.fo-icons { display: inline-flex; align-items: center; gap: 6px; }
+.fo-icons.end { margin-left: auto; }
+.fo-icons:not(.end) { margin-right: auto; margin-left: 6px; }
+.fo-ic { display: grid; place-items: center; width: 38px; height: 38px; border: 0; border-radius: 999px; background: rgba(0, 0, 0, 0.26); color: #fafafa; cursor: pointer; transition: background 0.2s, transform 0.3s var(--spring), color 0.2s; }
+.fo-ic:hover { background: rgba(0, 0, 0, 0.42); transform: translateY(-1px); }
+.fo-ic:active { transform: scale(0.92); }
+.fo-ic.on { color: #fbbf24; }
+.fo-ic.danger { color: #fecaca; }
+.fo-ic.danger:hover { background: rgba(185, 28, 28, 0.6); color: #fff; }
+/* fiche métier : ajout des compétences à « mes compétences » */
+.rome-addto { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 2px 0 10px; }
+.rome-addto .muted { display: inline-flex; align-items: center; gap: 4px; }
+.rome-add { color: var(--ink-3); vertical-align: middle; margin-left: 6px; width: 20px; height: 20px; border-radius: 6px; }
+.rome-add:hover { color: var(--accent); }
+.rome-add.on { color: #0b0b0c; background: var(--accent); }
+.rome-list li.mine { color: var(--ink); }
+.rome-chip-add { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; border: 1px dashed var(--line); background: transparent; color: var(--ink-2); font: inherit; font-size: 12px; cursor: pointer; transition: background 0.2s, border-color 0.2s, color 0.2s; }
+.rome-chip-add:hover { border-color: var(--accent); color: var(--ink); }
+.rome-chip-add.on { border-style: solid; border-color: color-mix(in srgb, var(--accent) 60%, transparent); background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--ink); }
+.fo-title .fo-ic.sm { display: inline-grid; width: 30px; height: 30px; margin-left: 10px; vertical-align: 3px; }

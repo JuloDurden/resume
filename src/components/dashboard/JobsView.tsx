@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { strip } from '../../lib/ats'
 import { loadRomeIndex } from '../../lib/rome'
 import { buildRomeNear, type RomeNear } from '../../lib/romeNear'
-import { Inbox, Folder, List, Square, SquareCheck, SquareMinus, Rows3, ListFilter, Link2, Plus, Pin, ShieldBan, Flag, Wand2, BellRing, BookOpen, CalendarClock, Ban, Trash2, X, Target, Sparkles, Check, AlertTriangle, ArrowDownWideNarrow, Briefcase, ChevronDown, ChevronUp, Clock, Euro, ExternalLink, Eye, EyeOff, MapPin, MoreVertical, Send, RefreshCw, Search, Settings2, Star } from 'lucide-react'
+import { ClipboardPaste, Inbox, Folder, List, Square, SquareCheck, SquareMinus, Rows3, ListFilter, Link2, Plus, Pin, ShieldBan, Flag, Wand2, BellRing, BookOpen, CalendarClock, Ban, Trash2, X, Target, Sparkles, Check, AlertTriangle, ArrowDownWideNarrow, Briefcase, ChevronDown, ChevronUp, Clock, Euro, ExternalLink, Eye, EyeOff, MapPin, MoreVertical, Send, RefreshCw, Search, Settings2, Star } from 'lucide-react'
 import type { FeedItem, JobReview, JobStatus, MarkState, Offer, ResumeDoc } from '../../types'
 import { useNavigate } from 'react-router-dom'
 import { uid } from '../../lib/ids'
@@ -950,7 +950,7 @@ function JobCard({ item, compact, tiles, open, onOpen, flash, onExternal, tracks
                 <Search size={13} /> Retrouver ailleurs
               </button>
               {item.rome && (
-                <button className="btn sm ghost" onClick={() => openRome({ code: item.rome, query: item.title, label: 'Fiche métier du poste' })}>
+                <button className="btn sm ghost" onClick={() => openRome({ code: item.rome, query: item.title, label: 'Fiche métier du poste', track: match?.track?.id })}>
                   <BookOpen size={13} /> Fiche métier
                 </button>
               )}
@@ -1094,7 +1094,7 @@ function JobCard({ item, compact, tiles, open, onOpen, flash, onExternal, tracks
                       icon={<BookOpen size={14} />}
                       onClick={() => {
                         close()
-                        openRome({ code: item.rome, query: item.title, label: 'Fiche métier du poste' })
+                        openRome({ code: item.rome, query: item.title, label: 'Fiche métier du poste', track: match?.track?.id })
                       }}
                     >
                       Fiche métier
@@ -1291,7 +1291,7 @@ function JobCard({ item, compact, tiles, open, onOpen, flash, onExternal, tracks
           </button>
         )}
         {item.rome && (
-          <button className="btn sm ghost" title={item.romeLabel} onClick={() => openRome({ code: item.rome, query: item.title, label: 'Fiche métier du poste' })}>
+          <button className="btn sm ghost" title={item.romeLabel} onClick={() => openRome({ code: item.rome, query: item.title, label: 'Fiche métier du poste', track: match?.track?.id })}>
             <BookOpen size={13} /> Fiche métier
           </button>
         )}
@@ -1708,6 +1708,11 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
     toast.ok(`Candidature enregistrée (${JOB_STATUS[status].toLowerCase()}) : elle apparaît dans l'onglet Candidatures`)
   }
   /* ---- annonces en dossiers ---- */
+  // coller le texte d'une annonce depuis son dossier
+  const [pasteFor, setPasteFor] = useState<string | null>(null)
+  const openRomeFor = useRomeDrawer((s) => s.open)
+  const [pasteText, setPasteText] = useState('')
+  const setItemText = useDocs((s) => s.setText)
   const [jobFolder, setJobFolder] = useState<{ id: string; el: HTMLElement } | null>(null)
   const [jobDetail, setJobDetail] = useState<string | null>(null)
   const asOffer = (i: FeedItem): Offer =>
@@ -2034,43 +2039,88 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
             look={jobLook(it)}
             markWith={refCvOf(it)}
             onClose={() => setJobFolder(null)}
-            onEditOffer={() => setJobDetail(it.id)}
+            // un clic sur l'aperçu de l'annonce : coller son texte complet
+            onEditOffer={() => setPasteFor(it.id)}
+            titleExtra={
+              <button
+                className="fo-ic sm"
+                title="Fiche métier (référentiel ROME) : compétences du métier, à ajouter à vos compétences"
+                aria-label="Fiche métier"
+                onClick={() => openRomeFor({ code: it.rome ?? (it.fullText ?? '').match(/Intitul[ée] m[ée]tier[^\n(]*\(([A-N]\d{4})\)/)?.[1], query: it.title, label: 'Fiche métier du poste', track: matches[it.id]?.track?.id })}
+              >
+                <BookOpen size={15} />
+              </button>
+            }
             onDetails={() => setJobDetail(it.id)}
             actions={
-              <>
+              <span className="fo-icons">
                 {m !== 'applied' && !linkedOffer[it.id]?.sure && (
-                  <button className="fo-chip" onClick={() => apply(it)}>
-                    Candidater
+                  <button className="fo-ic" onClick={() => apply(it)} title="Candidater : créer la candidature" aria-label="Candidater">
+                    <Send size={17} />
                   </button>
                 )}
-                <button className="fo-chip" onClick={() => tailor(it)}>
-                  CV adapté
+                <button className="fo-ic" onClick={() => tailor(it)} title="CV adapté à cette annonce" aria-label="CV adapté">
+                  <Wand2 size={17} />
                 </button>
-                <button className="fo-chip" onClick={() => markGroup([it.id], m === 'fav' ? 'none' : 'fav')}>
-                  {m === 'fav' ? 'Retirer des favoris' : 'Favori'}
+                <button className={`fo-ic${m === 'fav' ? ' on' : ''}`} onClick={() => markGroup([it.id], m === 'fav' ? 'none' : 'fav')} title={m === 'fav' ? 'Retirer des favoris' : 'Mettre en favori'} aria-label="Favori" aria-pressed={m === 'fav'}>
+                  <Star size={17} fill={m === 'fav' ? 'currentColor' : 'none'} />
                 </button>
-                <button className="fo-chip" onClick={() => markGroup([it.id], m === 'hidden' ? 'none' : 'hidden')}>
-                  {m === 'hidden' ? 'Restaurer' : 'Masquer'}
+                <button className="fo-ic" onClick={() => markGroup([it.id], m === 'hidden' ? 'none' : 'hidden')} title={m === 'hidden' ? 'Restaurer' : 'Masquer'} aria-label={m === 'hidden' ? 'Restaurer' : 'Masquer'}>
+                  {m === 'hidden' ? <Eye size={17} /> : <EyeOff size={17} />}
                 </button>
-                <button className="fo-chip" onClick={() => setJobDetail(it.id)}>
-                  Fiche détaillée
+              </span>
+            }
+            actionsEnd={
+              <>
+                <button className="fo-ic" onClick={() => setPasteFor(it.id)} title="Coller le texte de l'annonce (quand le site ne le fournit pas en entier) : la note est recalculée" aria-label="Coller le texte de l'annonce">
+                  <ClipboardPaste size={17} />
                 </button>
                 <button
-                  className="fo-chip danger"
+                  className="fo-ic danger"
                   title="Supprimer définitivement cette annonce"
+                  aria-label="Supprimer"
                   onClick={() => {
                     markGroup([it.id], 'deleted')
                     setJobFolder(null)
                     toast.ok('Annonce supprimée')
                   }}
                 >
-                  <Trash2 size={12} /> Supprimer
+                  <Trash2 size={17} />
                 </button>
               </>
             }
           />
         )
       })()}
+      {pasteFor && (
+        <Modal
+          open
+          onClose={() => setPasteFor(null)}
+          title="Coller le texte de l'annonce"
+          footer={
+            <>
+              <button className="btn ghost" onClick={() => setPasteFor(null)}>
+                Annuler
+              </button>
+              <button
+                className="btn primary"
+                disabled={pasteText.trim().length < 200}
+                onClick={() => {
+                  setItemText(pasteFor, pasteText)
+                  setPasteFor(null)
+                  setPasteText('')
+                  toast.ok('Texte enregistré : document Annonce et note mis à jour')
+                }}
+              >
+                Enregistrer le texte
+              </button>
+            </>
+          }
+        >
+          <p className="muted small">Ouvrez l'annonce, copiez tout son texte (Ctrl+A, Ctrl+C) et collez-le ici. Il remplace le résumé fourni par le site.</p>
+          <textarea className="input" rows={12} style={{ minHeight: 280, width: "100%", resize: "vertical" }} value={pasteText} onChange={(e) => setPasteText(e.target.value)} placeholder="Texte complet de l'annonce" autoFocus />
+        </Modal>
+      )}
       {jobDetail && (() => {
         const i = all.find((x) => x.id === jobDetail)
         if (!i) return null

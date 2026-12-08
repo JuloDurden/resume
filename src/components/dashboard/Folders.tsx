@@ -295,6 +295,8 @@ export function FolderOpen({
   initialPiece,
   look,
   actions,
+  actionsEnd,
+  titleExtra,
   markWith,
 }: {
   offer: Offer
@@ -309,6 +311,10 @@ export function FolderOpen({
   look?: FolderLook
   /** boutons de la face du dossier (à la place de « Fiche détaillée ») */
   actions?: ReactNode
+  /** boutons posés à droite, à côté du logo */
+  actionsEnd?: ReactNode
+  /** à côté de l'intitulé (fiche métier) */
+  titleExtra?: ReactNode
   /** CV auquel comparer l'annonce quand le dossier n'en contient pas (page Annonces : CV de référence le plus proche) */
   markWith?: ResumeDoc
 }) {
@@ -721,7 +727,10 @@ export function FolderOpen({
         </div>
         <div className="fo-front" ref={frontRef} style={{ height: FRONT }}>
           <div className="fd-top">
-            <div className="fo-title">{offer.title || 'Sans titre'}</div>
+            <div className="fo-title">
+              {offer.title || 'Sans titre'}
+              {titleExtra}
+            </div>
             {best !== undefined && <ScoreRing value={best} size={58} />}
           </div>
           <div className="fo-sub">
@@ -735,6 +744,7 @@ export function FolderOpen({
                 Fiche détaillée
               </button>
             )}
+            {actionsEnd && <span className="fo-icons end">{actionsEnd}</span>}
             <span className="fd-logo big">
               <OfferLogo offer={offer} size={44} />
             </span>

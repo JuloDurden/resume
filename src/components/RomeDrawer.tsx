@@ -4,6 +4,7 @@ import { ArrowLeft, Check, ClipboardCopy, ExternalLink, Plus, Search, Sparkles, 
 import { ROME_SOURCE, genderForm, mainTitle, loadFiche, loadRomeIndex, metierscopeUrl, refineWords, searchRome, type Gender, type RomeFiche, type RomeHit, type RomeIndex } from '../lib/rome'
 import { CLAUDE_URL, copyText, parseBullets } from '../lib/prompts'
 import { Segmented, TextArea, toast } from './ui'
+import { useDocs } from '../store/documents'
 
 export interface RomeContext {
   /** texte de recherche initial (intitulé du poste ou de l'offre) */
@@ -19,6 +20,8 @@ export interface RomeContext {
   /** prompt Claude pour choisir l'intitulé le mieux adapté à une offre */
   claudePrompt?: (fiche: RomeFiche) => string
   label?: string
+  /** profil de recherche auquel ajouter les compétences de la fiche (celui de l'annonce) */
+  track?: string
 }
 
 interface DrawerState {
@@ -46,6 +49,26 @@ function FicheView({ fiche, ctx, gender, onOpen }: { fiche: RomeFiche; ctx: Rome
     toast.ok(`« ${t} » ajouté aux intitulés du poste`)
   }
   const core = fiche.savoirFaire.flatMap((g) => g.items.filter((i) => i.c).map((i) => i.l))
+  // ajout des compétences de la fiche à « mes compétences » d'un profil de recherche
+  const profile = useDocs((s) => s.watch.profile)
+  const setProfile = useDocs((s) => s.setProfile)
+  const tracks = profile?.tracks ?? []
+  const [trackId, setTrackId] = useState(() => tracks.find((t) => t.id === ctx.track)?.id ?? tracks[0]?.id)
+  const track = tracks.find((t) => t.id === trackId)
+  const mine = new Set((track?.skills ?? []).map((x) => x.toLowerCase()))
+  const toggleSkill = (l: string) => {
+    if (!profile || !track) return
+    const has = mine.has(l.toLowerCase())
+    const skills = has ? (track.skills ?? []).filter((x) => x.toLowerCase() !== l.toLowerCase()) : [...(track.skills ?? []), l]
+    setProfile({ ...profile, tracks: tracks.map((t) => (t.id === track.id ? { ...t, skills } : t)) })
+    toast.ok(has ? `« ${l} » retiré de vos compétences (${track.name})` : `« ${l} » ajouté à vos compétences (${track.name}) : les notes sont recalculées`)
+  }
+  const AddBtn = ({ l }: { l: string }) =>
+    track ? (
+      <button className={`icon-btn xs rome-add${mine.has(l.toLowerCase()) ? ' on' : ''}`} title={mine.has(l.toLowerCase()) ? `Dans vos compétences (${track.name}) : cliquer pour la retirer` : `Ajouter à mes compétences (${track.name})`} aria-label="Ajouter à mes compétences" onClick={() => toggleSkill(l)}>
+        {mine.has(l.toLowerCase()) ? <Check size={12} /> : <Plus size={12} />}
+      </button>
+    ) : null
   return (
     <div className="rome-fiche">
       <div className="rome-fiche-head">
@@ -122,6 +145,14 @@ function FicheView({ fiche, ctx, gender, onOpen }: { fiche: RomeFiche; ctx: Rome
       {fiche.savoirFaire.length > 0 && (
         <section>
           <h3>Compétences</h3>
+          {track && (
+            <div className="rome-addto">
+              <span className="muted small">
+                <Plus size={12} /> ajoute une compétence à vos compétences{tracks.length > 1 ? ' du profil' : ` (${track.name})`} : elle compte dans la note des annonces
+              </span>
+              {tracks.length > 1 && <Segmented value={track.id} onChange={setTrackId} options={tracks.map((t) => ({ value: t.id, label: t.name }))} />}
+            </div>
+          )}
           {core.length > 0 && (
             <>
               <div className="rome-sub">
@@ -129,8 +160,9 @@ function FicheView({ fiche, ctx, gender, onOpen }: { fiche: RomeFiche; ctx: Rome
               </div>
               <ul className="rome-list">
                 {core.map((l) => (
-                  <li key={l} className="core">
+                  <li key={l} className={`core${mine.has(l.toLowerCase()) ? ' mine' : ''}`}>
                     {l}
+                    <AddBtn l={l} />
                     <CopyBtn text={l} />
                   </li>
                 ))}
@@ -146,8 +178,9 @@ function FicheView({ fiche, ctx, gender, onOpen }: { fiche: RomeFiche; ctx: Rome
                 <div className="rome-sub">{g.g}</div>
                 <ul className="rome-list">
                   {g.items.map((i) => (
-                    <li key={i.l} className={i.c ? 'core' : ''}>
+                    <li key={i.l} className={`${i.c ? 'core' : ''}${mine.has(i.l.toLowerCase()) ? ' mine' : ''}`}>
                       {i.l}
+                      <AddBtn l={i.l} />
                       <CopyBtn text={i.l} />
                     </li>
                   ))}
@@ -173,9 +206,15 @@ function FicheView({ fiche, ctx, gender, onOpen }: { fiche: RomeFiche; ctx: Rome
             <div key={g.g}>
               <div className="rome-sub">{g.g}</div>
               <div className="rome-chips">
-                {g.items.map((i) => (
-                  <span key={i.l}>{i.l}</span>
-                ))}
+                {g.items.map((i) =>
+                  track ? (
+                    <button key={i.l} className={`rome-chip-add${mine.has(i.l.toLowerCase()) ? ' on' : ''}`} onClick={() => toggleSkill(i.l)} title={mine.has(i.l.toLowerCase()) ? 'Dans vos compétences : cliquer pour la retirer' : `Ajouter à mes compétences (${track.name})`}>
+                      {mine.has(i.l.toLowerCase()) ? <Check size={11} /> : <Plus size={11} />} {i.l}
+                    </button>
+                  ) : (
+                    <span key={i.l}>{i.l}</span>
+                  ),
+                )}
               </div>
             </div>
           ))}

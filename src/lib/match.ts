@@ -674,6 +674,8 @@ export function remoteOf(i: FeedItem, text: string): 'full' | 'partial' | undefi
 
 export const scoreClass = (s: number) => (s >= 70 ? 'high' : s >= 50 ? 'mid' : 'low')
 
+const isPhrase = (x: string) => x.trim().split(/\s+/).length >= 4
+
 /** Profil complet (avec valeurs par défaut) à partir des réglages enregistrés. */
 export function resolveProfile(saved: MatchProfile | undefined, docs: ResumeDoc[], alerts: Alert[]): ProfileData & { cv?: ResumeDoc } {
   const cv = docs.find((d) => d.id === saved?.cvId) ?? [...docs].sort((a, b) => b.updatedAt - a.updatedAt)[0]
@@ -690,8 +692,10 @@ export function resolveProfile(saved: MatchProfile | undefined, docs: ResumeDoc[
           id: t.id,
           name: t.name,
           targets: t.targets,
-          skills: [...new Set([...cvSkills(tcv), ...(t.skills ?? [])])],
-          romeSkills: trackRomeSkills(t.id, saved.experiences),
+          // compétences ajoutées : les courtes (« Jira ») cherchées telles quelles, les phrases de fiche métier
+          // (« Encadrer et coordonner une équipe ») retrouvées comme les savoir-faire ROME, dans une même phrase de l'annonce
+          skills: [...new Set([...cvSkills(tcv), ...(t.skills ?? []).filter((x) => !isPhrase(x))])],
+          romeSkills: [...new Set([...trackRomeSkills(t.id, saved.experiences), ...(t.skills ?? []).filter(isPhrase)])],
           expertise: t.skills ?? [],
           level: t.level,
           years: trackYears(t.id, pool, saved.experiences),

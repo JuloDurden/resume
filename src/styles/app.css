@@ -8763,3 +8763,15 @@ svg.filled { animation: star-pop var(--bounce-ms) var(--bounce); }
 .details-in-modal .or-doc.ic svg { width: 20px; height: 20px; }
 .details-in-modal .or-ats { width: auto; min-width: 44px; font-size: 26px; line-height: 1; letter-spacing: -0.02em; margin-left: 6px; }
 .fd-selected .fd-front, .fd-selected .fd-back, .fd-selected .fd-tab { box-shadow: none !important; }
+.fd-selected .fd-front { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* ---------- Bandeau NEW en travers du coin de la chemise ---------- */
+.fd-ribbon { position: absolute; top: -7px; right: -7px; z-index: 7; width: 78px; height: 78px; overflow: hidden; pointer-events: none; }
+.fd-ribbon::before,
+.fd-ribbon::after { content: ''; position: absolute; z-index: -1; border: 4px solid #9f1239; border-top-color: transparent; border-right-color: transparent; }
+.fd-ribbon::before { top: 0; left: 0; }
+.fd-ribbon::after { bottom: 0; right: 0; }
+.fd-ribbon span { position: absolute; top: 18px; right: -27px; width: 112px; padding: 4px 0; transform: rotate(45deg); background: linear-gradient(180deg, #f43f5e, #e11d48); color: #fff; font: 800 11px/1.1 inherit; font-family: inherit; letter-spacing: 0.14em; text-align: center; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.25); box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35); animation: ribbon-in 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+@keyframes ribbon-in { from { transform: rotate(45deg) translateY(-26px); opacity: 0; } to { transform: rotate(45deg); opacity: 1; } }
+.fd-new .fd-check { right: 64px; }
+@media (prefers-reduced-motion: reduce) { .fd-ribbon span { animation: none; } }

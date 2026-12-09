@@ -110,7 +110,7 @@ export function FolderCard({ offer, docs, next, onOpen, hidden, look, selected, 
   const pieces = look?.pieces ?? piecesOf(offer, docs)
   return (
     <button
-      className={`fd${hidden ? ' fd-away' : ''}${selected ? ' fd-selected' : ''}${selecting ? ' fd-selecting' : ''}`}
+      className={`fd${hidden ? ' fd-away' : ''}${selected ? ' fd-selected' : ''}${selecting ? ' fd-selecting' : ''}${look?.isNew ? ' fd-new' : ''}`}
       data-offer={offer.id}
       // en cours de sélection, un clic coche ou décoche le dossier au lieu de l'ouvrir
       onClick={(e) => (selecting && onSelect ? onSelect(!selected) : onOpen(e.currentTarget))}
@@ -118,6 +118,12 @@ export function FolderCard({ offer, docs, next, onOpen, hidden, look, selected, 
       style={{ '--fd-tab': t.tab, '--fd-tab-ink': t.ink } as React.CSSProperties}
     >
       <span className="fd-tab">{look?.label ?? JOB_STATUS[offer.status ?? 'todo']}</span>
+      {look?.isNew && (
+        // bandeau accroché en travers du coin de la chemise
+        <span className="fd-ribbon" aria-label="Nouvelle annonce" title="Nouvelle depuis votre dernière visite">
+          <span>NEW</span>
+        </span>
+      )}
       {onSelect && (
         <span
           className="fd-check"
@@ -144,7 +150,6 @@ export function FolderCard({ offer, docs, next, onOpen, hidden, look, selected, 
       <span className="fd-front">
         <span className="fd-top">
           <span className="fd-title">
-            {look?.isNew && <span className="new-dot" title="Nouvelle depuis votre dernière visite" />}
             {offer.title || 'Sans titre'}
           </span>
           {best !== undefined && <ScoreRing value={best} />}

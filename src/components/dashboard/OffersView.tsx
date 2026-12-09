@@ -94,6 +94,8 @@ type Next = { text: string; tone: 'hot' | 'ok' | 'muted' | ''; stage: Stage; act
 function nextStep(o: Offer, docs: AnyDoc[]): Next {
   const st = o.status ?? 'todo'
   if (st === 'rejected') return { text: `Refusée${o.statusAt?.rejected ? ` le ${frDay(o.statusAt.rejected)}` : ''}`, tone: 'muted', stage: 'done' }
+  // « Sans réponse » choisi à la main : candidature close, rangée avec les refus
+  if (st === 'silent') return { text: `Sans réponse${o.statusAt?.silent ? ` depuis le ${frDay(o.statusAt.silent)}` : ''}`, tone: 'muted', stage: 'done' }
   if (st === 'offer') return { text: 'Proposition reçue : à étudier', tone: 'ok', stage: 'now', act: 'open' }
   if (o.spontaneous && !o.analysis && st === 'todo') return { text: "Analyser l'entreprise", tone: 'hot', stage: 'now', act: 'analysis', title: 'Claude cherche ses besoins et note ton adéquation' }
   if (st === 'interview') {
@@ -231,7 +233,8 @@ function OfferRow({ offer, docs, resumes, onEdit, open, onOpen, narrow, mails, o
                   // refus ou proposition après un entretien sans issue notée : c'est son issue
                   const last = datedInterviews(offer).filter((s) => s.at <= Date.now()).pop()
                   if ((v === 'rejected' || v === 'offer') && last && !last.outcome) saveOffer(withOutcome({ ...offer, status: v }, last.id, v, Date.now()))
-                  else saveOffer({ ...offer, status: v })
+                  // sans réponse : plus de relance proposée
+                  else saveOffer({ ...offer, status: v, ...(v === 'silent' ? { noFollowUp: true } : {}) })
                   // passage en entretien : on demande tout de suite la date, l'heure et le lieu
                   if (v === 'interview' && !offer.interviews?.length) setIvPlan(true)
                 }} aria-label="Statut de la candidature">
@@ -778,7 +781,7 @@ export function OffersView() {
     { id: 'now', title: 'À faire maintenant', sub: 'relances dues, entretiens à préparer, candidatures à envoyer' },
     { id: 'wait', title: 'En attente de réponse', sub: 'la relance est proposée à la date prévue' },
     { id: 'interview', title: 'Entretiens', sub: 'à venir ou en attente du retour' },
-    { id: 'done', title: 'Refusées', sub: 'repliées' },
+    { id: 'done', title: 'Refusées ou sans réponse', sub: 'repliées' },
   ]
 
   // en mode dossiers, la barre (compteurs, recherche, affichage, ajout) flotte sur le plan de travail

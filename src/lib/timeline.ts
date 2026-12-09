@@ -79,15 +79,16 @@ export function slotsOf(o: Offer, now = Date.now()): Slot[] {
       future: s.at > now,
     })
   // fin du parcours rattachée à l'entretien qui l'a précédée (refus ou proposition annoncés à son issue)
-  const endAt = o.status === 'rejected' ? o.statusAt?.rejected : o.status === 'offer' ? o.statusAt?.offer : undefined
+  const endAt = o.status === 'rejected' ? o.statusAt?.rejected : o.status === 'silent' ? o.statusAt?.silent : o.status === 'offer' ? o.statusAt?.offer : undefined
   // même jour compris : une date de refus saisie sans heure tombe à minuit
   const ivBefore = datedInterviews(o).filter((s) => startOfDay(s.at) <= startOfDay(endAt ?? now) && s.at <= now).pop()
   const ivNote = ivBefore ? `${ivBefore.outcome === o.status ? "à l'issue de" : 'après'} l'entretien du ${fmt(ivBefore.at)}` : undefined
   if (o.status === 'rejected') main({ at: o.statusAt?.rejected ?? o.updatedAt, label: 'Refusée', sub: ivNote, tone: 'end-ko' })
+  if (o.status === 'silent') main({ at: o.statusAt?.silent ?? o.updatedAt, label: 'Sans réponse', sub: ivNote, tone: 'end-ko' })
   if (o.status === 'offer') main({ at: o.statusAt?.offer ?? o.updatedAt, label: 'Proposition', sub: ivNote, tone: 'end-ok' })
   // à venir : retour annoncé, prochaine relance
   const lastWait = [...(o.updates ?? [])].sort((a, b) => b.at - a.at)[0]?.waitUntil ?? o.answerBy
-  if (lastWait && startOfDay(lastWait) >= startOfDay(now) && o.status !== 'rejected') main({ at: lastWait, label: 'Retour annoncé', tone: 'main', future: true })
+  if (lastWait && startOfDay(lastWait) >= startOfDay(now) && o.status !== 'rejected' && o.status !== 'silent') main({ at: lastWait, label: 'Retour annoncé', tone: 'main', future: true })
   const n = nextFollowUp(o)
   if (n && n >= startOfDay(now)) main({ at: n + DAY / 2, label: 'Relance prévue', tone: 'fu', future: true })
   // les données anciennes datent une réponse saisie sans heure à minuit : elle passe après l'entretien du même jour,

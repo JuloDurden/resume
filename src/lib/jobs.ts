@@ -6,6 +6,7 @@ export const JOB_STATUS: Record<JobStatus, string> = {
   applied: 'Candidature envoyée',
   interview: 'Entretien',
   rejected: 'Refusée',
+  silent: 'Sans réponse',
   offer: 'Proposition',
 }
 

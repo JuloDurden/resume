@@ -3,7 +3,7 @@ import { domainOf } from '../../lib/offers'
 import { appliedAt, isDue } from '../../lib/followup'
 
 const DAY = 86400000
-const SENT = new Set(['applied', 'interview', 'rejected', 'offer'])
+const SENT = new Set(['applied', 'interview', 'rejected', 'silent', 'offer'])
 
 const SITES: [RegExp, string][] = [
   [/linkedin/, 'LinkedIn'],

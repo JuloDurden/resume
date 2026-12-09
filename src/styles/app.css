@@ -8788,3 +8788,8 @@ svg.filled { animation: star-pop var(--bounce-ms) var(--bounce); }
 .fo-head-l { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
 .fo-head-l .fo-sub { margin: 0; }
 .fo-front > .fd-top { margin-bottom: 16px; gap: 24px; }
+/* statut « Sans réponse » : neutre, entre l'attente et le refus */
+.offer-status.st-silent,
+.status-select.st-silent { background: #f1eee8; color: #6b5f4b; }
+:root[data-theme='dark'] .offer-status.st-silent,
+:root[data-theme='dark'] .status-select.st-silent { background: rgba(170, 155, 125, 0.16); color: #cbbd9f; }

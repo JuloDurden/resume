@@ -57,6 +57,7 @@ const TINT: Record<string, { tab: string; ink: string }> = {
   interview: { tab: '#6f9a1e', ink: '#f5fbe7' },
   offer: { tab: '#14857a', ink: '#effcf9' },
   rejected: { tab: '#7c7c85', ink: '#f6f6f7' },
+  silent: { tab: '#8a8170', ink: '#f8f6f1' },
 }
 export const tintOf = (o: Offer) => TINT[o.status ?? 'todo'] ?? TINT.todo
 

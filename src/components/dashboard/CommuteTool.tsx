@@ -122,7 +122,7 @@ function CommuteModal({ initial, onClose }: { initial?: string; onClose: () => v
   const loadPrices = useFuel((s) => s.load)
   const [, setTick] = useState(0)
   const offers = useMemo(
-    () => Object.values(offersMap).filter((o) => o.status !== 'rejected' && (o.location || o.commute?.km)).sort((a, b) => (b.statusAt?.applied ?? b.createdAt) - (a.statusAt?.applied ?? a.createdAt)),
+    () => Object.values(offersMap).filter((o) => o.status !== 'rejected' && o.status !== 'silent' && (o.location || o.commute?.km)).sort((a, b) => (b.statusAt?.applied ?? b.createdAt) - (a.statusAt?.applied ?? a.createdAt)),
     [offersMap],
   )
   const [id, setId] = useState(initial && offersMap[initial] ? initial : offers[0]?.id)

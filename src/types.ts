@@ -163,7 +163,7 @@ export interface Layout {
   side: string[]
 }
 
-export type JobStatus = 'todo' | 'applied' | 'interview' | 'rejected' | 'offer'
+export type JobStatus = 'todo' | 'applied' | 'interview' | 'rejected' | 'silent' | 'offer'
 
 export interface JobTarget {
   id?: string

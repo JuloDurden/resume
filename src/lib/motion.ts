@@ -42,6 +42,10 @@ function place(box: HTMLElement) {
     box.classList.remove('glide-has')
     return
   }
+  // la boîte doit être positionnée avant la mesure : offsetLeft/offsetTop se rapportent alors à elle,
+  // et non à un ancêtre (sinon la pastille, invisible, se place plus bas et fait apparaître une barre de défilement)
+  const first = !box.classList.contains('glide')
+  if (first) box.classList.add('glide')
   const x = on.offsetLeft
   const y = on.offsetTop
   const w = on.offsetWidth
@@ -54,8 +58,8 @@ function place(box: HTMLElement) {
   box.style.setProperty('--gy', y + 'px')
   box.style.setProperty('--gw', w + 'px')
   box.style.setProperty('--gh', h + 'px')
-  if (!box.classList.contains('glide')) {
-    box.classList.add('glide', 'glide-has')
+  if (first) {
+    box.classList.add('glide-has')
     // première position sans transition
     requestAnimationFrame(() => requestAnimationFrame(() => box.classList.add('glide-on')))
   } else box.classList.add('glide-has')

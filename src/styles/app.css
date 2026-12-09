@@ -8796,3 +8796,8 @@ svg.filled { animation: star-pop var(--bounce-ms) var(--bounce); }
 /* refusées et sans réponse : deux zones l'une sous l'autre, dans la même colonne */
 .board-col { flex: none; display: flex; flex-direction: column; align-items: stretch; gap: 28px; }
 .oz-silent .zone-dot { background: #a8987a; }
+/* outils de l'aperçu (PDF, jeter) : près du document, sous la flèche suivante */
+.fo-pv-tools { position: absolute; top: calc(50% + 44px); display: flex; flex-direction: column; gap: 10px; z-index: 3; }
+.fo-pv-tools .fo-pdf,
+.fo-pv-tools .fo-trash { position: static; right: auto; bottom: auto; }
+.fo-bin { right: auto; bottom: auto; top: calc(50% + 160px); }

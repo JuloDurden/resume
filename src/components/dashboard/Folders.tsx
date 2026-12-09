@@ -827,11 +827,6 @@ export function FolderOpen({
             <span className="fo-crinkle" />
             {!trashing && <span className="fo-edit">{cur.doc ? 'Ouvrir dans l’éditeur' : cur.kind === 'offer' ? "Modifier l'annonce" : 'Voir la fiche détaillée'}</span>}
           </div>
-          {!trashing && (cur.doc || cur.kind === 'offer' || cur.kind === 'mail') && (
-            <button className={`fo-pdf${cur.doc ? '' : ' alone'}`} onClick={() => savePdf(cur)} title="Enregistrer en PDF" aria-label="Enregistrer en PDF">
-              <FileDown size={17} />
-            </button>
-          )}
           {docPrint.portal}
           {paperPrint &&
             createPortal(
@@ -840,12 +835,20 @@ export function FolderOpen({
               </div>,
               document.body,
             )}
-          {cur.doc && !trashing && (
-            <button className="fo-trash" onClick={() => trash(cur)} title="Jeter ce document" aria-label="Jeter ce document">
-              <Trash2 size={17} />
-            </button>
-          )}
-          <div className="fo-bin" ref={binRef} aria-hidden="true">
+          {/* outils de la pièce, à droite du document, sous la flèche suivante */}
+          <div className="fo-pv-tools" style={{ left: `calc(50% + ${PW / 2 + 34}px)` }}>
+            {!trashing && (cur.doc || cur.kind === 'offer' || cur.kind === 'mail') && (
+              <button className={`fo-pdf${cur.doc ? '' : ' alone'}`} onClick={() => savePdf(cur)} title="Enregistrer en PDF" aria-label="Enregistrer en PDF">
+                <FileDown size={17} />
+              </button>
+            )}
+            {cur.doc && !trashing && (
+              <button className="fo-trash" onClick={() => trash(cur)} title="Jeter ce document" aria-label="Jeter ce document">
+                <Trash2 size={17} />
+              </button>
+            )}
+          </div>
+          <div className="fo-bin" ref={binRef} aria-hidden="true" style={{ left: `calc(50% + ${PW / 2 + 22}px)` }}>
             <span className="fo-bin-lid" />
             <span className="fo-bin-body" />
           </div>

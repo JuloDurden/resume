@@ -8753,3 +8753,6 @@ svg.filled { animation: star-pop var(--bounce-ms) var(--bounce); }
 .or-ic.on { color: var(--accent); }
 .or-ic.danger { color: #f87171; }
 .or-ic.danger:hover { background: rgba(220, 38, 38, 0.14); border-color: rgba(220, 38, 38, 0.5); }
+/* fiche en fenêtre : pas d'effet de survol (la carte ne bouge pas quand le curseur en sort) */
+.details-in-modal .offer-row,
+.details-in-modal .offer-row:hover { transform: none !important; margin: 0; cursor: auto; border-color: var(--brand-2); transition: none; }

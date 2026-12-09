@@ -8756,3 +8756,9 @@ svg.filled { animation: star-pop var(--bounce-ms) var(--bounce); }
 /* fiche en fenêtre : pas d'effet de survol (la carte ne bouge pas quand le curseur en sort) */
 .details-in-modal .offer-row,
 .details-in-modal .offer-row:hover { transform: none !important; margin: 0; cursor: auto; border-color: var(--brand-2); transition: none; }
+/* fiche en fenêtre : score ATS plus grand, CV et lettre en icônes nues juste avant */
+.details-in-modal .or-docs { width: auto; margin-left: 14px; justify-content: flex-end; gap: 2px; }
+.details-in-modal .or-doc.ic { width: 30px; height: 30px; border: 0; background: none; border-radius: 8px; transition: background 0.2s, transform 0.25s var(--spring); }
+.details-in-modal .or-doc.ic:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); transform: translateY(-1px); }
+.details-in-modal .or-doc.ic svg { width: 20px; height: 20px; }
+.details-in-modal .or-ats { width: auto; min-width: 44px; font-size: 26px; line-height: 1; letter-spacing: -0.02em; margin-left: 6px; }

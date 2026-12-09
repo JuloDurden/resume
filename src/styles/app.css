@@ -8766,7 +8766,7 @@ svg.filled { animation: star-pop var(--bounce-ms) var(--bounce); }
 .fd-selected .fd-front { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 /* ---------- Bandeau NEW en travers du coin de la chemise ---------- */
-.fd-ribbon { position: absolute; top: -7px; right: -7px; z-index: 7; width: 78px; height: 78px; overflow: hidden; pointer-events: none; }
+.fd-ribbon { position: absolute; top: 11px; right: -7px; z-index: 7; width: 78px; height: 78px; overflow: hidden; pointer-events: none; }
 .fd-ribbon::before,
 .fd-ribbon::after { content: ''; position: absolute; z-index: -1; border: 4px solid #9f1239; border-top-color: transparent; border-right-color: transparent; }
 .fd-ribbon::before { top: 0; left: 0; }

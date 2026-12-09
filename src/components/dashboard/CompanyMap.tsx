@@ -37,7 +37,7 @@ import { SIZE_LABEL, sectorOfNaf, sizeRank } from '../../lib/sectors'
 import { suggestSectors } from '../../lib/sectorSeed'
 import { sameCompany } from '../../lib/spontaneous'
 import { openSettings } from '../SettingsModal'
-import { Segmented, TextInput, Toggle, toast } from '../ui'
+import { Segmented, TextInput, Toggle, confirmAction, toast } from '../ui'
 import { CompanyAnalysisModal, SpontaneousModal } from './SpontaneousTools'
 import { CompanyEditModal } from './CompanyEdit'
 
@@ -445,9 +445,9 @@ export function CompanyMap({ switcher }: { switcher?: React.ReactNode } = {}) {
     setCompanies([...list, { id: newId(), name: it.name, url: '', active: false, ...(p ? fromPlace(p, it.sector) : { lat: it.lat, lon: it.lon }) }])
     toast.ok(`${it.name} suivie : ajoutez sa page carrières pour que la veille lise ses offres`)
   }
-  const unfollow = (it: Item) => {
+  const unfollow = async (it: Item) => {
     if (!it.company) return
-    if (it.company.url && !window.confirm(`Ne plus suivre ${it.name} ? Ses offres disparaîtront de vos annonces au prochain passage de la veille.`)) return
+    if (it.company.url && !(await confirmAction(`Ne plus suivre ${it.name} ? Ses offres disparaîtront de vos annonces au prochain passage de la veille.`, 'Ne plus suivre'))) return
     setCompanies(listNow().filter((c) => c.id !== it.company!.id))
     setSelected(null)
   }

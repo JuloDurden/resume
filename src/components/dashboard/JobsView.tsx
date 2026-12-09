@@ -22,7 +22,7 @@ import { GitHubError, loadConfig } from '../../lib/github'
 import { useRomeDrawer } from '../RomeDrawer'
 import { CvPickModal, useCvRanking } from './CvPick'
 import { AlertsModal } from './AlertsModal'
-import { Menu, MenuItem, Modal, Segmented, toast } from '../ui'
+import { Menu, MenuItem, Modal, Segmented, confirmAction, toast } from '../ui'
 import { CountUp, useCountUp } from '../../lib/useCountUp'
 import { ExpandSearch } from './Expand'
 import { FolderBoard, FolderCard, FolderOpen, type FolderLook } from './Folders'
@@ -1364,11 +1364,28 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
       })
     }
   }
+  // messages de fin (réussite ou erreur) : en toast en bas au milieu ; ceux en cours s'affichent à côté du bouton de veille
   useEffect(() => {
-    if (veille?.tone !== 'ok') return
-    const t = setTimeout(() => setVeille(null), 8000)
-    return () => clearTimeout(t)
+    if (!veille?.tone) return
+    ;(veille.tone === 'error' ? toast.error : toast.ok)(veille.text)
+    setVeille(null)
   }, [veille])
+  useEffect(() => {
+    if (syncStatus === 'error' && syncMessage) toast.error(`Synchronisation impossible : ${syncMessage}. Le bouton de synchronisation de l'en-tête permet de réessayer.`)
+  }, [syncStatus, syncMessage])
+  useEffect(() => {
+    if (feed?.status !== 'error') return
+    // une seule fois par veille échouée
+    const key = `resume-veille-error-${feed.updatedAt}`
+    try {
+      if (sessionStorage.getItem(key)) return
+      sessionStorage.setItem(key, '1')
+    } catch {
+      /* ignore */
+    }
+    toast.error(`La dernière veille a échoué : ${feed.errors?.join(' ') ?? ''} Vérifiez la configuration dans Alertes et veille.`)
+  }, [feed?.status, feed?.updatedAt]) // eslint-disable-line react-hooks/exhaustive-deps
+  const busyText = veille ? veille.text : syncStatus === 'syncing' ? 'Synchronisation…' : null
   const [filter, setFilter] = useState<Filter>('new')
   const [alert] = useState<string>('all')
   // métier choisi depuis la page Métiers (loupe) : annonces de la veille rattachées à ce métier
@@ -1674,8 +1691,8 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
     toast.ok(`${sel.length} annonce${sel.length > 1 ? 's' : ''} ${msg}`)
     endPick()
   }
-  const removeAll = (ids: string[]) => {
-    if (!ids.length || !window.confirm(`Supprimer définitivement ${ids.length} annonce${ids.length > 1 ? 's' : ''} ? Elles ne reviendront pas, même si une alerte les renvoie.`)) return
+  const removeAll = async (ids: string[]) => {
+    if (!ids.length || !(await confirmAction(`Supprimer définitivement ${ids.length} annonce${ids.length > 1 ? 's' : ''} ? Elles ne reviendront pas, même si une alerte les renvoie.`))) return
     markGroup(ids, 'deleted')
     toast.ok(`${ids.length} annonce${ids.length > 1 ? 's' : ''} supprimée${ids.length > 1 ? 's' : ''}`)
     endPick()
@@ -1774,7 +1791,7 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
 
   const noAlerts = !watch.alerts.length
   // barre de la page : en mode dossiers, elle flotte sur le plan (comme sur Candidatures), en icônes seules
-  const boardMode = !noAlerts && !!feed && ready && shown.length > 0 && density === 'folders'
+  const boardMode = !noAlerts && !!feed && ready && density === 'folders'
   const setSortKeep = (v: 'date' | 'score') => {
     setSort(v)
     try {
@@ -1803,11 +1820,22 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
           <button className="icon-btn" onClick={() => setSettings(true)} title="Alertes et veille" aria-label="Alertes et veille">
             <BellRing size={16} />
           </button>
-          <button className="icon-btn" onClick={launchVeille} disabled={veilleBusy || syncStatus === 'off'} title={veilleBusy ? 'Veille en cours' : "Lancer la veille maintenant (emails d'alerte, pages carrières, offres publiques), puis récupérer les nouvelles annonces"} aria-label="Lancer la veille">
+          <button className="icon-btn" onClick={launchVeille} disabled={veilleBusy || syncStatus === 'off' || syncStatus === 'syncing'} title={veilleBusy ? 'Veille en cours' : "Lancer la veille maintenant (emails d'alerte, pages carrières, offres publiques), puis récupérer les nouvelles annonces"} aria-label="Lancer la veille">
             <RefreshCw size={16} className={veilleBusy || syncStatus === 'syncing' ? 'spin' : ''} />
           </button>
         </div>
-        {feed && <span className="bar-note">Veille du {new Date(feed.updatedAt).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>}
+        {busyText ? (
+          <span className="bar-note busy" key="busy">
+            <span className="bar-spin" />
+            {busyText}
+          </span>
+        ) : (
+          feed && (
+            <span className="bar-note" key="date">
+              Veille du {new Date(feed.updatedAt).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+            </span>
+          )
+        )}
       </div>
       <div className="row-gap">
         <ExpandSearch value={q} onChange={setQ} placeholder="Poste, entreprise, ville…" label="Rechercher une annonce" />
@@ -1906,16 +1934,6 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
   return (
     <>
       {!boardMode && bar}
-      {(veille || (syncStatus === 'error' && syncMessage)) && (
-        <p className={`veille-status ${veille?.tone ?? (veille ? '' : 'error')}`}>
-          {veille ? veille.text : `Synchronisation impossible : ${syncMessage}`}
-          {veille?.tone === 'error' || (!veille && syncStatus === 'error') ? (
-            <button className="btn xs ghost" onClick={() => (veille ? setVeille(null) : runSync())}>
-              {veille ? 'Fermer' : 'Réessayer'}
-            </button>
-          ) : null}
-        </p>
-      )}
 
       {noAlerts ? (
         <div className="empty-state">
@@ -1946,14 +1964,6 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
             </div>
           )}
 
-          {feed?.status === 'error' && (
-            <div className="notice warn">
-              La dernière veille a échoué : {feed.errors?.join(' ')}{' '}
-              <button className="link" onClick={() => setSettings(true)}>
-                Vérifier la configuration
-              </button>
-            </div>
-          )}
 
           {!feed ? (
             <div className="empty-state">
@@ -1964,7 +1974,7 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
             </div>
           ) : !ready ? (
             <div className="job-list-wait" />
-          ) : shown.length && density === 'folders' ? (
+          ) : boardMode ? (
             <FolderBoard<FeedItem>
               storeKey="resume-jobs-board"
               defaultFolded={['low']}
@@ -1977,6 +1987,7 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
               tabOf={(i) => jobLook(i).tint!.tab}
               overlay={bar}
               overlayBottom={bottom}
+              emptyText={metier ? 'Aucune annonce de la veille pour ce métier pour l’instant.' : q || quick.length ? 'Aucune annonce pour cette recherche.' : filter === 'new' ? 'Toutes les annonces ont été triées.' : filter === 'out' ? 'Aucune offre hors de votre périmètre.' : 'Rien ici pour le moment.'}
               card={(i) => <FolderCard offer={asOffer(i)} docs={[]} next={jobNext(i)} look={jobLook(i)} onOpen={(el) => setJobFolder({ id: i.id, el })} selected={selected.has(i.id)} onSelect={(v) => toggle(i.id, v)} selecting={selMode} />}
             />
           ) : shown.length ? (

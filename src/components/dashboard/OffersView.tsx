@@ -138,7 +138,7 @@ function OfferRow({ offer, docs, resumes, onEdit, open, onOpen, narrow, mails, o
   const feedIds = useFeed((s) => s.feed?.items)
   const sourceIds = [...new Set([offer.sourceId, ...(offer.jobIds ?? [])].filter((x): x is string => !!x))]
   /** Annule la candidature : l'annonce d'origine redevient une annonce à examiner, les documents restent dans « Documents ». */
-  const backToJobs = () => {
+  const backToJobs = async () => {
     const live = sourceIds.filter((id) => feedIds?.some((i) => i.id === id))
     const msg = [
       `Renvoyer « ${offer.title ?? ''} » dans les annonces ?`,
@@ -149,7 +149,7 @@ function OfferRow({ offer, docs, resumes, onEdit, open, onOpen, narrow, mails, o
     ]
       .filter(Boolean)
       .join('\n\n')
-    if (!confirmAction(msg)) return
+    if (!(await confirmAction(msg))) return
     markMany(sourceIds, 'none')
     removeOffer(offer.id)
     toast.ok(live.length ? "Annonce renvoyée dans « Annonces »" : 'Candidature retirée')
@@ -196,8 +196,8 @@ function OfferRow({ offer, docs, resumes, onEdit, open, onOpen, narrow, mails, o
   const sortedDocs = [...docs].sort((a, b) => Number(b.kind === 'resume') - Number(a.kind === 'resume') || b.updatedAt - a.updatedAt)
   // aperçu au survol, comme sur la page Documents
   const docHover = useDocHover()
-  const removeDoc = (d: AnyDoc) => {
-    if (!confirmAction(`Supprimer « ${d.name} » ? Le document est supprimé, pas seulement détaché de la candidature.`)) return
+  const removeDoc = async (d: AnyDoc) => {
+    if (!(await confirmAction(`Supprimer « ${d.name} » ? Le document est supprimé, pas seulement détaché de la candidature.`))) return
     docHover.hide()
     useDocs.getState().remove(d.id)
     toast.ok('Document supprimé')
@@ -442,9 +442,9 @@ function OfferRow({ offer, docs, resumes, onEdit, open, onOpen, narrow, mails, o
               <MenuItem
                 danger
                 icon={<Trash2 size={14} />}
-                onClick={() => {
+                onClick={async () => {
                   close()
-                  if (confirmAction(`Supprimer l'offre « ${offer.title ?? ''} » ? Les CV et lettres sont conservés.`)) removeOffer(offer.id)
+                  if (await confirmAction(`Supprimer l'offre « ${offer.title ?? ''} » ? Les CV et lettres sont conservés.`)) removeOffer(offer.id)
                 }}
               >
                 Supprimer l'offre

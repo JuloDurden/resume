@@ -6,7 +6,7 @@ import { useFeed } from '../../store/feed'
 import { uid } from '../../lib/ids'
 import { searchLinks } from '../../lib/watch'
 import { guessBoard } from '../../lib/places'
-import { Field, Segmented, TextInput, Toggle, toast } from '../ui'
+import { Field, Segmented, TextInput, Toggle, confirmAction, toast } from '../ui'
 
 import { CompanyEditModal } from './CompanyEdit'
 
@@ -173,8 +173,8 @@ function BoardsView() {
                 key={c.id}
                 c={c}
                 onChange={(p) => setCompanies(all.map((x) => (x.id === c.id ? { ...x, ...p } : x)))}
-                onDelete={() => {
-                  if (window.confirm(`Retirer ${c.name} ? Ses offres disparaîtront de vos annonces au prochain passage.`)) setCompanies(all.filter((x) => x.id !== c.id))
+                onDelete={async () => {
+                  if (await confirmAction(`Retirer ${c.name} ? Ses offres disparaîtront de vos annonces au prochain passage.`, 'Retirer')) setCompanies(all.filter((x) => x.id !== c.id))
                 }}
                 onApply={() => setApplyTo(c)}
                 board
@@ -196,8 +196,8 @@ function BoardsView() {
                   key={c.id}
                   c={c}
                   onChange={(p) => setCompanies(all.map((x) => (x.id === c.id ? { ...x, ...p } : x)))}
-                  onDelete={() => {
-                    if (window.confirm(`Retirer ${c.name} ?`)) setCompanies(all.filter((x) => x.id !== c.id))
+                  onDelete={async () => {
+                    if (await confirmAction(`Retirer ${c.name} ?`, 'Retirer')) setCompanies(all.filter((x) => x.id !== c.id))
                   }}
                   onApply={() => setApplyTo(c)}
                 />

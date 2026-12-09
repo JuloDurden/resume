@@ -7,7 +7,7 @@ import { useDocs } from '../../store/documents'
 import { FOLLOW_UP_CHOICES, appliedAt, placeInDay, followUpDays, followUpEmail, nextFollowUp, startOfDay, followUpsSinceUpdate, lastUpdate } from '../../lib/followup'
 import { resumeToText } from '../../lib/export'
 import { CLAUDE_URL, copyText, extractJson, interviewPrepPrompt } from '../../lib/prompts'
-import { Field, Modal, Segmented, Select, TextArea, TextInput, Toggle, toast } from '../ui'
+import { Field, Modal, Segmented, Select, TextArea, TextInput, Toggle, confirmAction, toast } from '../ui'
 import { appRepoFromLocation, deletePublicFile, loadConfig, publishPublicFile } from '../../lib/github'
 import { buildShared, newSlug, shareFile, shareUrl, withShareLink } from '../../lib/share'
 
@@ -794,7 +794,7 @@ export function ShareModal({ offer, onClose }: { offer: Offer; onClose: () => vo
   }
   const unpublish = async () => {
     if (!cfg || !target || !offer.share) return
-    if (!window.confirm('Retirer le dossier ? Le lien ouvrira Resume sans ces documents.')) return
+    if (!(await confirmAction('Retirer le dossier ? Le lien ouvrira Resume sans ces documents.', 'Retirer'))) return
     setBusy(true)
     try {
       await deletePublicFile(cfg.token, target, shareFile(offer.share.slug), 'Dossier de candidature retiré')

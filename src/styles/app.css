@@ -8706,3 +8706,18 @@ svg.filled { animation: star-pop var(--bounce-ms) var(--bounce); }
 .fo-company-link { display: inline-flex; align-items: center; gap: 4px; color: inherit; text-decoration: none; border-bottom: 1px dashed color-mix(in srgb, currentColor 45%, transparent); transition: color 0.2s, border-color 0.2s; }
 .fo-company-link:hover { color: var(--accent); border-color: var(--accent); }
 .fo-company-link svg { opacity: 0.6; }
+.bar-note { animation: xfilter-fade 0.35s ease both; }
+.bar-note.busy { display: inline-flex; align-items: center; gap: 8px; color: var(--ink-2); }
+.bar-spin { width: 12px; height: 12px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--accent) 30%, transparent); border-top-color: var(--accent); animation: spin 0.8s linear infinite; }
+
+/* ---------- Confirmation à côté du bouton ---------- */
+.confirm-pop { position: fixed; z-index: 400; max-width: 340px; padding: 12px 14px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35); transform-origin: var(--ox, 50%) 100%; animation: confirm-in 0.32s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.confirm-pop.below { transform-origin: var(--ox, 50%) 0; }
+.confirm-pop.out { animation: confirm-out 0.16s ease both; pointer-events: none; }
+.confirm-pop::after { content: ''; position: absolute; left: calc(var(--ox, 50%) - 6px); bottom: -6px; width: 12px; height: 12px; background: var(--panel); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); transform: rotate(45deg); }
+.confirm-pop.below::after { bottom: auto; top: -6px; transform: rotate(225deg); }
+.confirm-pop p { margin: 0 0 10px; font-size: 13px; line-height: 1.45; color: var(--ink); white-space: pre-line; }
+.confirm-actions { display: flex; justify-content: flex-end; gap: 6px; }
+@keyframes confirm-in { from { opacity: 0; transform: scale(0.85) translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes confirm-out { to { opacity: 0; transform: scale(0.92); } }
+@media (prefers-reduced-motion: reduce) { .confirm-pop, .confirm-pop.out { animation: none; } }

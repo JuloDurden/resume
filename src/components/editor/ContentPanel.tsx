@@ -99,9 +99,9 @@ export function ContentPanel({ doc, update, active, setActive, onAskClaude, focu
       }
     })
 
-  const remove = (id: string) => {
+  const remove = async (id: string) => {
     const s = byId.get(id)
-    if (!confirmAction(`Supprimer la section « ${s?.title} » ?`)) return
+    if (!(await confirmAction(`Supprimer la section « ${s?.title} » ?`))) return
     update((d) => ({ ...d, sections: d.sections.filter((x) => x.id !== id), layout: { ...d.layout, main: d.layout.main.filter((x) => x !== id), side: d.layout.side.filter((x) => x !== id) } }))
   }
 

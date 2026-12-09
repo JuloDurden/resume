@@ -582,9 +582,9 @@ export function FolderOpen({
   }, [leaving?.k]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /* ---- jeter un document : il se froisse, se met en boule et part à la corbeille ---- */
-  const trash = (p: Piece) => {
+  const trash = async (p: Piece) => {
     if (!p.doc || busy.current || trashing) return
-    if (!confirmAction(`Jeter « ${p.doc.name} » ? Le document est supprimé définitivement.`)) return
+    if (!(await confirmAction(`Jeter « ${p.doc.name} » ? Le document est supprimé définitivement.`, 'Jeter'))) return
     const el = pvRef.current
     const bin = binRef.current
     const finish = () => {
@@ -875,6 +875,7 @@ export function FolderBoard<T extends { id: string }>({
   tabOf,
   overlay,
   overlayBottom,
+  emptyText,
   defaultFolded = ['done'],
   storeKey = 'resume-board',
 }: {
@@ -887,6 +888,8 @@ export function FolderBoard<T extends { id: string }>({
   overlay?: ReactNode
   /** outils posés en bas à gauche du plan (sélection, actions groupées) */
   overlayBottom?: ReactNode
+  /** message du plan vide */
+  emptyText?: string
   defaultFolded?: string[]
   storeKey?: string
 }) {
@@ -1217,7 +1220,7 @@ export function FolderBoard<T extends { id: string }>({
           {zone(focused, true)}
         </div>
       )}
-      {!groups.length && <p className="board-empty">Aucune candidature pour cette recherche.</p>}
+      {!groups.length && <p className="board-empty">{emptyText ?? 'Aucune candidature pour cette recherche.'}</p>}
       {overlay && (
         <div className="board-bar" ref={barRef}>
           {overlay}

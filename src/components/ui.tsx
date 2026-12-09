@@ -242,6 +242,8 @@ export function Toasts() {
   const list = useToasts((s) => s.list)
   const drop = useToasts((s) => s.drop)
   return (
+    <>
+    <ConfirmPop />
     <div className="toasts">
       {list.map((t) => (
         <div key={t.id} className={`toast ${t.kind}${t.out ? ' out' : ''}`} onClick={() => drop(t.id)}>
@@ -249,9 +251,94 @@ export function Toasts() {
         </div>
       ))}
     </div>
+    </>
   )
 }
 
-export function confirmAction(text: string) {
-  return window.confirm(text)
+/* ---------- Confirmation posée à côté du bouton cliqué ---------- */
+
+// le dernier bouton touché : la confirmation s'ouvre à côté de lui (pas de trajet jusqu'au haut de l'écran)
+let lastHit: { rect: DOMRect; at: number } | null = null
+if (typeof document !== 'undefined') {
+  document.addEventListener(
+    'pointerdown',
+    (e) => {
+      const el = (e.target as Element | null)?.closest?.('button, a, [role="menuitem"], [role="checkbox"]')
+      if (el && !el.closest('.confirm-pop')) lastHit = { rect: el.getBoundingClientRect(), at: Date.now() }
+    },
+    true,
+  )
+}
+type Ask = { text: string; ok: string; rect: DOMRect | null; resolve: (v: boolean) => void }
+const useConfirm = create<{ ask: Ask | null }>(() => ({ ask: null }))
+
+/** Demande de confirmation dans une bulle à côté du bouton qui l'a déclenchée. Entrée confirme, Échap ou un clic ailleurs annule. */
+export function confirmAction(text: string, ok = 'Supprimer'): Promise<boolean> {
+  const act = document.activeElement
+  const rect = lastHit && Date.now() - lastHit.at < 1500 ? lastHit.rect : act && act !== document.body ? act.getBoundingClientRect() : null
+  useConfirm.getState().ask?.resolve(false)
+  return new Promise((resolve) => useConfirm.setState({ ask: { text, ok, rect, resolve } }))
+}
+
+function ConfirmPop() {
+  const ask = useConfirm((s) => s.ask)
+  const ref = useRef<HTMLDivElement>(null)
+  const [pos, setPos] = useState<{ left: number; top: number; below: boolean; ox: number } | null>(null)
+  const [leaving, setLeaving] = useState<Ask | null>(null)
+  const shown = ask ?? leaving
+  const done = (v: boolean) => {
+    if (!ask) return
+    ask.resolve(v)
+    setLeaving(ask)
+    useConfirm.setState({ ask: null })
+    setTimeout(() => setLeaving(null), 160)
+  }
+  useLayoutEffect(() => {
+    if (!ask || !ref.current) return
+    const w = ref.current.offsetWidth
+    const h = ref.current.offsetHeight
+    const r = ask.rect ?? new DOMRect(innerWidth / 2, innerHeight / 2, 0, 0)
+    const cx = r.left + r.width / 2
+    const left = Math.max(12, Math.min(innerWidth - w - 12, cx - w / 2))
+    const below = r.top - h - 12 < 8
+    setPos({ left, top: below ? r.bottom + 10 : r.top - h - 10, below, ox: cx - left })
+    ref.current.querySelector<HTMLButtonElement>('.confirm-ok')?.focus()
+  }, [ask])
+  useEffect(() => {
+    if (!ask) return
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation()
+        done(false)
+      }
+    }
+    const out = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && done(false)
+    document.addEventListener('keydown', key, true)
+    document.addEventListener('pointerdown', out, true)
+    return () => {
+      document.removeEventListener('keydown', key, true)
+      document.removeEventListener('pointerdown', out, true)
+    }
+  })
+  if (!shown) return null
+  return createPortal(
+    <div
+      ref={ref}
+      className={`confirm-pop${pos?.below ? ' below' : ''}${!ask ? ' out' : ''}`}
+      role="alertdialog"
+      aria-label={shown.text}
+      style={pos ? { left: pos.left, top: pos.top, ['--ox' as string]: `${pos.ox}px` } : { visibility: 'hidden', left: 0, top: 0 }}
+    >
+      <p>{shown.text}</p>
+      <div className="confirm-actions">
+        <button className="btn sm ghost" onClick={() => done(false)}>
+          Annuler
+        </button>
+        <button className="btn sm danger confirm-ok" onClick={() => done(true)}>
+          {shown.ok}
+        </button>
+      </div>
+    </div>,
+    document.body,
+  )
 }

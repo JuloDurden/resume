@@ -192,8 +192,8 @@ export function DocsBrowser({ docs, left, right }: { docs: AnyDoc[]; left?: Reac
     lastClicked.current = id
   }
   const sortBy = (key: SortKey) => setSort((s) => (s.key === key ? { key, dir: s.dir === 1 ? -1 : 1 } : { key, dir: key === 'date' ? -1 : 1 }))
-  const del = (list: AnyDoc[]) => {
-    if (!confirmAction(list.length === 1 ? `Supprimer « ${list[0].name} » ?` : `Supprimer ces ${list.length} documents ?`)) return
+  const del = async (list: AnyDoc[]) => {
+    if (!(await confirmAction(list.length === 1 ? `Supprimer « ${list[0].name} » ?` : `Supprimer ces ${list.length} documents ?`))) return
     list.forEach((d) => remove(d.id))
     setSel(new Set())
     toast.ok(list.length === 1 ? 'Document supprimé' : `${list.length} documents supprimés`)

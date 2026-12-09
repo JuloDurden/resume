@@ -835,8 +835,8 @@ export function FolderOpen({
               </div>,
               document.body,
             )}
-          {/* outils de la pièce, à droite du document, sous la flèche suivante */}
-          <div className="fo-pv-tools" style={{ left: `calc(50% + ${PW / 2 + 34}px)` }}>
+          {/* outils de la pièce : à droite du document, alignés sur son haut (loin de la flèche suivante) */}
+          <div className="fo-pv-tools" style={{ left: `calc(50% + ${PW / 2 + 18}px)`, top: `calc(50% - ${PH / 2}px)` }}>
             {!trashing && (cur.doc || cur.kind === 'offer' || cur.kind === 'mail') && (
               <button className={`fo-pdf${cur.doc ? '' : ' alone'}`} onClick={() => savePdf(cur)} title="Enregistrer en PDF" aria-label="Enregistrer en PDF">
                 <FileDown size={17} />
@@ -848,7 +848,7 @@ export function FolderOpen({
               </button>
             )}
           </div>
-          <div className="fo-bin" ref={binRef} aria-hidden="true" style={{ left: `calc(50% + ${PW / 2 + 22}px)` }}>
+          <div className="fo-bin" ref={binRef} aria-hidden="true" style={{ left: `calc(50% + ${PW / 2 + 6}px)`, top: `calc(50% - ${PH / 2 - 120}px)` }}>
             <span className="fo-bin-lid" />
             <span className="fo-bin-body" />
           </div>

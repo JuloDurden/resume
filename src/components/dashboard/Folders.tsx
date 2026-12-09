@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
-import { Check, ChevronDown, ExternalLink, ChevronLeft, ChevronRight, Layers, PanelTopOpen, Trash2, X } from 'lucide-react'
+import { Check, ChevronDown, FileDown, ExternalLink, ChevronLeft, ChevronRight, Layers, PanelTopOpen, Trash2, X } from 'lucide-react'
 import type { AnyDoc, Offer } from '../../types'
 import { useDocs } from '../../store/documents'
 import { JOB_STATUS } from '../../lib/offers'
@@ -12,7 +12,7 @@ import { DocThumb } from '../DocThumb'
 import { AnyDocView } from '../../render/DocumentView'
 import { PAGE_SIZES } from '../../render/Paginator'
 import { canon, matchKeywords, stem, strip } from '../../lib/ats'
-import { resumeToText } from '../../lib/export'
+import { printDocument, resumeToText } from '../../lib/export'
 import type { ResumeDoc } from '../../types'
 import { confirmAction, toast } from '../ui'
 import { OfferLogo } from '../editor/AtsPanel'
@@ -20,7 +20,7 @@ import { Timeline } from './MetroTimeline'
 import { PayInline, useFuel } from './PayTools'
 import { openPath } from './DocCard'
 import { useCountUp } from '../../lib/useCountUp'
-import { editorPageRect } from '../editor/Preview'
+import { editorPageRect, usePrintMany } from '../editor/Preview'
 
 /* Candidatures en dossiers : chaque candidature est une chemise cartonnée qui contient
    ses pièces (annonce, CV, lettres, échanges). Les mouvements imitent du vrai papier :
@@ -330,6 +330,28 @@ export function FolderOpen({
   const marks = useMarks(offer, docs, markWith, extra)
   const frontRef = useRef<HTMLDivElement>(null)
   const binRef = useRef<HTMLDivElement>(null)
+  // enregistrer la pièce affichée en PDF : CV et lettre comme dans l'éditeur, annonce et échanges tels qu'ils sont sur la feuille
+  const docPrint = usePrintMany()
+  const [paperPrint, setPaperPrint] = useState<'offer' | 'mail' | null>(null)
+  useEffect(() => {
+    if (!paperPrint) return
+    let cancelled = false
+    const done = () => {
+      setPaperPrint(null)
+      window.removeEventListener('afterprint', done)
+    }
+    window.addEventListener('afterprint', done)
+    ;(async () => {
+      await document.fonts?.ready
+      await new Promise((r) => setTimeout(r, 300))
+      if (!cancelled) printDocument([paperPrint === 'mail' ? 'Échanges' : 'Annonce', offer.title, offer.company].filter(Boolean).join(' - '), 'A4')
+    })()
+    return () => {
+      cancelled = true
+      window.removeEventListener('afterprint', done)
+    }
+  }, [paperPrint]) // eslint-disable-line react-hooks/exhaustive-deps
+  const savePdf = (p: Piece) => (p.doc ? docPrint.print([p.doc]) : setPaperPrint(p.kind === 'mail' ? 'mail' : 'offer'))
   const n = pieces.length
   const t = look?.tint ?? tintOf(offer)
   const best0 = useBestScore(offer, docs)
@@ -789,6 +811,19 @@ export function FolderOpen({
             <span className="fo-crinkle" />
             {!trashing && <span className="fo-edit">{cur.doc ? 'Ouvrir dans l’éditeur' : cur.kind === 'offer' ? "Modifier l'annonce" : 'Voir la fiche détaillée'}</span>}
           </div>
+          {!trashing && (cur.doc || cur.kind === 'offer' || cur.kind === 'mail') && (
+            <button className={`fo-pdf${cur.doc ? '' : ' alone'}`} onClick={() => savePdf(cur)} title="Enregistrer en PDF" aria-label="Enregistrer en PDF">
+              <FileDown size={17} />
+            </button>
+          )}
+          {docPrint.portal}
+          {paperPrint &&
+            createPortal(
+              <div className="print-portal print-paper">
+                <Paper offer={offer} kind={paperPrint} width={794} all />
+              </div>,
+              document.body,
+            )}
           {cur.doc && !trashing && (
             <button className="fo-trash" onClick={() => trash(cur)} title="Jeter ce document" aria-label="Jeter ce document">
               <Trash2 size={17} />

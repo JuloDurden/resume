@@ -8780,4 +8780,7 @@ svg.filled { animation: star-pop var(--bounce-ms) var(--bounce); }
 .fo-why { max-width: 400px; }
 .fo-why .match-chips { justify-content: flex-end; margin: 0; }
 .fo-why [role='button'] { cursor: default; }
-.fo-foot .fd-logo.big { margin-right: 4px; }
+.fo-foot .fd-logo.big { width: 46px; height: 46px; border-radius: 12px; margin-right: 4px; }
+.fo-head-l { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.fo-head-l .fo-sub { margin: 0; }
+.fo-front > .fd-top { margin-bottom: 16px; gap: 24px; }

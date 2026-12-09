@@ -762,11 +762,24 @@ export function FolderOpen({
             )
           })}
         </div>
-        <div className="fo-front" ref={frontRef} style={{ height: FRONT }}>
+        <div className="fo-front" ref={frontRef} style={{ minHeight: FRONT }}>
           <div className="fd-top">
-            <div className="fo-title">
-              {offer.title || 'Sans titre'}
-              {titleExtra}
+            <div className="fo-head-l">
+              <div className="fo-title">
+                {offer.title || 'Sans titre'}
+                {titleExtra}
+              </div>
+              <div className="fo-sub">
+                {offer.url ? (
+                  <a className="fo-company-link" href={offer.url} target="_blank" rel="noreferrer" title="Ouvrir l'annonce sur le site (pour copier son texte)">
+                    {offer.company ?? 'Entreprise non renseignée'}
+                    <ExternalLink size={12} />
+                  </a>
+                ) : (
+                  offer.company ?? 'Entreprise non renseignée'
+                )}
+                {offer.location ? ` · ${offer.location}` : ''} · <Pay offer={offer} />
+              </div>
             </div>
             {best !== undefined && (
               <div className="fo-score">
@@ -775,20 +788,9 @@ export function FolderOpen({
               </div>
             )}
           </div>
-          <div className="fo-sub">
-            {offer.url ? (
-              <a className="fo-company-link" href={offer.url} target="_blank" rel="noreferrer" title="Ouvrir l'annonce sur le site (pour copier son texte)">
-                {offer.company ?? 'Entreprise non renseignée'}
-                <ExternalLink size={12} />
-              </a>
-            ) : (
-              offer.company ?? 'Entreprise non renseignée'
-            )}
-            {offer.location ? ` · ${offer.location}` : ''} · <Pay offer={offer} />
-          </div>
           <div className="fo-foot">
             <span className="fd-logo big">
-              <OfferLogo offer={offer} size={44} />
+              <OfferLogo offer={offer} size={36} />
             </span>
             <span className="fo-next">{next}</span>
             {actions ?? (

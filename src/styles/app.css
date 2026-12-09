@@ -8733,3 +8733,23 @@ svg.filled { animation: star-pop var(--bounce-ms) var(--bounce); }
   .print-paper .paper-box { break-after: page; page-break-after: always; box-shadow: none !important; }
   .print-paper .paper-box:last-child { break-after: auto; page-break-after: auto; }
 }
+
+/* ---------- Fiche de la candidature : la carte seule, statut sur la ligne des onglets, actions en icônes ---------- */
+.modal.bare { background: transparent; box-shadow: none; overflow: visible; }
+.modal.bare .modal-body { padding: 0; overflow: auto; }
+.modal.bare .offer-row { box-shadow: var(--shadow-lg); }
+.or-main strong.full { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.3; }
+.or-doc.ic { display: inline-grid; place-items: center; width: 30px; height: 28px; padding: 0; }
+.or-tabs { align-items: center; }
+.or-tabs-end { margin-left: auto; display: inline-flex; align-items: center; gap: 10px; }
+.or-tabs-end .or-since, .or-tabs-end .or-status { opacity: 1 !important; }
+.or-loc { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 18px; }
+.or-open .or-actions.icons { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 6px; flex-wrap: wrap; }
+.or-actions.icons > a.or-ic { color: var(--ink-2); text-decoration: none; }
+.or-actions-end { margin-left: auto; display: inline-flex; gap: 6px; }
+.or-ic { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg-2); color: var(--ink-2); cursor: pointer; transition: background 0.2s, color 0.2s, border-color 0.2s, transform 0.3s var(--spring); }
+.or-ic:hover { color: var(--ink); border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); transform: translateY(-1px); }
+.or-ic:active { transform: scale(0.92); }
+.or-ic.on { color: var(--accent); }
+.or-ic.danger { color: #f87171; }
+.or-ic.danger:hover { background: rgba(220, 38, 38, 0.14); border-color: rgba(220, 38, 38, 0.5); }

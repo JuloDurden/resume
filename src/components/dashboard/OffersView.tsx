@@ -1,7 +1,7 @@
 import { docNameFor } from '../../lib/filename'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Mail, MailCheck, Building2, ChevronDown, Sparkles, BarChart3, BellRing, Undo2, BookOpen, CalendarClock, CalendarDays, Globe, Briefcase, Columns3, ExternalLink, FolderOpen, FilePlus2, FileSignature, List, Link2, MessagesSquare, MoreVertical, Pencil, Plus, Trash2 } from 'lucide-react'
+import { FileUser, Mail, MailCheck, Building2, ChevronDown, Sparkles, BarChart3, BellRing, Undo2, BookOpen, CalendarClock, CalendarDays, Globe, Briefcase, Columns3, ExternalLink, FolderOpen, FilePlus2, FileSignature, List, Link2, MessagesSquare, MoreVertical, Pencil, Plus, Trash2 } from 'lucide-react'
 import { FollowUpModal, FollowUpPlanner, InterviewModal, InterviewPlanner, InterviewReport, RecruiterUpdateModal, ShareModal, followUpLabel } from './OfferTools'
 import { FEELING, MODE_LABEL, withOutcome, toReport, datedInterviews, daysUntil, fmtIn, fmtLong, fmtShort, slotWhere, upcomingInterview } from '../../lib/interviews'
 import { announcedBy, followUpsSinceUpdate, nextFollowUp, setDefaultFollowUpDays, setSilentDays, silentSince } from '../../lib/followup'
@@ -130,7 +130,7 @@ function nextStep(o: Offer, docs: AnyDoc[]): Next {
 /** Réponses montrées dans chaque candidature ouverte (la carte est recréée quand la candidature change de groupe). */
 const keptMails = new Map<string, InboxItem[]>()
 
-function OfferRow({ offer, docs, resumes, onEdit, open, onOpen, narrow, mails, offers }: { offer: Offer; docs: AnyDoc[]; resumes: ResumeDoc[]; onEdit: () => void; open: boolean; onOpen: (v: boolean) => void; narrow?: boolean; mails?: InboxItem[]; offers: Offer[] }) {
+function OfferRow({ offer, docs, resumes, onEdit, open, onOpen, narrow, mails, offers, detail }: { offer: Offer; docs: AnyDoc[]; resumes: ResumeDoc[]; onEdit: () => void; open: boolean; onOpen: (v: boolean) => void; narrow?: boolean; mails?: InboxItem[]; offers: Offer[]; /** fiche détaillée (fenêtre) : intitulé entier, statut sur la ligne des onglets, actions en icônes */ detail?: boolean }) {
   const navigate = useNavigate()
   const saveOffer = useDocs((s) => s.saveOffer)
   const removeOffer = useDocs((s) => s.removeOffer)
@@ -223,6 +223,26 @@ function OfferRow({ offer, docs, resumes, onEdit, open, onOpen, narrow, mails, o
   }
   const fu = followUpLabel(offer)
 
+  const sinceEl = <span className="or-since or-reveal">{status === 'todo' ? `ajoutée ${since(offer.createdAt)}` : sent ? `envoyée ${since(sent)}` : ''}</span>
+  const statusEl = (
+    <span className="or-status or-reveal">
+              <select className={`status-select st-${status}`} value={status} onChange={(e) => {
+                  const v = e.target.value as JobStatus
+                  // refus ou proposition après un entretien sans issue notée : c'est son issue
+                  const last = datedInterviews(offer).filter((s) => s.at <= Date.now()).pop()
+                  if ((v === 'rejected' || v === 'offer') && last && !last.outcome) saveOffer(withOutcome({ ...offer, status: v }, last.id, v, Date.now()))
+                  else saveOffer({ ...offer, status: v })
+                  // passage en entretien : on demande tout de suite la date, l'heure et le lieu
+                  if (v === 'interview' && !offer.interviews?.length) setIvPlan(true)
+                }} aria-label="Statut de la candidature">
+                {(Object.keys(JOB_STATUS) as JobStatus[]).map((k) => (
+                  <option key={k} value={k}>
+                    {JOB_STATUS[k]}
+                  </option>
+                ))}
+              </select>
+            </span>
+  )
   return (
     <article
       data-offer={offer.id}
@@ -235,7 +255,7 @@ function OfferRow({ offer, docs, resumes, onEdit, open, onOpen, narrow, mails, o
       <div className="or-line">
         <OfferLogo offer={offer} size={34} />
         <div className="or-main">
-          <strong title={offer.title}>{offer.title || 'Offre sans titre'}</strong>
+          <strong title={offer.title} className={detail ? 'full' : undefined}>{offer.title || 'Offre sans titre'}</strong>
           <span>
             {offer.spontaneous && (
               <em className="spont-badge" title="Candidature spontanée">
@@ -259,7 +279,7 @@ function OfferRow({ offer, docs, resumes, onEdit, open, onOpen, narrow, mails, o
             )}
           </span>
         </div>
-        {!narrow && <span className="or-since or-reveal">{status === 'todo' ? `ajoutée ${since(offer.createdAt)}` : sent ? `envoyée ${since(sent)}` : ''}</span>}
+        {!narrow && !detail && sinceEl}
         {pay ? null : (status === 'interview' || status === 'offer') && !narrow ? (
           <button
             className="pay-add sm"
@@ -278,32 +298,14 @@ function OfferRow({ offer, docs, resumes, onEdit, open, onOpen, narrow, mails, o
             {mails.length > 1 ? ` +${mails.length - 1}` : ''}
           </button>
         )}
-        {!narrow && (
-          <span className="or-status or-reveal">
-            <select className={`status-select st-${status}`} value={status} onChange={(e) => {
-                const v = e.target.value as JobStatus
-                // refus ou proposition après un entretien sans issue notée : c'est son issue
-                const last = datedInterviews(offer).filter((s) => s.at <= Date.now()).pop()
-                if ((v === 'rejected' || v === 'offer') && last && !last.outcome) saveOffer(withOutcome({ ...offer, status: v }, last.id, v, Date.now()))
-                else saveOffer({ ...offer, status: v })
-                // passage en entretien : on demande tout de suite la date, l'heure et le lieu
-                if (v === 'interview' && !offer.interviews?.length) setIvPlan(true)
-              }} aria-label="Statut de la candidature">
-              {(Object.keys(JOB_STATUS) as JobStatus[]).map((k) => (
-                <option key={k} value={k}>
-                  {JOB_STATUS[k]}
-                </option>
-              ))}
-            </select>
-          </span>
-        )}
+        {!narrow && !detail && statusEl}
         <button className={`or-next ${next.tone}${next.tone === 'hot' || next.stage === 'now' ? '' : ' or-reveal'}`} onClick={act} title={next.title ?? (next.act === 'planner' && fu ? fu.title : undefined)}>
           {next.tone === 'hot' ? <BellRing size={13} /> : next.act === 'prep' ? <MessagesSquare size={13} /> : next.act === 'planner' ? <CalendarClock size={13} /> : null} {next.text}
         </button>
         <span className="or-docs or-reveal">
           {sortedDocs.slice(0, 3).map((d) => (
-            <button key={d.id} className={`or-doc ${d.kind}`} onClick={() => navigate(openPath(d))} {...docHover.bind(d)}>
-              {d.kind === 'resume' ? 'CV' : 'Lettre'}
+            <button key={d.id} className={`or-doc ${d.kind}${detail ? ' ic' : ''}`} onClick={() => navigate(openPath(d))} {...docHover.bind(d)} aria-label={d.kind === 'resume' ? `CV : ${d.name}` : `Lettre : ${d.name}`}>
+              {detail ? d.kind === 'resume' ? <FileUser size={15} /> : <FileSignature size={15} /> : d.kind === 'resume' ? 'CV' : 'Lettre'}
             </button>
           ))}
           {sortedDocs.length > 3 && <span className="muted small">+{sortedDocs.length - 3}</span>}
@@ -328,7 +330,8 @@ function OfferRow({ offer, docs, resumes, onEdit, open, onOpen, narrow, mails, o
         >
           {(close) => (
             <>
-              <MenuItem
+              {!detail && (
+<MenuItem
                 icon={<Pencil size={14} />}
                 onClick={() => {
                   close()
@@ -337,7 +340,8 @@ function OfferRow({ offer, docs, resumes, onEdit, open, onOpen, narrow, mails, o
               >
                 Modifier l'offre
               </MenuItem>
-              {offer.url && (
+)}
+              {!detail && offer.url && (
                 <MenuItem
                   icon={<ExternalLink size={14} />}
                   onClick={() => {
@@ -348,7 +352,8 @@ function OfferRow({ offer, docs, resumes, onEdit, open, onOpen, narrow, mails, o
                   {offer.spontaneous ? 'Page carrières' : "Voir l'annonce"}
                 </MenuItem>
               )}
-              <MenuItem
+              {!detail && (
+<MenuItem
                 icon={<Globe size={14} />}
                 onClick={() => {
                   close()
@@ -357,7 +362,8 @@ function OfferRow({ offer, docs, resumes, onEdit, open, onOpen, narrow, mails, o
               >
                 {offer.share ? 'Dossier pour le recruteur (en ligne)' : 'Dossier pour le recruteur…'}
               </MenuItem>
-              {status !== 'todo' && status !== 'rejected' && (
+)}
+              {!detail && status !== 'todo' && status !== 'rejected' && (
                 <MenuItem
                   icon={<MailCheck size={14} />}
                   onClick={() => {
@@ -379,7 +385,8 @@ function OfferRow({ offer, docs, resumes, onEdit, open, onOpen, narrow, mails, o
                   {offer.analysis ? "Refaire l'analyse de l'entreprise" : "Analyser l'entreprise"}
                 </MenuItem>
               )}
-              <MenuItem
+              {!detail && (
+<MenuItem
                 icon={<CalendarDays size={14} />}
                 onClick={() => {
                   close()
@@ -388,7 +395,9 @@ function OfferRow({ offer, docs, resumes, onEdit, open, onOpen, narrow, mails, o
               >
                 {offer.interviews?.length ? 'Entretien : date, heure et lieu' : 'Planifier un entretien…'}
               </MenuItem>
-              <MenuItem
+)}
+              {!detail && (
+<MenuItem
                 icon={<MessagesSquare size={14} />}
                 onClick={() => {
                   close()
@@ -397,6 +406,7 @@ function OfferRow({ offer, docs, resumes, onEdit, open, onOpen, narrow, mails, o
               >
                 {offer.interview ? "Préparation d'entretien" : "Préparer l'entretien"}
               </MenuItem>
+)}
               {status === 'applied' && (
                 <MenuItem
                   icon={<CalendarClock size={14} />}
@@ -408,7 +418,7 @@ function OfferRow({ offer, docs, resumes, onEdit, open, onOpen, narrow, mails, o
                   Jour de candidature et relance
                 </MenuItem>
               )}
-              {status === 'applied' && (
+              {!detail && status === 'applied' && (
                 <MenuItem
                   icon={<BellRing size={14} />}
                   onClick={() => {
@@ -439,7 +449,8 @@ function OfferRow({ offer, docs, resumes, onEdit, open, onOpen, narrow, mails, o
                   Renvoyer dans les annonces
                 </MenuItem>
               )}
-              <MenuItem
+              {!detail && (
+<MenuItem
                 danger
                 icon={<Trash2 size={14} />}
                 onClick={async () => {
@@ -449,6 +460,7 @@ function OfferRow({ offer, docs, resumes, onEdit, open, onOpen, narrow, mails, o
               >
                 Supprimer l'offre
               </MenuItem>
+)}
             </>
           )}
         </Menu>
@@ -474,12 +486,26 @@ function OfferRow({ offer, docs, resumes, onEdit, open, onOpen, narrow, mails, o
                 {label}
               </button>
             ))}
+            {detail && (
+              <span className="or-tabs-end">
+                {sinceEl}
+                {statusEl}
+              </span>
+            )}
           </div>
           <div className="or-tab" role="tabpanel">
             {tab === 'suivi' && (
               <section>
-                <p>
-                  {[offer.location, offer.contract].filter(Boolean).join(' · ') || 'Lieu non précisé'}
+                <p className="or-loc">
+                  <span>{[offer.location, offer.contract].filter(Boolean).join(' · ') || 'Lieu non précisé'}</span>
+                  {status === 'applied' && (
+                    <span className="muted">
+                      {fu ? fu.title.split('.')[0] : 'Pas de relance prévue'}{' '}
+                      <button className="link" onClick={() => setPlanner(true)}>
+                        changer
+                      </button>
+                    </span>
+                  )}
                 </p>
                 <SalaryBlock offer={offer} autoEdit={payEdit} commute={commute} />
                 {(status === 'interview' || slots.length > 0) && (
@@ -531,14 +557,6 @@ function OfferRow({ offer, docs, resumes, onEdit, open, onOpen, narrow, mails, o
                       </button>
                     </p>
                   </div>
-                )}
-                {status === 'applied' && (
-                  <p>
-                    {fu ? fu.title.split('.')[0] : 'Pas de relance prévue'}{' '}
-                    <button className="link" onClick={() => setPlanner(true)}>
-                      changer
-                    </button>
-                  </p>
                 )}
                 {offer.share && (
                   <p className="ok-text">
@@ -603,36 +621,46 @@ function OfferRow({ offer, docs, resumes, onEdit, open, onOpen, narrow, mails, o
             {tab === 'echanges' && <Timeline offer={offer} />}
             {tab === 'entreprise' && offer.spontaneous && <CompanyCard offer={offer} onAnalyse={() => setAnalysing(true)} />}
           </div>
-          <section className="or-actions">
-            <div className="row-gap wrap">
-              {offer.url && (
-                <a className="btn sm" href={href(offer.url)} target="_blank" rel="noreferrer">
-                  <ExternalLink size={13} /> {offer.spontaneous ? 'Page carrières' : "Voir l'annonce"}
-                </a>
-              )}
-              <button className="btn sm" onClick={() => setIvPlan(true)}>
-                <CalendarDays size={13} /> {offer.interviews?.length ? 'Entretien' : 'Planifier un entretien'}
+          <section className="or-actions icons">
+            {offer.url && (
+              <a className="or-ic" href={href(offer.url)} target="_blank" rel="noreferrer" title={offer.spontaneous ? 'Page carrières' : "Voir l'annonce"} aria-label={offer.spontaneous ? 'Page carrières' : "Voir l'annonce"}>
+                <ExternalLink size={16} />
+              </a>
+            )}
+            <button className="or-ic" onClick={() => setIvPlan(true)} title={offer.interviews?.length ? 'Entretien : date, heure et lieu' : 'Planifier un entretien'} aria-label="Entretien">
+              <CalendarDays size={16} />
+            </button>
+            <button className="or-ic" onClick={() => setPrep(true)} title={offer.interview ? "Préparation d'entretien" : "Préparer l'entretien"} aria-label="Préparer l'entretien">
+              <MessagesSquare size={16} />
+            </button>
+            {status === 'applied' && (
+              <button className="or-ic" onClick={() => setFollowUp(true)} title="Relancer maintenant" aria-label="Relancer">
+                <BellRing size={16} />
               </button>
-              <button className="btn sm" onClick={() => setPrep(true)}>
-                <MessagesSquare size={13} /> {offer.interview ? 'Préparation' : "Préparer l'entretien"}
+            )}
+            {status !== 'todo' && status !== 'rejected' && (
+              <button className="or-ic" onClick={() => setReplying(true)} title="Noter une réponse du recruteur" aria-label="Noter une réponse">
+                <MailCheck size={16} />
               </button>
-              {status === 'applied' && (
-                <button className="btn sm" onClick={() => setFollowUp(true)}>
-                  <BellRing size={13} /> Relancer
-                </button>
-              )}
-              {status !== 'todo' && status !== 'rejected' && (
-                <button className="btn sm" onClick={() => setReplying(true)}>
-                  <MailCheck size={13} /> Noter une réponse
-                </button>
-              )}
-              <button className="btn sm" onClick={() => setShare(true)}>
-                <Globe size={13} /> Dossier recruteur
+            )}
+            <button className={`or-ic${offer.share ? ' on' : ''}`} onClick={() => setShare(true)} title={offer.share ? 'Dossier pour le recruteur (en ligne)' : 'Dossier pour le recruteur'} aria-label="Dossier pour le recruteur">
+              <Globe size={16} />
+            </button>
+            <span className="or-actions-end">
+              <button className="or-ic" onClick={onEdit} title="Modifier l'offre" aria-label="Modifier l'offre">
+                <Pencil size={16} />
               </button>
-              <button className="btn sm ghost" onClick={onEdit}>
-                <Pencil size={13} /> Modifier l'offre
+              <button
+                className="or-ic danger"
+                onClick={async () => {
+                  if (await confirmAction(`Supprimer l'offre « ${offer.title ?? ''} » ? Les CV et lettres sont conservés.`)) removeOffer(offer.id)
+                }}
+                title="Supprimer l'offre"
+                aria-label="Supprimer l'offre"
+              >
+                <Trash2 size={16} />
               </button>
-            </div>
+            </span>
           </section>
         </div>
       )}
@@ -743,8 +771,8 @@ export function OffersView() {
   const shown = searched.filter((o) => filter === 'all' || stageOf(o) === filter)
   const count = (st: Stage) => offers.filter((o) => stageOf(o) === st).length
   const editingOffer = editing ? offersMap[editing] : undefined
-  const row = (o: Offer, narrow?: boolean) => (
-    <OfferRow key={o.id} offer={o} docs={docsOf(o)} resumes={resumes} onEdit={() => setEditing(o.id)} open={openId === o.id} onOpen={(v) => setOpenId(v ? o.id : null)} narrow={narrow} mails={mailsOf.get(o.id)} offers={offers} />
+  const row = (o: Offer, narrow?: boolean, detail?: boolean) => (
+    <OfferRow key={o.id} detail={detail} offer={o} docs={docsOf(o)} resumes={resumes} onEdit={() => setEditing(o.id)} open={openId === o.id} onOpen={(v) => setOpenId(v ? o.id : null)} narrow={narrow} mails={mailsOf.get(o.id)} offers={offers} />
   )
   const STAGES: { id: Stage; title: string; sub: string }[] = [
     { id: 'now', title: 'À faire maintenant', sub: 'relances dues, entretiens à préparer, candidatures à envoyer' },
@@ -943,8 +971,8 @@ export function OffersView() {
         />
       )}
       {details && offersMap[details] && (
-        <Modal open wide onClose={() => setDetails(null)} title="Fiche de la candidature">
-          <div className="offer-list details-in-modal">{row(offersMap[details])}</div>
+        <Modal open wide bare onClose={() => setDetails(null)} title="Fiche de la candidature">
+          <div className="offer-list details-in-modal">{row(offersMap[details], false, true)}</div>
         </Modal>
       )}
       <OfferImportModal open={importing} onClose={() => setImporting(false)} />

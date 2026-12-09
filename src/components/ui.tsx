@@ -112,7 +112,7 @@ export function Segmented<T extends string | number>({ value, onChange, options 
 
 /* ---------- Modale ---------- */
 
-export function Modal({ open, onClose, title: title0, children: children0, footer: footer0, wide }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
+export function Modal({ open, onClose, title: title0, children: children0, footer: footer0, wide, bare }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; footer?: ReactNode; wide?: boolean; /** sans cadre ni en-tête : le contenu porte son propre cadre (Échap ou clic à côté pour fermer) */ bare?: boolean }) {
   let title = title0
   let children = children0
   let footer = footer0
@@ -166,13 +166,15 @@ export function Modal({ open, onClose, title: title0, children: children0, foote
   if (!open || phase === 'out') ({ title, children, footer } = last.current)
   return createPortal(
     <div className={`modal-backdrop${phase === 'out' ? ' closing' : ''}`} onMouseDown={(e) => phase !== 'out' && e.target === e.currentTarget && requestClose()}>
-      <div ref={boxRef} className={`modal${wide ? ' wide' : ''}`} role="dialog" aria-modal="true">
-        <div className="modal-head">
-          <h2>{title}</h2>
-          <button className="icon-btn" onClick={requestClose} aria-label="Fermer">
-            <X size={18} />
-          </button>
-        </div>
+      <div ref={boxRef} className={`modal${wide ? ' wide' : ''}${bare ? ' bare' : ''}`} role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : undefined}>
+        {!bare && (
+          <div className="modal-head">
+            <h2>{title}</h2>
+            <button className="icon-btn" onClick={requestClose} aria-label="Fermer">
+              <X size={18} />
+            </button>
+          </div>
+        )}
         <div className="modal-body">{children}</div>
         {footer && <div className="modal-foot">{footer}</div>}
       </div>

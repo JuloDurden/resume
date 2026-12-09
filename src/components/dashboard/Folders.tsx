@@ -303,6 +303,7 @@ export function FolderOpen({
   actions,
   actionsEnd,
   titleExtra,
+  scoreNote,
   markWith,
   markSkills,
 }: {
@@ -322,6 +323,8 @@ export function FolderOpen({
   actionsEnd?: ReactNode
   /** à côté de l'intitulé (fiche métier) */
   titleExtra?: ReactNode
+  /** sous la note : ce qui l'explique (critères de la vue Liste) */
+  scoreNote?: ReactNode
   /** compétences ajoutées au profil de recherche de l'annonce (surlignées comme acquises) */
   markSkills?: string[]
   /** CV auquel comparer l'annonce quand le dossier n'en contient pas (page Annonces : CV de référence le plus proche) */
@@ -765,7 +768,12 @@ export function FolderOpen({
               {offer.title || 'Sans titre'}
               {titleExtra}
             </div>
-            {best !== undefined && <ScoreRing value={best} size={58} />}
+            {best !== undefined && (
+              <div className="fo-score">
+                <ScoreRing value={best} size={58} />
+                {scoreNote && <div className="fo-why">{scoreNote}</div>}
+              </div>
+            )}
           </div>
           <div className="fo-sub">
             {offer.url ? (
@@ -779,6 +787,9 @@ export function FolderOpen({
             {offer.location ? ` · ${offer.location}` : ''} · <Pay offer={offer} />
           </div>
           <div className="fo-foot">
+            <span className="fd-logo big">
+              <OfferLogo offer={offer} size={44} />
+            </span>
             <span className="fo-next">{next}</span>
             {actions ?? (
               <button className="fo-chip" onClick={onDetails}>
@@ -786,9 +797,6 @@ export function FolderOpen({
               </button>
             )}
             {actionsEnd && <span className="fo-icons end">{actionsEnd}</span>}
-            <span className="fd-logo big">
-              <OfferLogo offer={offer} size={44} />
-            </span>
           </div>
         </div>
       </div>

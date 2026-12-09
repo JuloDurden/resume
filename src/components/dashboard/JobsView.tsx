@@ -2049,6 +2049,7 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
             origin={jobFolder.el}
             look={jobLook(it)}
             markWith={refCvOf(it)}
+            scoreNote={matches[it.id] && <MatchChips m={matches[it.id]!} onFocus={() => {}} limit={8} />}
             markSkills={watch.profile?.tracks?.find((t) => t.id === matches[it.id]?.track?.id)?.skills}
             onClose={() => setJobFolder(null)}
             // un clic sur l'aperçu de l'annonce : sa fiche détaillée

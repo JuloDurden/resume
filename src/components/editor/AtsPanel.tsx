@@ -2,6 +2,7 @@ import { useDeferredValue, useEffect, useMemo, useState, type ReactNode } from '
 import { AlertTriangle, Check, CheckCircle2, Info, Link2, Plus, RotateCcw, Sparkles, XCircle } from 'lucide-react'
 import type { JobTarget, Offer, ResumeDoc } from '../../types'
 import { JOB_STATUS, logoUrl, newOffer } from '../../lib/offers'
+import { useCompanyDomain } from '../../lib/companyDomain'
 import { useDocs, useOffer } from '../../store/documents'
 import { OfferFields } from '../OfferFields'
 import { matchKeywords, overallScore, parseScore, runChecks, cvStems, type CheckStatus } from '../../lib/ats'
@@ -48,7 +49,9 @@ const fmtDate = (t?: number) => (t ? new Date(t).toLocaleDateString('fr-FR', { d
 
 export function OfferLogo({ offer, size = 28 }: { offer: Offer; size?: number }) {
   const [broken, setBroken] = useState(false)
-  const src = logoUrl(offer)
+  // sans logo ni site renseigné : le site officiel retrouvé d'après le nom de l'entreprise
+  const auto = useCompanyDomain(offer.logo || offer.website ? undefined : offer.company)
+  const src = logoUrl(offer) ?? (auto ? logoUrl({ website: auto }) : undefined)
   const letter = (offer.company || offer.title || '?').trim().charAt(0).toUpperCase()
   return src && !broken ? (
     <img className="offer-logo" src={src} alt="" width={size} height={size} onError={() => setBroken(true)} />

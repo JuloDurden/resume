@@ -8775,3 +8775,9 @@ svg.filled { animation: star-pop var(--bounce-ms) var(--bounce); }
 @keyframes ribbon-in { from { transform: rotate(45deg) translateY(-26px); opacity: 0; } to { transform: rotate(45deg); opacity: 1; } }
 .fd-new .fd-check { right: 64px; }
 @media (prefers-reduced-motion: reduce) { .fd-ribbon span { animation: none; } }
+/* dossier ouvert : critères de la note sous l'anneau, logo à gauche du pied */
+.fo-score { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; flex-shrink: 0; }
+.fo-why { max-width: 400px; }
+.fo-why .match-chips { justify-content: flex-end; margin: 0; }
+.fo-why [role='button'] { cursor: default; }
+.fo-foot .fd-logo.big { margin-right: 4px; }

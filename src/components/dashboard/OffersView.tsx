@@ -87,7 +87,7 @@ const since = (t?: number) => {
 const frDay = (t: number) => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })
 const href = (u: string) => (/^https?:/i.test(u) ? u : `https://${u}`)
 
-type Stage = 'now' | 'interview' | 'wait' | 'done'
+type Stage = 'now' | 'interview' | 'wait' | 'done' | 'silent'
 type Next = { text: string; tone: 'hot' | 'ok' | 'muted' | ''; stage: Stage; act?: 'followup' | 'planner' | 'prep' | 'cv' | 'open' | 'interview' | 'report' | 'analysis'; title?: string; slot?: string }
 
 /** Prochaine étape d'une candidature, et le groupe où elle se range (à faire, entretien, en attente, terminée). */
@@ -95,7 +95,7 @@ function nextStep(o: Offer, docs: AnyDoc[]): Next {
   const st = o.status ?? 'todo'
   if (st === 'rejected') return { text: `Refusée${o.statusAt?.rejected ? ` le ${frDay(o.statusAt.rejected)}` : ''}`, tone: 'muted', stage: 'done' }
   // « Sans réponse » choisi à la main : candidature close, rangée avec les refus
-  if (st === 'silent') return { text: `Sans réponse${o.statusAt?.silent ? ` depuis le ${frDay(o.statusAt.silent)}` : ''}`, tone: 'muted', stage: 'done' }
+  if (st === 'silent') return { text: `Sans réponse${o.statusAt?.silent ? ` depuis le ${frDay(o.statusAt.silent)}` : ''}`, tone: 'muted', stage: 'silent' }
   if (st === 'offer') return { text: 'Proposition reçue : à étudier', tone: 'ok', stage: 'now', act: 'open' }
   if (o.spontaneous && !o.analysis && st === 'todo') return { text: "Analyser l'entreprise", tone: 'hot', stage: 'now', act: 'analysis', title: 'Claude cherche ses besoins et note ton adéquation' }
   if (st === 'interview') {
@@ -777,11 +777,13 @@ export function OffersView() {
   const row = (o: Offer, narrow?: boolean, detail?: boolean) => (
     <OfferRow key={o.id} detail={detail} offer={o} docs={docsOf(o)} resumes={resumes} onEdit={() => setEditing(o.id)} open={openId === o.id} onOpen={(v) => setOpenId(v ? o.id : null)} narrow={narrow} mails={mailsOf.get(o.id)} offers={offers} />
   )
-  const STAGES: { id: Stage; title: string; sub: string }[] = [
+  const STAGES: { id: Stage; title: string; sub: string; column?: Stage }[] = [
     { id: 'now', title: 'À faire maintenant', sub: 'relances dues, entretiens à préparer, candidatures à envoyer' },
     { id: 'wait', title: 'En attente de réponse', sub: 'la relance est proposée à la date prévue' },
     { id: 'interview', title: 'Entretiens', sub: 'à venir ou en attente du retour' },
-    { id: 'done', title: 'Refusées ou sans réponse', sub: 'repliées' },
+    { id: 'done', title: 'Refusées', sub: 'repliées' },
+    // dossier à part, posé sous les refusées dans la même colonne
+    { id: 'silent', title: 'Sans réponse', sub: 'repliées', column: 'done' },
   ]
 
   // en mode dossiers, la barre (compteurs, recherche, affichage, ajout) flotte sur le plan de travail
@@ -794,7 +796,7 @@ export function OffersView() {
             { id: 'now', n: count('now'), label: 'à faire maintenant' },
             { id: 'wait', n: count('wait'), label: 'en attente de réponse' },
             { id: 'interview', n: count('interview'), label: 'entretiens' },
-            { id: 'done', n: count('done'), label: 'refusées' },
+            { id: 'done', n: count('done') + count('silent'), label: 'refusées ou sans réponse' },
           ] as { id: Filter; n: number; label: string }[]).map((k) => (
             <button key={k.id} role="tab" aria-selected={filter === k.id} className={`oc-counter c-${k.id}${filter === k.id ? ' on' : ''}`} onClick={() => setFilter(k.id)}>
               <strong>{k.n}</strong>
@@ -888,7 +890,8 @@ export function OffersView() {
       ) : view === 'folders' ? (
         boardMode ? (
           <FolderBoard
-            groups={(filter === 'all' ? STAGES : STAGES.filter((g) => g.id === filter)).map((g) => ({ id: g.id, title: g.title, sub: g.sub, items: shown.filter((o) => stageOf(o) === g.id) })).filter((g) => g.items.length)}
+            groups={(filter === 'all' ? STAGES : STAGES.filter((g) => g.id === filter || g.column === filter)).map((g) => ({ id: g.id, title: g.title, sub: g.sub, column: g.column, items: shown.filter((o) => stageOf(o) === g.id) })).filter((g) => g.items.length)}
+            defaultFolded={['done', 'silent']}
             card={(o) => <FolderCard offer={o} docs={docsOf(o)} next={nextStep(o, docsOf(o)).text} onOpen={(el) => setFolder({ id: o.id, el })} />}
             tabOf={(o) => tintOf(o).tab}
             overlay={toolbar}
@@ -913,10 +916,11 @@ export function OffersView() {
       ) : (
         <div className={`offer-list${openId && shown.some((o) => o.id === openId) ? ' has-open' : ''}`}>
           {!shown.length && <p className="muted">Aucune candidature ici{nq ? ' pour cette recherche' : ''}.</p>}
-          {(filter === 'all' ? STAGES : STAGES.filter((g) => g.id === filter)).map((g) => {
+          {(filter === 'all' ? STAGES : STAGES.filter((g) => g.id === filter || g.column === filter)).map((g) => {
             const items = shown.filter((o) => stageOf(o) === g.id)
             if (!items.length) return null
-            const collapsed = g.id === 'done' && filter === 'all' && !doneOpen && !items.some((o) => o.id === openId) && !nq
+            const closed = g.id === 'done' || g.id === 'silent'
+            const collapsed = closed && filter === 'all' && !doneOpen && !items.some((o) => o.id === openId) && !nq
             return (
               <section key={g.id} className={`job-zone oz-${g.id}`}>
                 <div className="zone-head">
@@ -925,7 +929,7 @@ export function OffersView() {
                   <span className="muted small">{g.sub}</span>
                   <span className="zone-line" />
                   <span className="muted small">{items.length}</span>
-                  {g.id === 'done' && doneOpen && filter === 'all' && (
+                  {closed && doneOpen && filter === 'all' && (
                     <button className="btn xs ghost" onClick={() => setDoneOpen(false)}>
                       Replier
                     </button>
@@ -933,7 +937,7 @@ export function OffersView() {
                 </div>
                 {collapsed ? (
                   <button className="zone-more" onClick={() => setDoneOpen(true)}>
-                    Afficher les {items.length} candidature{items.length > 1 ? 's' : ''} refusée{items.length > 1 ? 's' : ''}
+                    Afficher les {items.length} candidature{items.length > 1 ? 's' : ''} {g.id === 'silent' ? 'sans réponse' : `refusée${items.length > 1 ? 's' : ''}`}
                   </button>
                 ) : (
                   items.map((o) => row(o))

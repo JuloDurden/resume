@@ -914,6 +914,8 @@ export interface BoardGroup<T extends { id: string } = Offer> {
   title: string
   sub: string
   items: T[]
+  /** zones qui partagent une colonne : posées l'une sous l'autre (identifiant de la première) */
+  column?: string
 }
 
 const ZMIN = 0.3
@@ -1256,7 +1258,19 @@ export function FolderBoard<T extends { id: string }>({
       }}
     >
       <div ref={innerRef} className={`board-inner${glide ? ' glide-view' : ''}`} style={focused && !exiting ? { visibility: 'hidden' } : view ? { transform: `translate(${view.x}px, ${view.y}px) scale(${view.z})` } : { visibility: 'hidden' }}>
-        {groups.map((g) => zone(g, false))}
+        {groups
+          .filter((g) => !g.column || !groups.some((x) => x.id === g.column))
+          .map((g) => {
+            const under = groups.filter((x) => x.column === g.id)
+            return under.length ? (
+              <div key={g.id} className="board-col">
+                {zone(g, false)}
+                {under.map((x) => zone(x, false))}
+              </div>
+            ) : (
+              zone(g, false)
+            )
+          })}
       </div>
       {focused && (
         <div

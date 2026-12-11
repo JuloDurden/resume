@@ -171,7 +171,9 @@ export function MatchProfileModal({ open, onClose, embedded = false }: { open: b
   const save = () => {
     const ts = tracks.filter((t) => t.targets.length)
     if (!ts.length) return toast.error('Indiquez au moins un métier visé dans un profil')
-    setProfile({ ...draft, tracks: ts, targets: [...new Set(ts.flatMap((t) => t.targets))] })
+    // le brouillon ne porte que les réglages de cette fenêtre : on les pose sur le profil enregistré,
+    // sans perdre le reste (compétences validées, trajet, carburant, métiers La bonne boîte, ROME des intitulés…)
+    setProfile({ ...useDocs.getState().watch.profile, ...draft, tracks: ts, targets: [...new Set(ts.flatMap((t) => t.targets))] })
     toast.ok('Profil enregistré : les indices sont recalculés')
     if (!embedded) onClose()
   }

@@ -8902,3 +8902,4 @@ svg.filled { animation: star-pop var(--bounce-ms) var(--bounce); }
 .style-group > .fold { transition: grid-template-rows 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease, margin-top 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
 .style-group > .fold:not(.open) { margin-top: -12px; }
 .ats-offer .fold-in > .form-stack { padding-top: 4px; }
+.ats-tips .fold-in > .checks { margin-top: 10px; }

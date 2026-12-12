@@ -267,9 +267,7 @@ export function AtsPanel({ doc, pages, onLink, onDeep, onImportLink }: Props) {
                   {missing.length > 0 && <em className="gs-miss">−{missing.length}</em>}
                 </>
               }
-              open={!!open.kw}
-              onClick={() => toggle('kw')}
-              title="Mots-clés de l'offre retrouvés dans le CV : cliquer pour le détail"
+              title="Mots-clés de l'offre retrouvés dans le CV (détail juste en dessous)"
             />
           )}
           <Gauge value={readability} label="Lisibilité" sub={warnN ? <em className="gs-warn">{warnN} à revoir</em> : <span className="st-ok">tout bon</span>} open={!!open.read} onClick={() => toggle('read')} title="Contrôles de lecture par les logiciels de recrutement : cliquer pour le détail" />
@@ -285,8 +283,9 @@ export function AtsPanel({ doc, pages, onLink, onDeep, onImportLink }: Props) {
         {!match && <p className="muted small">Collez le texte d'une offre pour mesurer la correspondance des mots-clés.</p>}
       </section>
 
+      {/* mots-clés : toujours affichés, c'est le cœur du travail sur le CV */}
       {match && (
-        <Fold open={!!open.kw}>
+        <>
           <section className="style-group">
             <h3>Mots-clés manquants ({missing.length})</h3>
             <p className="muted small">Ajoutez-les là où ils sont exacts (compétences, puces, résumé). Cliquez sur un mot-clé non pertinent pour l'ignorer.</p>
@@ -331,12 +330,34 @@ export function AtsPanel({ doc, pages, onLink, onDeep, onImportLink }: Props) {
               </button>
             )}
           </section>
-        </Fold>
+        </>
       )}
 
-      <Fold open={!!open.read}>
-        <section className="style-group">
-          <h3>Lisibilité par les ATS (comptée dans le score)</h3>
+      {/* bilan de fin de rédaction : lisibilité (comptée) et conseils (non comptés) ; les points à revoir restent visibles, repliés */}
+      <section className="style-group ats-tips">
+        <button className={`ats-fold-btn${open.read ? ' open' : ''}`} onClick={() => toggle('read')} aria-expanded={!!open.read}>
+          <ScanText size={15} />
+          <span>Lisibilité par les ATS</span>
+          <span className="muted small">comptée dans le score</span>
+          {warnN > 0 ? <em className="gs-warn">{warnN} à revoir</em> : <span className="st-ok small">tout bon</span>}
+          <ChevronDown size={14} className="gauge-chev" />
+        </button>
+        <Fold open={!open.read && warnN > 0}>
+          <ul className="checks">
+            {atsChecks
+              .filter((c) => c.status === 'warn' || c.status === 'error')
+              .map((c) => (
+                <li key={c.id}>
+                  {STATUS_ICON[c.status]}
+                  <div>
+                    <strong>{c.label}</strong>
+                    <span>{c.detail}</span>
+                  </div>
+                </li>
+              ))}
+          </ul>
+        </Fold>
+        <Fold open={!!open.read}>
           <ul className="checks">
             {atsChecks.map((c) => (
               <li key={c.id}>
@@ -354,8 +375,8 @@ export function AtsPanel({ doc, pages, onLink, onDeep, onImportLink }: Props) {
           <Fold open={showText}>
             <pre className="ats-text">{cvText}</pre>
           </Fold>
-        </section>
-      </Fold>
+        </Fold>
+      </section>
 
       {/* conseils pour le recruteur, hors score : une ligne qui se déplie */}
       <section className="style-group ats-tips">
@@ -366,6 +387,21 @@ export function AtsPanel({ doc, pages, onLink, onDeep, onImportLink }: Props) {
           {writeN > 0 ? <em className="gs-warn">{writeN} à revoir</em> : <span className="st-ok small">tout bon</span>}
           <ChevronDown size={14} className="gauge-chev" />
         </button>
+        <Fold open={!open.write && writeN > 0}>
+          <ul className="checks">
+            {writing
+              .filter((c) => c.status === 'warn' || c.status === 'error')
+              .map((c) => (
+                <li key={c.id}>
+                  {STATUS_ICON.warn}
+                  <div>
+                    <strong>{c.label}</strong>
+                    <span>{c.detail}</span>
+                  </div>
+                </li>
+              ))}
+          </ul>
+        </Fold>
         <Fold open={!!open.write}>
           <p className="muted small">Ces conseils visent le recruteur qui lira le CV, pas le logiciel. Suivez-les seulement s'ils servent votre candidature.</p>
           <ul className="checks">

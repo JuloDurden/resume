@@ -476,7 +476,8 @@ export interface Alert {
   level?: 'junior' | 'any' | 'senior'
 }
 
-export type MarkState = 'fav' | 'hidden' | 'applied' | 'deleted' | 'none'
+/** expired : signalée expirée à la la main ; alive : « toujours en ligne », contre la présomption d'expiration par l'âge */
+export type MarkState = 'fav' | 'hidden' | 'applied' | 'deleted' | 'expired' | 'alive' | 'none'
 
 export interface WatchState {
   alerts: Alert[]
@@ -639,6 +640,8 @@ export interface FeedItem {
   until?: string
   /** l'annonce n'est plus en ligne */
   closed?: boolean
+  /** date à laquelle la veille a constaté le retrait */
+  closedAt?: string
   checkedAt?: string
   /** texte complet de l'annonce, récupéré par la veille */
   fullText?: string

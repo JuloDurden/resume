@@ -654,6 +654,7 @@ async function inspect(i) {
         i.checkedAt = new Date().toISOString()
         if (!r.online) {
           i.closed = true
+          i.closedAt = new Date().toISOString()
           gone++
           return
         }
@@ -678,8 +679,16 @@ async function inspect(i) {
   if (renders()) notes.push(`Navigateur : ${renders()} page(s) affichée(s).`)
   await closeBrowser()
 }
-// les annonces retirées ne restent que si elles sont en favori ou en candidature (signalées « expirée »)
-for (let k = items.length - 1; k >= 0; k--) if (items[k].closed && !marked(items[k].id)) items.splice(k, 1)
+// les annonces retirées restent 30 jours dans « Expirées », puis disparaissent (sauf en favori ou en candidature)
+{
+  const limit = Date.now() - 30 * 86400000
+  for (let k = items.length - 1; k >= 0; k--) {
+    const i = items[k]
+    if (!i.closed || marked(i.id)) continue
+    if (!i.closedAt) i.closedAt = new Date().toISOString()
+    if (new Date(i.closedAt).getTime() < limit) items.splice(k, 1)
+  }
+}
 
 // ROMEO : métier ROME des métiers visés (pour l'application) et des annonces (filtre « Mes métiers »)
 let romeo = prev.romeo

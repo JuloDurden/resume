@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { strip } from '../../lib/ats'
 import { loadRomeIndex } from '../../lib/rome'
 import { buildRomeNear, type RomeNear } from '../../lib/romeNear'
-import { ClipboardPaste, Inbox, Folder, List, Square, SquareCheck, SquareMinus, Rows3, ListFilter, Link2, Plus, Pin, ShieldBan, Flag, Wand2, BellRing, BookOpen, CalendarClock, Ban, Trash2, X, Target, Sparkles, Check, AlertTriangle, ArrowDownWideNarrow, Briefcase, ChevronDown, ChevronUp, Clock, Euro, ExternalLink, Eye, EyeOff, MapPin, MoreVertical, Send, RefreshCw, Search, Settings2, Star } from 'lucide-react'
+import { CalendarCheck2, CalendarX2, ClipboardPaste, Inbox, Folder, List, Square, SquareCheck, SquareMinus, Rows3, ListFilter, Link2, Plus, Pin, ShieldBan, Flag, Wand2, BellRing, BookOpen, CalendarClock, Ban, Trash2, X, Target, Sparkles, Check, AlertTriangle, ArrowDownWideNarrow, Briefcase, ChevronDown, ChevronUp, Clock, Euro, ExternalLink, Eye, EyeOff, MapPin, MoreVertical, Send, RefreshCw, Search, Settings2, Star } from 'lucide-react'
 import type { FeedItem, JobReview, JobStatus, MarkState, Offer, ResumeDoc } from '../../types'
 import { useNavigate } from 'react-router-dom'
 import { uid } from '../../lib/ids'
@@ -27,7 +27,9 @@ import { CountUp, useCountUp } from '../../lib/useCountUp'
 import { ExpandSearch } from './Expand'
 import { FolderBoard, FolderCard, FolderOpen, type FolderLook } from './Folders'
 
-type Filter = 'new' | 'fav' | 'applied' | 'hidden' | 'out'
+/** au-delà, une annonce dont le lien n'a pas été vérifié récemment est présumée expirée */
+const EXPIRE_DAYS = 30
+type Filter = 'new' | 'fav' | 'applied' | 'hidden' | 'out' | 'expired'
 
 /** Recherche France Travail d'un métier autour de Montpellier (code commune 34172), rayon proche du périmètre choisi. */
 export function ftJobsUrl(label: string, km = 30) {
@@ -1498,7 +1500,7 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
   // une même offre reçue par plusieurs sites : une seule carte
   const groups = useMemo(() => groupJobs(items), [items])
   const groupOf = useMemo(() => new Map(groups.map((g) => [g.id, g])), [groups])
-  const RANK: MarkState[] = ['applied', 'fav', 'none', 'hidden']
+  const RANK: MarkState[] = ['applied', 'expired', 'fav', 'alive', 'none', 'hidden']
   const groupMark = (id: string): MarkState => {
     const ms = (groupOf.get(id)?.members ?? [{ id }]).map((m) => watch.marks[m.id]?.s ?? 'none')
     return RANK.find((r) => ms.includes(r)) ?? 'none'
@@ -1605,14 +1607,28 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
     }
     return map
   }, [groups, offersList])
+  // expirée : retirée du site (veille), signalée à la main, ou présumée (plus de 30 jours sans contrôle récent du lien)
+  const itemOf = useMemo(() => new Map(gitems.map((i) => [i.id, i])), [gitems])
+  const expiry = (id: string): 'closed' | 'marked' | 'old' | undefined => {
+    const i = itemOf.get(id)
+    const m = markOf(id)
+    if (m === 'expired') return 'marked'
+    if (i?.closed) return 'closed'
+    if (!i || m === 'alive' || m === 'fav' || m === 'hidden') return undefined
+    const born = new Date(i.date ?? i.firstSeen ?? 0).getTime()
+    const checked = new Date(i.checkedAt ?? 0).getTime()
+    return born && Date.now() - born > EXPIRE_DAYS * 86400000 && Date.now() - checked > 3 * 86400000 ? 'old' : undefined
+  }
   const tabOf = (id: string): Filter => {
     if (linkedOffer[id]?.sure) return 'applied'
     const m = markOf(id)
-    if (m === 'none') return matches[id]?.out ? 'out' : 'new'
+    if (m === 'hidden') return 'hidden'
+    if (expiry(id)) return 'expired'
+    if (m === 'none' || m === 'alive') return matches[id]?.out ? 'out' : 'new'
     return m as Filter
   }
   const counts = useMemo(() => {
-    const c = { new: 0, fav: 0, applied: 0, hidden: 0, out: 0 }
+    const c = { new: 0, fav: 0, applied: 0, hidden: 0, out: 0, expired: 0 }
     for (const i of gitems) {
       const t = tabOf(i.id)
       if (t in c) c[t as keyof typeof c]++
@@ -1626,7 +1642,7 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
   const filtered = gitems.filter((i) => {
     if (metier) {
       // toutes les annonces de ce métier, sauf celles masquées ou hors périmètre
-      if (!ofMetier(i) || tabOf(i.id) === 'hidden' || tabOf(i.id) === 'out') return false
+      if (!ofMetier(i) || tabOf(i.id) === 'hidden' || tabOf(i.id) === 'out' || tabOf(i.id) === 'expired') return false
       if (nq && !`${i.title} ${i.company ?? ''} ${i.location ?? ''}`.toLowerCase().includes(nq)) return false
       return true
     }
@@ -1739,6 +1755,9 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
     const m = markOf(i.id)
     const out = matches[i.id]?.out
     const tint = out ? { tab: '#7c7c85', ink: '#f6f6f7' } : m === 'fav' ? { tab: '#c8871b', ink: '#3b2503' } : z === 'high' ? { tab: '#2f9a5a', ink: '#effcf3' } : z === 'mid' ? { tab: '#4b72b8', ink: '#f4f7ff' } : { tab: '#7c7c85', ink: '#f6f6f7' }
+    const exp = expiry(i.id)
+    if (exp && !linkedOffer[i.id]?.sure)
+      return { label: exp === 'old' ? 'Sans doute expirée' : 'Expirée', tint: { tab: '#8b5e5e', ink: '#fbf1f1' }, score: reviews[i.id]?.score ?? matches[i.id]?.score, pieces: [{ key: 'offer', kind: 'offer', label: 'Annonce', color: '#b45309' }] }
     const label = out ? 'Hors critères' : m === 'fav' ? 'Favori' : m === 'applied' || linkedOffer[i.id]?.sure ? 'Candidature créée' : i.contract ? (CONTRACT_LABEL[i.contract] ?? i.contract) : 'Annonce'
     // l'avis de Claude, quand il existe, prime sur la note calculée (comme sur les cartes)
     const sc = reviews[i.id]?.score ?? matches[i.id]?.score
@@ -1813,6 +1832,7 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
             { value: 'fav', icon: Star, label: 'Favoris', title: `Favoris (${counts.fav})` },
             { value: 'applied', icon: Send, label: 'Postulées', title: `Postulées (${counts.applied})` },
             { value: 'hidden', icon: EyeOff, label: 'Masquées', title: `Masquées (${counts.hidden})` },
+            { value: 'expired', icon: CalendarX2, label: 'Expirées', title: `Expirées (${counts.expired}) : retirées du site, signalées par vous, ou publiées il y a plus de ${EXPIRE_DAYS} jours sans vérification récente du lien` },
             { value: 'out', icon: Ban, label: 'Hors critères', title: `Hors critères (${counts.out}) : offres en présentiel au-delà de votre périmètre, dont le type de contrat n'est pas recherché, ou dont le métier est sans rapport avec vos profils` },
           ]}
         />
@@ -1905,6 +1925,15 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
                 <EyeOff size={16} />
               </button>
             )}
+            {filter === 'expired' ? (
+              <button className="icon-btn" disabled={!sel.length} onClick={() => bulk('alive', 'remises à trier')} title="Toujours en ligne : remettre à trier" aria-label="Toujours en ligne">
+                <CalendarCheck2 size={16} />
+              </button>
+            ) : (
+              <button className="icon-btn" disabled={!sel.length} onClick={() => bulk('expired', 'rangée(s) dans les expirées')} title="Signaler comme expirées" aria-label="Signaler comme expirées">
+                <CalendarX2 size={16} />
+              </button>
+            )}
             <button className="icon-btn danger" disabled={!sel.length} onClick={() => removeAll(sel)} title="Supprimer définitivement" aria-label="Supprimer">
               <Trash2 size={16} />
             </button>
@@ -1917,7 +1946,7 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
             <button className="icon-btn" onClick={() => setPicking(true)} title="Sélectionner des annonces : une case apparaît sur chacune" aria-label="Sélectionner des annonces">
               <SquareCheck size={16} />
             </button>
-            {(filter === 'hidden' || filter === 'out') && (
+            {(filter === 'hidden' || filter === 'out' || filter === 'expired') && (
               <button className="icon-btn danger" onClick={() => removeAll(shownIds)} title={`Tout supprimer (${shownIds.length})`} aria-label="Tout supprimer">
                 <Trash2 size={16} />
               </button>
@@ -1987,7 +2016,7 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
               tabOf={(i) => jobLook(i).tint!.tab}
               overlay={bar}
               overlayBottom={bottom}
-              emptyText={metier ? 'Aucune annonce de la veille pour ce métier pour l’instant.' : q || quick.length ? 'Aucune annonce pour cette recherche.' : filter === 'new' ? 'Toutes les annonces ont été triées.' : filter === 'out' ? 'Aucune offre hors de votre périmètre.' : 'Rien ici pour le moment.'}
+              emptyText={metier ? 'Aucune annonce de la veille pour ce métier pour l’instant.' : q || quick.length ? 'Aucune annonce pour cette recherche.' : filter === 'new' ? 'Toutes les annonces ont été triées.' : filter === 'out' ? 'Aucune offre hors de votre périmètre.' : filter === 'expired' ? 'Aucune annonce expirée.' : 'Rien ici pour le moment.'}
               card={(i) => <FolderCard offer={asOffer(i)} docs={[]} next={jobNext(i)} look={jobLook(i)} onOpen={(el) => setJobFolder({ id: i.id, el })} selected={selected.has(i.id)} onSelect={(v) => toggle(i.id, v)} selecting={selMode} />}
             />
           ) : shown.length ? (
@@ -2081,6 +2110,15 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
                 <button className="fo-ic" onClick={() => markGroup([it.id], m === 'hidden' ? 'none' : 'hidden')} title={m === 'hidden' ? 'Restaurer' : 'Masquer'} aria-label={m === 'hidden' ? 'Restaurer' : 'Masquer'}>
                   {m === 'hidden' ? <Eye size={17} /> : <EyeOff size={17} />}
                 </button>
+                {expiry(it.id) ? (
+                  <button className="fo-ic" onClick={() => markGroup([it.id], 'alive')} title="Toujours en ligne : la remettre dans les annonces à trier" aria-label="Toujours en ligne">
+                    <CalendarCheck2 size={17} />
+                  </button>
+                ) : (
+                  <button className="fo-ic" onClick={() => { markGroup([it.id], 'expired'); setJobFolder(null); toast.ok('Annonce rangée dans les expirées') }} title="Signaler l'annonce comme expirée (elle n'accepte plus les candidatures)" aria-label="Signaler expirée">
+                    <CalendarX2 size={17} />
+                  </button>
+                )}
               </span>
             }
             actionsEnd={

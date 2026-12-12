@@ -8903,3 +8903,6 @@ svg.filled { animation: star-pop var(--bounce-ms) var(--bounce); }
 .style-group > .fold:not(.open) { margin-top: -12px; }
 .ats-offer .fold-in > .form-stack { padding-top: 4px; }
 .ats-tips .fold-in > .checks { margin-top: 10px; }
+/* icônes de l'offre : nues, sans cadre ni fond */
+.ats-ic, .ats-ic.on { border: 0; background: none; width: 30px; height: 30px; }
+.ats-ic:hover { background: none; color: var(--ink); }

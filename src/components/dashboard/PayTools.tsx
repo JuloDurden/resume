@@ -1,11 +1,12 @@
 // Salaire : encadré de la candidature ouverte (net estimé, montant annoncé, écart avec le minimum),
 // saisie d'un salaire appris après coup, pastille de la liste, et calculateur brut / net (menu Outils).
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { create } from 'zustand'
-import { Bike, Bus, Car, KeyRound, Plus } from 'lucide-react'
+import { Bike, Bus, Car, Check, ChevronDown, KeyRound, Plus, SlidersHorizontal, Table2 } from 'lucide-react'
 import type { Offer } from '../../types'
 import { useDocs } from '../../store/documents'
 import { Modal, Segmented } from '../ui'
+import { useCountUp } from '../../lib/useCountUp'
 import { RATES, STATUS_LABEL, afterTax, fmtEur, fmtRange, payOf, signed, vsMinimum, type Pay, type PayStatus } from '../../lib/pay'
 import { cachedPrices, fetchPrices, fetchStationPrices, stationsKey, type CommuteCost, type FuelPrices } from '../../lib/commute'
 import { useCommuteTool } from './CommuteTool'
@@ -84,52 +85,54 @@ function CalcModal({ amount: initAmount, status: initStatus, onClose }: { amount
   const after = afterTax(brut, status, tax)
   const vs = vsMinimum({ min: brut, max: brut, status, netMin: net / 12, netMax: net / 12, text: '' }, profile?.salary?.min)
   const two = (n: number) => n.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  const netShown = (tax ? after : net) / months
+  const big = useCountUp(Math.round(netShown), 450)
+  const step = period === 'h' ? 0.5 : period === 'm' ? 50 : 500
+  const settings = `${STATUS_LABEL[status][0].toUpperCase()}${STATUS_LABEL[status].slice(1)} · ${hours} h / sem. · ${months} mois${tax ? ` · impôt ${String(tax).replace('.', ',')} %` : ''}`
   return (
     <Modal open onClose={onClose} title="Salaire brut / net" wide footer={<button className="btn" onClick={onClose}>Fermer</button>}>
       <div className="calc">
         <div className="calc-in">
-          <label className="calc-amount">
-            <span className="calc-label">Montant</span>
-            <span>
-              <input className="input" type="number" min={0} step={100} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} autoFocus />€
-            </span>
-          </label>
-          <Segmented value={sense} onChange={setSense} options={[{ value: 'brut', label: 'Brut' }, { value: 'net', label: 'Net' }]} />
-          <Segmented value={period} onChange={setPeriod} options={[{ value: 'h', label: 'À l’heure' }, { value: 'm', label: 'Par mois' }, { value: 'y', label: 'Par an' }]} />
-          <div>
-            <span className="calc-label">Statut</span>
-            <Segmented value={status} onChange={setStatus} options={(['nc', 'c'] as PayStatus[]).map((s) => ({ value: s, label: s === 'nc' ? 'Non-cadre' : 'Cadre' }))} />
+          {/* un seul champ : brut ou net, le montant, la période */}
+          <div className="pay-field">
+            <ChipSelect value={sense} onChange={setSense} label="Brut ou net" options={[{ value: 'brut', label: 'Brut' }, { value: 'net', label: 'Net' }]} />
+            <input className="pay-amount" type="number" min={0} step={step} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Montant" autoFocus />
+            <span className="pay-eur">€</span>
+            <ChipSelect value={period} onChange={setPeriod} label="Période" align="right" options={[{ value: 'h', label: 'de l’heure' }, { value: 'm', label: 'par mois' }, { value: 'y', label: 'par an' }]} />
           </div>
-          <button className="link small" onClick={() => setMore((m) => !m)} aria-expanded={more}>
-            {more ? 'Moins d’options' : 'Plus d’options (heures, 13e mois, impôt)'}
+          {/* réglages repliés : leur résumé, puis le détail au clic */}
+          <button className={`pay-more${more ? ' open' : ''}`} onClick={() => setMore((m) => !m)} aria-expanded={more}>
+            <SlidersHorizontal size={14} />
+            <span>{settings}</span>
+            <ChevronDown size={14} className="pay-more-chev" />
           </button>
-          {more && (
-            <div className="calc-more">
-              <label>
-                <span className="calc-label">Heures / semaine</span>
-                <input className="input" type="number" min={1} max={48} value={hours} onChange={(e) => setHours(Math.max(1, Number(e.target.value) || 35))} />
-              </label>
-              <label>
-                <span className="calc-label">Nombre de mois</span>
-                <select className="input select" value={months} onChange={(e) => setMonths(Number(e.target.value))}>
-                  {[12, 13, 14].map((m) => (
-                    <option key={m} value={m}>
-                      {m}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                <span className="calc-label">Impôt à la source (%)</span>
-                <input className="input" type="number" min={0} max={45} step={0.1} value={tax || ''} placeholder="0" onChange={(e) => profile && setProfile({ ...profile, taxRate: Number(e.target.value) || undefined })} />
-              </label>
+          <div className={`pay-fold${more ? ' open' : ''}`}>
+            <div className="pay-fold-in">
+              <div className="calc-more">
+                <div className="span2">
+                  <span className="calc-label">Statut</span>
+                  <Segmented value={status} onChange={setStatus} options={(['nc', 'c'] as PayStatus[]).map((s) => ({ value: s, label: s === 'nc' ? 'Non-cadre' : 'Cadre' }))} />
+                </div>
+                <label>
+                  <span className="calc-label">Heures / semaine</span>
+                  <input className="input" type="number" min={1} max={48} value={hours} onChange={(e) => setHours(Math.max(1, Number(e.target.value) || 35))} />
+                </label>
+                <label>
+                  <span className="calc-label">Nombre de mois</span>
+                  <Segmented value={months} onChange={setMonths} options={[12, 13, 14].map((m) => ({ value: m, label: String(m) }))} />
+                </label>
+                <label className="span2">
+                  <span className="calc-label">Impôt à la source (%)</span>
+                  <input className="input" type="number" min={0} max={45} step={0.1} value={tax || ''} placeholder="0" onChange={(e) => profile && setProfile({ ...profile, taxRate: Number(e.target.value) || undefined })} />
+                </label>
+              </div>
             </div>
-          )}
+          </div>
         </div>
         <div className="calc-out">
           <div className="calc-big">
             <span className="muted">Net par mois{tax ? ', après impôt' : ''}</span>
-            <strong>{fmtEur((tax ? after : net) / months)} €</strong>
+            <strong>{fmtEur(big ?? netShown)} €</strong>
             <span className="muted">
               {tax ? `${fmtEur(net / months)} € avant impôt · ` : ''}
               {fmtEur(brut / months)} € brut
@@ -140,41 +143,45 @@ function CalcModal({ amount: initAmount, status: initStatus, onClose }: { amount
               <strong>{vs.low >= 0 ? 'Au-dessus' : 'En dessous'}</strong> de ton minimum ({signed(vs.low)} par mois)
             </p>
           )}
-          <button className="link small" onClick={() => setDetail((d) => !d)} aria-expanded={detail}>
-            {detail ? 'Masquer le détail' : 'Détail à l’heure, au mois, à l’année'}
+          <button className={`pay-more ghost${detail ? ' open' : ''}`} onClick={() => setDetail((d) => !d)} aria-expanded={detail}>
+            <Table2 size={14} />
+            <span>Détail à l’heure, au mois, à l’année</span>
+            <ChevronDown size={14} className="pay-more-chev" />
           </button>
-          {detail && (
-            <table className="calc-table">
-              <thead>
-                <tr>
-                  <th />
-                  <th>Brut</th>
-                  <th>Net</th>
-                  <th>Après impôt</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <th>Par heure</th>
-                  <td>{two(brut / hoursYear)} €</td>
-                  <td>{two(net / hoursYear)} €</td>
-                  <td>{two(after / hoursYear)} €</td>
-                </tr>
-                <tr>
-                  <th>Par mois</th>
-                  <td>{fmtEur(brut / months)} €</td>
-                  <td>{fmtEur(net / months)} €</td>
-                  <td>{fmtEur(after / months)} €</td>
-                </tr>
-                <tr>
-                  <th>Par an</th>
-                  <td>{fmtEur(brut)} €</td>
-                  <td>{fmtEur(net)} €</td>
-                  <td>{fmtEur(after)} €</td>
-                </tr>
-              </tbody>
-            </table>
-          )}
+          <div className={`pay-fold${detail ? ' open' : ''}`}>
+            <div className="pay-fold-in">
+              <table className="calc-table">
+                <thead>
+                  <tr>
+                    <th />
+                    <th>Brut</th>
+                    <th>Net</th>
+                    <th>Après impôt</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <th>Par heure</th>
+                    <td>{two(brut / hoursYear)} €</td>
+                    <td>{two(net / hoursYear)} €</td>
+                    <td>{two(after / hoursYear)} €</td>
+                  </tr>
+                  <tr>
+                    <th>Par mois</th>
+                    <td>{fmtEur(brut / months)} €</td>
+                    <td>{fmtEur(net / months)} €</td>
+                    <td>{fmtEur(after / months)} €</td>
+                  </tr>
+                  <tr>
+                    <th>Par an</th>
+                    <td>{fmtEur(brut)} €</td>
+                    <td>{fmtEur(net)} €</td>
+                    <td>{fmtEur(after)} €</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
           <p className="muted small">
             Estimation : cotisations moyennes ({Math.round(r * 100)} % {STATUS_LABEL[status]}).{' '}
             {profile?.salary?.min ? `Ton minimum : ${Math.round(profile.salary.min / 1000)} k€ brut par an (profil de recherche).` : 'Indique ton minimum dans ton profil de recherche (onglet Annonces) pour situer chaque salaire.'}
@@ -182,6 +189,68 @@ function CalcModal({ amount: initAmount, status: initStatus, onClose }: { amount
         </div>
       </div>
     </Modal>
+  )
+}
+
+/** Choix posé dans le champ (Brut / Net, période) : une pastille, et la liste qui se déplie en dessous. */
+function ChipSelect<T extends string>({ value, onChange, options, label, align }: { value: T; onChange: (v: T) => void; options: { value: T; label: string }[]; label: string; align?: 'right' }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const out = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false)
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation()
+        setOpen(false)
+      }
+    }
+    document.addEventListener('pointerdown', out)
+    document.addEventListener('keydown', key, true)
+    return () => {
+      document.removeEventListener('pointerdown', out)
+      document.removeEventListener('keydown', key, true)
+    }
+  }, [open])
+  const cur = options.find((o) => o.value === value) ?? options[0]
+  const pick = (v: T) => {
+    onChange(v)
+    setOpen(false)
+  }
+  return (
+    <div ref={ref} className={`chip-select${open ? ' open' : ''}${align ? ` ${align}` : ''}`}>
+      <button
+        type="button"
+        className="chip-select-btn"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={`${label} : ${cur.label}`}
+        onClick={() => setOpen((o) => !o)}
+        onKeyDown={(e) => {
+          // flèches haut / bas : choix suivant ou précédent sans ouvrir la liste
+          if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+          e.preventDefault()
+          const k = options.findIndex((o) => o.value === value)
+          const n = (k + (e.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length
+          onChange(options[n].value)
+        }}
+      >
+        <span key={cur.value} className="chip-select-val">
+          {cur.label}
+        </span>
+        <ChevronDown size={14} />
+      </button>
+      {open && (
+        <div className="chip-select-list" role="listbox" aria-label={label}>
+          {options.map((o) => (
+            <button key={o.value} type="button" role="option" aria-selected={o.value === value} className={o.value === value ? 'on' : ''} onClick={() => pick(o.value)}>
+              {o.label}
+              {o.value === value && <Check size={13} />}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   )
 }
 

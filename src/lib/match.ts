@@ -384,7 +384,8 @@ export function experienceOf(title: string, text: string, level?: string): Exper
   // par le recruteur : il ne sert que si le texte ne dit rien de l'expérience demandée
   const fl = strip(level ?? '')
 
-  const sentences = strip(text).replace(/\s+/g, ' ').split(/(?<=[.!?;•\n])\s+|\s[-•]\s/)
+  // texte collé sans espace (« au moins8 ans », « minimum5 ans ») : on sépare le nombre du mot qui le précède
+  const sentences = strip(text).replace(/\s+/g, ' ').replace(/([a-z])(\d)/g, '$1 $2').split(/(?<=[.!?;•\n])\s+|\s[-•]\s/)
   let found: Experience | undefined
   const keep = (e: Experience) => {
     // on garde l'exigence la plus forte trouvée dans l'annonce

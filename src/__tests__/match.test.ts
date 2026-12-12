@@ -331,3 +331,9 @@ it('apprenti : le CDI annoncé par le site ne compte pas', () => {
   expect(contractsOf({ ...base, title: 'Apprenti Assistant de formation - Pérols H/F', contract: 'CDI' } as unknown as FeedItem)).toEqual(['Alternance'])
   expect(contractsOf({ ...base, title: 'Poste junior / Alternance', contract: 'CDI' } as unknown as FeedItem).sort()).toEqual(['Alternance', 'CDI'])
 })
+
+it('expérience demandée dans un texte collé sans espace (« au moins8 ans »)', () => {
+  const e = experienceOf('Product Owner', "Anciennement AUSY, nous possédons 35 ans d'expérience. Diplômé.e d'informatique, vous avez au moins8 ans d'expérience dans le domaine/dans l'environnement technique évoqué.")
+  expect(e.min).toBe(8)
+  expect(e.kind).toBe('senior')
+})

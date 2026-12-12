@@ -8938,3 +8938,4 @@ svg.filled { animation: star-pop var(--bounce-ms) var(--bounce); }
 .ats-actions { gap: 7px; }
 .ats-actions .ats-claude { width: 38px; height: 38px; }
 .modal .ats-text { max-height: 65vh; overflow: auto; }
+.gauge.clickable.open { background: none; } .gauge.clickable.open:hover { background: var(--bg-2); }

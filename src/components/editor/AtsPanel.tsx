@@ -17,7 +17,7 @@ const STATUS_ICON: Record<CheckStatus, ReactNode> = {
   info: <Info size={16} className="st-info" />,
 }
 
-function Gauge({ value: target, label, sub, open, onClick, title }: { value: number; label: string; sub?: ReactNode; open?: boolean; onClick?: () => void; title?: string }) {
+function Gauge({ value: target, label, sub, open, onClick, title, chevron = true }: { value: number; label: string; sub?: ReactNode; open?: boolean; onClick?: () => void; title?: string; chevron?: boolean }) {
   const value = useCountUp(target) ?? target
   const r = 34
   const c = 2 * Math.PI * r
@@ -33,7 +33,7 @@ function Gauge({ value: target, label, sub, open, onClick, title }: { value: num
       </svg>
       <span className="gauge-label">
         {label}
-        {onClick && <ChevronDown size={12} className="gauge-chev" />}
+        {onClick && chevron && <ChevronDown size={12} className="gauge-chev" />}
       </span>
       {sub && <span className="gauge-sub">{sub}</span>}
     </>
@@ -275,7 +275,7 @@ export function AtsPanel({ doc, pages, onLink, onDeep, onImportLink }: Props) {
             value={readability}
             label="Lisibilité"
             sub={warnN ? <em className="gs-warn">{warnN} à revoir</em> : <span className="st-ok">tout bon</span>}
-            open={!!open.read}
+            chevron={false}
             onClick={() => {
               // déplie l'encart Lisibilité et y descend en douceur
               if (!open.read) toggle('read')

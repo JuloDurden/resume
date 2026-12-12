@@ -43,10 +43,13 @@ export function OfferStats({ offers }: { offers: Offer[] }) {
   const now = Date.now()
   const sent = offers.filter((o) => SENT.has(o.status ?? 'todo'))
   const sentAt = (o: Offer) => appliedAt(o) ?? o.statusAt?.interview ?? o.statusAt?.rejected ?? o.createdAt
-  const answered = sent.filter((o) => o.status !== 'applied')
-  const interviews = sent.filter((o) => o.status === 'interview' || o.status === 'offer')
+  // un entretien passé compte, même si la candidature a été refusée ou est restée sans réponse ensuite
+  const hadInterview = (o: Offer) => o.status === 'interview' || o.status === 'offer' || !!o.statusAt?.interview || !!o.interviews?.length
+  // « Sans réponse » n'est pas une réponse, sauf s'il y a eu entretien avant
+  const answered = sent.filter((o) => (o.status !== 'applied' && o.status !== 'silent') || hadInterview(o))
+  const interviews = sent.filter(hadInterview)
   const thisWeek = sent.filter((o) => sentAt(o) >= weekStart(now)).length
-  const silent = sent.filter((o) => o.status === 'applied' && now - sentAt(o) > 21 * DAY).length
+  const silent = sent.filter((o) => o.status === 'silent' || (o.status === 'applied' && now - sentAt(o) > 21 * DAY)).length
   const pct = (a: number, b: number) => (b ? `${Math.round((100 * a) / b)} %` : 'n/a')
 
   // délai moyen de première réponse
@@ -70,8 +73,8 @@ export function OfferStats({ offers }: { offers: Offer[] }) {
     const k = siteOf(o)
     const e = bySite.get(k) ?? { sent: 0, answers: 0, interviews: 0 }
     e.sent++
-    if (o.status !== 'applied') e.answers++
-    if (o.status === 'interview' || o.status === 'offer') e.interviews++
+    if ((o.status !== 'applied' && o.status !== 'silent') || hadInterview(o)) e.answers++
+    if (hadInterview(o)) e.interviews++
     bySite.set(k, e)
   }
   const sites = [...bySite.entries()].sort((a, b) => b[1].sent - a[1].sent)
@@ -98,7 +101,7 @@ export function OfferStats({ offers }: { offers: Offer[] }) {
         <Kpi value={pct(answered.length, sent.length)} label="Taux de réponse" sub={`${answered.length} réponse${answered.length > 1 ? 's' : ''}`} />
         <Kpi value={pct(interviews.length, sent.length)} label="Taux d'entretien" sub={`${interviews.length} entretien${interviews.length > 1 ? 's' : ''}`} tone={interviews.length ? 'ok' : undefined} />
         <Kpi value={delay !== undefined ? `${delay} j` : 'n/a'} label="Délai moyen de réponse" />
-        <Kpi value={offers.filter((o) => isDue(o)).length} label="Relances à faire" sub={`${silent} sans réponse depuis 3 semaines`} tone={offers.some((o) => isDue(o)) ? 'warn' : undefined} />
+        <Kpi value={offers.filter((o) => isDue(o)).length} label="Relances à faire" sub={`${silent} sans réponse (marquées ou depuis 3 semaines)`} tone={offers.some((o) => isDue(o)) ? 'warn' : undefined} />
       </div>
 
       <div className="stats-grid">

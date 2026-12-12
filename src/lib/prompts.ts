@@ -115,7 +115,12 @@ Réponds uniquement avec un bloc \`\`\`json de la forme {"subject", "salutation"
 1. Score de correspondance estimé sur 100 et justification courte.
 2. Mots-clés et compétences de l'offre présents, absents, ou présents sous une autre formulation.
 3. Exigences de l'offre non couvertes par le CV et comment les traiter honnêtement.
-4. Les 5 modifications prioritaires, concrètes, avec la formulation proposée.
+4. Les 5 modifications prioritaires, concrètes, avec la formulation proposée. Pour chacune, situe-la sans ambiguïté, avec les noms exacts tels qu'ils figurent dans mon CV :
+   - la section (Résumé, Réalisations, Expérience, Compétences, Formation, Projets…) ;
+   - pour une expérience : l'intitulé du poste, l'entreprise et les dates (ex. « Expérience › Responsable de secteur, Géant Casino (2007-2025) ») ;
+   - l'action : remplacer une puce (cite-la mot pour mot), en ajouter une (dis après laquelle) ou en supprimer une ;
+   - puis le texte proposé, prêt à coller.
+   Ne propose jamais une « puce sur tel sujet » sans dire précisément où elle va.
 5. Points de vigilance de lecture par un ATS.
 Présente le résultat de façon structurée, avec des indicateurs visuels, et sois direct.
 ${RULES}

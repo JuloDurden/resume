@@ -21,7 +21,7 @@ interface Props {
   onPageCount?: (n: number) => void
   /** mini-barre d'outils au survol d'une section du document */
   tools?: SectionTools
-  /** plan de travail : molette pour zoomer, clic molette + glisser pour se déplacer, place réservée à droite pour le volet */
+  /** plan de travail : molette pour défiler, Ctrl + molette pour zoomer, clic molette + glisser pour se déplacer, place réservée à droite pour le volet */
   canvas?: { reserve: number }
 }
 
@@ -84,7 +84,8 @@ function CanvasPreview({ doc, active, onSectionClick, onPageCount, tools, canvas
     })
   }, [])
 
-  // molette : zoom autour du pointeur ; Maj + molette : déplacement vertical
+  // comme sur un plan Claude Design : molette = défiler dans le document (Maj : de côté),
+  // Ctrl + molette (ou pincement du pavé tactile) = zoom autour du pointeur, clic molette maintenu = déplacer
   useEffect(() => {
     const el = boxRef.current
     if (!el) return
@@ -92,13 +93,23 @@ function CanvasPreview({ doc, active, onSectionClick, onPageCount, tools, canvas
       if ((e.target as HTMLElement).closest('.preview-toolbar')) return
       e.preventDefault()
       const r = el.getBoundingClientRect()
-      if (e.shiftKey) {
-        fitted.current = false
-        setView((v) => (v ? { ...v, y: v.y - (e.deltaY || e.deltaX) } : v))
+      const px = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? el.clientHeight : 1
+      if (e.ctrlKey || e.metaKey) {
+        zoomAt(Math.exp(-e.deltaY * px * (e.ctrlKey && e.deltaMode === 0 && Math.abs(e.deltaY) < 50 ? 0.01 : 0.0015)), e.clientX - r.left, e.clientY - r.top)
         return
       }
-      const d = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY
-      zoomAt(Math.exp(-d * 0.0015), e.clientX - r.left, e.clientY - r.top)
+      fitted.current = false
+      const dx = (e.shiftKey ? e.deltaY || e.deltaX : e.deltaX) * px
+      const dy = (e.shiftKey ? 0 : e.deltaY) * px
+      setView((v) => {
+        if (!v) return v
+        // on garde le document à l'écran : pas au-delà de son haut ni de son bas
+        const h = (pagesRef.current?.offsetHeight ?? 0) * v.z
+        const w = (pagesRef.current?.offsetWidth ?? 0) * v.z
+        const y = Math.min(28, Math.max(Math.min(28, el.clientHeight - h - 28), v.y - dy))
+        const x = Math.min(Math.max(24, el.clientWidth - w - 24), Math.max(Math.min(24, el.clientWidth - w - 24), v.x - dx))
+        return { ...v, x: dx ? x : v.x, y }
+      })
     }
     el.addEventListener('wheel', onWheel, { passive: false })
     return () => el.removeEventListener('wheel', onWheel)
@@ -258,11 +269,11 @@ function CanvasPreview({ doc, active, onSectionClick, onPageCount, tools, canvas
           {pages} page{pages > 1 ? 's' : ''}
         </span>
         <span className="sep" />
-        <button className="icon-btn" onClick={() => step(1 / 1.2)} title="Dézoomer (molette)">
+        <button className="icon-btn" onClick={() => step(1 / 1.2)} title="Dézoomer (Ctrl + molette)">
           <Minus size={15} />
         </button>
         <span className="zoom-value">{Math.round((view?.z ?? 1) * 100)} %</span>
-        <button className="icon-btn" onClick={() => step(1.2)} title="Zoomer (molette)">
+        <button className="icon-btn" onClick={() => step(1.2)} title="Zoomer (Ctrl + molette)">
           <Plus size={15} />
         </button>
         <button
@@ -271,7 +282,7 @@ function CanvasPreview({ doc, active, onSectionClick, onPageCount, tools, canvas
             fitted.current = true
             fit()
           }}
-          title="Recadrer le document. Molette : zoom ; clic molette + glisser : déplacer ; Maj + molette : défiler"
+          title="Recadrer le document. Molette : défiler ; Ctrl + molette : zoom ; clic molette + glisser : déplacer ; clic sur un élément : son volet"
         >
           <Maximize2 size={15} />
         </button>

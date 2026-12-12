@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
-import { Check, ChevronDown, FileDown, ExternalLink, ChevronLeft, ChevronRight, Layers, PanelTopOpen, Trash2, X } from 'lucide-react'
+import { Check, Target, ChevronDown, FileDown, ExternalLink, ChevronLeft, ChevronRight, Layers, PanelTopOpen, Trash2, X } from 'lucide-react'
 import type { AnyDoc, Offer } from '../../types'
 import { useDocs } from '../../store/documents'
 import { JOB_STATUS } from '../../lib/offers'
@@ -76,18 +76,31 @@ function Pay({ offer }: { offer: Offer }) {
 }
 
 /** Note dans un anneau qui se remplit. */
-function ScoreRing({ value, size = 40 }: { value: number; size?: number }) {
+/**
+ * Note sur la chemise. Deux natures, deux formes, pour ne pas les confondre :
+ * - candidature : anneau « ATS » (lecture du CV envoyé par un logiciel de recrutement) ;
+ * - annonce : pastille cible « Profil » (correspondance de l'offre avec votre profil de recherche).
+ */
+function ScoreRing({ value, size = 40, kind = 'ats' }: { value: number; size?: number; kind?: 'ats' | 'match' }) {
   const v = useCountUp(value, 900) ?? value
+  const tone = value >= 75 ? 'good' : value >= 50 ? 'mid' : 'low'
+  if (kind === 'match')
+    return (
+      <span className={`fd-match ${tone}`} style={{ height: size * 0.62, fontSize: size * 0.3 }} title={`Correspondance avec votre profil : ${value} / 100`}>
+        <Target size={size * 0.3} strokeWidth={2.4} aria-hidden="true" />
+        <b>{v}</b>
+      </span>
+    )
   const r = size / 2 - 3.5
   const c = 2 * Math.PI * r
-  const tone = value >= 75 ? 'good' : value >= 50 ? 'mid' : 'low'
   return (
-    <span className={`fd-ring ${tone}`} style={{ width: size, height: size }} title={`Note ATS : ${value}`}>
+    <span className={`fd-ring ${tone}`} style={{ width: size, height: size }} title={`Note ATS du CV : ${value} / 100`}>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
         <circle cx={size / 2} cy={size / 2} r={r} className="trk" />
         <circle cx={size / 2} cy={size / 2} r={r} className="val" strokeDasharray={c} strokeDashoffset={c * (1 - v / 100)} transform={`rotate(-90 ${size / 2} ${size / 2})`} />
       </svg>
       <b style={{ fontSize: size * 0.34 }}>{v}</b>
+      <i className="fd-ring-tag" style={{ fontSize: Math.max(7, size * 0.17) }}>ATS</i>
     </span>
   )
 }
@@ -102,6 +115,8 @@ export interface FolderLook {
   pieces?: Piece[]
   /** point des nouveautés */
   isNew?: boolean
+  /** nature de la note : ATS du CV (candidatures, par défaut) ou correspondance avec le profil (annonces) */
+  scoreKind?: 'ats' | 'match'
 }
 
 export function FolderCard({ offer, docs, next, onOpen, hidden, look, selected, onSelect, selecting }: { offer: Offer; docs: AnyDoc[]; next: string; onOpen: (el: HTMLElement) => void; hidden?: boolean; look?: FolderLook; selected?: boolean; onSelect?: (v: boolean) => void; selecting?: boolean }) {
@@ -153,7 +168,7 @@ export function FolderCard({ offer, docs, next, onOpen, hidden, look, selected, 
           <span className="fd-title">
             {offer.title || 'Sans titre'}
           </span>
-          {best !== undefined && <ScoreRing value={best} />}
+          {best !== undefined && <ScoreRing value={best} kind={look?.scoreKind} />}
         </span>
         <span className="fd-company">{offer.company ?? 'Entreprise non renseignée'}</span>
         <span className="fd-next">{next}</span>
@@ -784,7 +799,7 @@ export function FolderOpen({
             </div>
             {best !== undefined && (
               <div className="fo-score">
-                <ScoreRing value={best} size={58} />
+                <ScoreRing value={best} size={58} kind={look?.scoreKind} />
                 {scoreNote && <div className="fo-why">{scoreNote}</div>}
               </div>
             )}

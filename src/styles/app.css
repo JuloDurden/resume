@@ -8849,3 +8849,13 @@ svg.filled { animation: star-pop var(--bounce-ms) var(--bounce); }
 .pay-edit .pay-field { flex: 1 1 420px; max-width: 560px; height: 50px; }
 .pay-edit .pay-field .chip-select-btn { height: 36px; }
 .pay-edit .pay-amount { font-size: 20px; height: 38px; }
+/* note ATS (candidatures) : anneau avec l'étiquette ATS ; correspondance au profil (annonces) : pastille cible */
+.fd-ring-tag { position: absolute; bottom: -5px; left: 50%; transform: translateX(-50%); padding: 1px 4px; border-radius: 4px; font-style: normal; font-weight: 800; letter-spacing: 0.06em; line-height: 1.15; background: var(--fd-paper, var(--panel)); color: var(--fd-text); border: 1px solid var(--fd-edge); }
+.fd-match { flex: none; display: inline-flex; align-items: center; gap: 0.28em; padding: 0 0.55em; border-radius: 999px; font-weight: 800; font-variant-numeric: tabular-nums; border: 1.5px solid currentColor; background: color-mix(in srgb, currentColor 12%, transparent); }
+.fd-match b { font-weight: 800; }
+.fd-match.good { color: #1e8c4c; }
+.fd-match.mid { color: #b97608; }
+.fd-match.low { color: #c43c30; }
+:root[data-theme='dark'] .fd-match.good { color: #8fe0a6; }
+:root[data-theme='dark'] .fd-match.mid { color: #f5c066; }
+:root[data-theme='dark'] .fd-match.low { color: #ff9b90; }

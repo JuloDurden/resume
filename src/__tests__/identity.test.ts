@@ -42,3 +42,16 @@ describe('identité', () => {
     expect(nextContactKind(id, ['email', 'linkedin', 'github'])).not.toBe('website')
   })
 })
+
+describe('GitHub et postes de management', () => {
+  it('un nouveau document pour un poste de management n’affiche pas le GitHub', async () => {
+    const { applyIdentity, isManagementTitle } = await import('../lib/identity')
+    expect(isManagementTitle('Responsable de secteur')).toBe(true)
+    expect(isManagementTitle('Responsable des systèmes d’information')).toBe(false)
+    const doc = { kind: 'resume', name: 'Responsable d’exploitation', header: { name: '', title: 'Responsable d’exploitation', contacts: [{ id: 'g', kind: 'github', value: 'github.com/x' }] } } as never
+    const out = applyIdentity(doc, { github: 'github.com/x', email: 'a@b.fr' }, true) as { header: { contacts: { kind: string }[] } }
+    expect(out.header.contacts.map((c) => c.kind)).not.toContain('github')
+    const it2 = applyIdentity({ ...(doc as object), name: 'Product Owner', header: { name: '', title: 'Product Owner', contacts: [] } } as never, { github: 'github.com/x' }, true) as { header: { contacts: { kind: string }[] } }
+    expect(it2.header.contacts.map((c) => c.kind)).toContain('github')
+  })
+})

@@ -1757,11 +1757,11 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
     const tint = out ? { tab: '#7c7c85', ink: '#f6f6f7' } : m === 'fav' ? { tab: '#c8871b', ink: '#3b2503' } : z === 'high' ? { tab: '#2f9a5a', ink: '#effcf3' } : z === 'mid' ? { tab: '#4b72b8', ink: '#f4f7ff' } : { tab: '#7c7c85', ink: '#f6f6f7' }
     const exp = expiry(i.id)
     if (exp && !linkedOffer[i.id]?.sure)
-      return { label: exp === 'old' ? 'Sans doute expirée' : 'Expirée', tint: { tab: '#8b5e5e', ink: '#fbf1f1' }, score: reviews[i.id]?.score ?? matches[i.id]?.score, pieces: [{ key: 'offer', kind: 'offer', label: 'Annonce', color: '#b45309' }] }
+      return { label: exp === 'old' ? 'Sans doute expirée' : 'Expirée', tint: { tab: '#8b5e5e', ink: '#fbf1f1' }, scoreKind: 'match', score: reviews[i.id]?.score ?? matches[i.id]?.score, pieces: [{ key: 'offer', kind: 'offer', label: 'Annonce', color: '#b45309' }] }
     const label = out ? 'Hors critères' : m === 'fav' ? 'Favori' : m === 'applied' || linkedOffer[i.id]?.sure ? 'Candidature créée' : i.contract ? (CONTRACT_LABEL[i.contract] ?? i.contract) : 'Annonce'
     // l'avis de Claude, quand il existe, prime sur la note calculée (comme sur les cartes)
     const sc = reviews[i.id]?.score ?? matches[i.id]?.score
-    return { label, tint, score: out ? undefined : sc, isNew: !!i.firstSeen && new Date(i.firstSeen).getTime() > lastSeen && lastSeen > 0, pieces: [{ key: 'offer', kind: 'offer', label: 'Annonce', color: '#b45309' }] }
+    return { label, tint, scoreKind: 'match', score: out ? undefined : sc, isNew: !!i.firstSeen && new Date(i.firstSeen).getTime() > lastSeen && lastSeen > 0, pieces: [{ key: 'offer', kind: 'offer', label: 'Annonce', color: '#b45309' }] }
   }
   // CV du profil de recherche de l'annonce, sinon le CV de référence le plus proche de l'intitulé
   const refCvOf = (i: FeedItem) => {

@@ -15,6 +15,11 @@ export const IDENTITY_KEY: Record<ContactLink['kind'], keyof Identity> = {
   other: 'other',
 }
 
+// poste de management sans dimension informatique : le GitHub n'y apporte rien
+const MGMT = /responsable|manager|chef d.?[ée]quipe|chef de (secteur|rayon|magasin)|exploitation|agence|magasin|commercial|ventes?|back.office|encadr|superviseu|directeur|directrice|g[ée]rant/i
+const TECH = /informatique|d[ée]veloppeu|product|owner|business analyst|amoa|\bsi\b|syst[èe]mes? d.information|num[ée]rique|digital|support|technicien|projet|data|logiciel|applicati|devops|cloud/i
+export const isManagementTitle = (t: string) => MGMT.test(t) && !TECH.test(t)
+
 /** Type de coordonnée proposé pour un ajout : une coordonnée de l'identité pas encore dans le document, affichée par défaut. */
 export function nextContactKind(id: Identity | undefined, present: ContactLink['kind'][]): ContactLink['kind'] {
   const kinds = Object.keys(IDENTITY_KEY) as ContactLink['kind'][]
@@ -45,12 +50,16 @@ export function identityFromDocs(docs: AnyDoc[]): Identity {
  * coordonnées présentes ou non) restent ceux du document ; seules les valeurs changent.
  * `fill` ajoute aussi les coordonnées absentes (nouveau document).
  */
-export function applyIdentity<T extends AnyDoc>(doc: T, id: Identity | undefined, fill = false, vis?: { hide: ContactLink['kind'][]; show: ContactLink['kind'][] }): T {
+export function applyIdentity<T extends AnyDoc>(doc: T, id: Identity | undefined, fill = false, vis?: { hide: ContactLink['kind'][]; show: ContactLink['kind'][] }, context?: string): T {
   if (!id) return doc
   let changed = false
-  const hidden = id.hidden ?? []
-  // coordonnées masquées dans les Réglages : retirées des documents (seulement au moment où on les masque)
-  const kept = vis?.hide.length ? doc.header.contacts.filter((c) => !vis.hide.includes(c.kind)) : doc.header.contacts
+  // nouveau document pour un poste de management : pas de GitHub par défaut (on peut l'ajouter au cas par cas)
+  const mgmt = fill && isManagementTitle(`${context ?? ''} ${doc.header.title ?? ''} ${doc.name ?? ''}`)
+  const hidden: ContactLink['kind'][] = [...(id.hidden ?? []), ...(mgmt ? (['github'] as const) : [])]
+  // coordonnées masquées dans les Réglages : retirées des documents (seulement au moment où on les masque) ;
+  // copie d'un CV pour un poste de management : son GitHub est retiré
+  const drop = [...(vis?.hide ?? []), ...(mgmt ? (['github'] as const) : [])]
+  const kept = drop.length ? doc.header.contacts.filter((c) => !drop.includes(c.kind)) : doc.header.contacts
   if (kept.length !== doc.header.contacts.length) changed = true
   const contacts = kept.map((c) => {
     const v = identityValue(id, c.kind)

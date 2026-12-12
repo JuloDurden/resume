@@ -75,7 +75,7 @@ export const useDocs = create<DocsState>()(
       hydrated: false,
       history: {},
       // un nouveau document reçoit l'identité des Réglages (nom, photo, coordonnées, signature)
-      add: (doc) => setState((s) => ({ docs: { ...s.docs, [doc.id]: applyIdentity(doc, s.watch.identity, true) } })),
+      add: (doc) => setState((s) => ({ docs: { ...s.docs, [doc.id]: applyIdentity(doc, s.watch.identity, true, undefined, doc.offerId ? s.offers[doc.offerId]?.title : undefined) } })),
       update: (id, fn, opts) =>
         setState((s) => {
           const cur = s.docs[id]

@@ -1,5 +1,5 @@
 import { useDeferredValue, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { AlertTriangle, Check, CheckCircle2, Info, Link2, Plus, RotateCcw, Sparkles, XCircle } from 'lucide-react'
+import { AlertTriangle, ArrowLeftRight, Check, CheckCircle2, ChevronDown, FileText, Info, Link2, PenLine, Plus, RotateCcw, ScanSearch, ScanText, WandSparkles, XCircle } from 'lucide-react'
 import type { JobTarget, Offer, ResumeDoc } from '../../types'
 import { JOB_STATUS, logoUrl, newOffer } from '../../lib/offers'
 import { useCompanyDomain } from '../../lib/companyDomain'
@@ -17,13 +17,13 @@ const STATUS_ICON: Record<CheckStatus, ReactNode> = {
   info: <Info size={16} className="st-info" />,
 }
 
-function Gauge({ value: target, label }: { value: number; label: string }) {
+function Gauge({ value: target, label, sub, open, onClick, title }: { value: number; label: string; sub?: ReactNode; open?: boolean; onClick?: () => void; title?: string }) {
   const value = useCountUp(target) ?? target
   const r = 34
   const c = 2 * Math.PI * r
   const color = value >= 75 ? 'var(--ok)' : value >= 50 ? 'var(--warn)' : 'var(--error)'
-  return (
-    <div className="gauge">
+  const body = (
+    <>
       <svg width="86" height="86" viewBox="0 0 86 86">
         <circle cx="43" cy="43" r={r} fill="none" stroke="var(--line)" strokeWidth="8" />
         <circle cx="43" cy="43" r={r} fill="none" stroke={color} strokeWidth="8" strokeDasharray={c} strokeDashoffset={c * (1 - value / 100)} strokeLinecap="round" transform="rotate(-90 43 43)" />
@@ -31,7 +31,29 @@ function Gauge({ value: target, label }: { value: number; label: string }) {
           {value}
         </text>
       </svg>
-      <span>{label}</span>
+      <span className="gauge-label">
+        {label}
+        {onClick && <ChevronDown size={12} className="gauge-chev" />}
+      </span>
+      {sub && <span className="gauge-sub">{sub}</span>}
+    </>
+  )
+  return onClick ? (
+    <button type="button" className={`gauge clickable${open ? ' open' : ''}`} onClick={onClick} aria-expanded={open} title={title}>
+      {body}
+    </button>
+  ) : (
+    <div className="gauge" title={title}>
+      {body}
+    </div>
+  )
+}
+
+/** Volet qui se déplie en douceur (hauteur animée). */
+function Fold({ open, children }: { open: boolean; children: ReactNode }) {
+  return (
+    <div className={`fold${open ? ' open' : ''}`} aria-hidden={!open}>
+      <div className="fold-in">{children}</div>
     </div>
   )
 }
@@ -172,127 +194,192 @@ export function AtsPanel({ doc, pages, onLink, onDeep, onImportLink }: Props) {
     setExtra('')
   }
 
-  return (
-    <div className="panel-content">
-      <OffersList doc={doc} onLink={onLink} onImportLink={onImportLink} />
-      {offer ? (
-        <OfferFields key={offer.id} offer={offer} onChange={(o) => saveOffer(o)} />
-      ) : (
-        <section className="style-group">
-          <p className="muted small">Rattachez ce CV à une offre (ou créez-en une) pour mesurer la correspondance des mots-clés. Les contrôles de lisibilité ci-dessous restent valables sans offre.</p>
-        </section>
-      )}
+  const [open, setOpenState] = useState<Record<string, boolean>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('resume-ats-open') ?? '{}')
+    } catch {
+      return {}
+    }
+  })
+  const toggle = (k: string) =>
+    setOpenState((o) => {
+      const n = { ...o, [k]: !o[k] }
+      try {
+        localStorage.setItem('resume-ats-open', JSON.stringify(n))
+      } catch {
+        /* ignore */
+      }
+      return n
+    })
+  const warnN = atsChecks.filter((c) => c.status === 'warn' || c.status === 'error').length
+  const writeN = writing.filter((c) => c.status === 'warn' || c.status === 'error').length
+  const noText = !job.description?.trim()
 
-      <section className="style-group">
-        <div className="ats-scores">
-          <Gauge value={score} label="Score global" />
-          {match && <Gauge value={match.score} label="Mots-clés" />}
-          <Gauge value={readability} label="Lisibilité" />
-          <div className="ats-summary">
-            {match ? (
-              <p>
-                <strong>
-                  {match.matched} / {match.total}
-                </strong>{' '}
-                mots-clés de l'offre retrouvés.
-                <span className="muted small score-formula"> Score global : 75 % mots-clés, 25 % lisibilité.</span>
-              </p>
-            ) : (
-              <p className="muted">Collez une offre pour mesurer la correspondance des mots-clés.</p>
-            )}
-            <button className="btn sm claude" onClick={() => onDeep('ats', missing.map((k) => k.label))} disabled={!job.description?.trim()}>
-              <Sparkles size={14} /> Analyse approfondie avec Claude
+  return (
+    <div className="panel-content ats-panel">
+      {/* l'offre, en une ligne : ses informations et le choix d'une autre offre se déplient au clic */}
+      <section className="style-group ats-offer">
+        <div className="ats-offer-bar">
+          {offer ? (
+            <>
+              <OfferLogo offer={offer} size={30} />
+              <div className="offer-main">
+                <strong title={offer.title}>{offer.title || 'Offre sans titre'}</strong>
+                <span>{[offer.company, JOB_STATUS[offer.status ?? 'todo']].filter(Boolean).join(' · ')}</span>
+              </div>
+            </>
+          ) : (
+            <div className="offer-main">
+              <strong>Aucune offre rattachée</strong>
+              <span>Rattachez-en une pour mesurer les mots-clés</span>
+            </div>
+          )}
+          {offer && (
+            <button className={`ats-ic${open.offer ? ' on' : ''}`} onClick={() => toggle('offer')} aria-expanded={!!open.offer} title="L'annonce : intitulé, entreprise, texte" aria-label="Voir l'annonce">
+              <FileText size={16} />
             </button>
-            <button className="btn sm ghost claude" onClick={() => onDeep('tailor', missing.map((k) => k.label))} disabled={!job.description?.trim()}>
-              <Sparkles size={14} /> Adapter le CV avec Claude
+          )}
+          <button className={`ats-ic${open.offers || !offer ? ' on' : ''}`} onClick={() => toggle('offers')} aria-expanded={!!open.offers || !offer} title="Rattacher ce CV à une autre offre" aria-label="Changer d'offre">
+            <ArrowLeftRight size={16} />
+          </button>
+        </div>
+        {offer && (
+          <Fold open={!!open.offer}>
+            <OfferFields key={offer.id} offer={offer} onChange={(o) => saveOffer(o)} compact />
+          </Fold>
+        )}
+        <Fold open={!!open.offers || !offer}>
+          <OffersList doc={doc} onLink={onLink} onImportLink={onImportLink} />
+        </Fold>
+      </section>
+
+      {/* l'essentiel : les trois notes et les deux actions Claude ; chaque note déplie son détail */}
+      <section className="style-group ats-core">
+        <div className="ats-scores">
+          <Gauge value={score} label="Global" title="Score global : 75 % mots-clés, 25 % lisibilité" sub={<span className="muted">75 / 25</span>} />
+          {match && (
+            <Gauge
+              value={match.score}
+              label="Mots-clés"
+              sub={
+                <>
+                  {match.matched}/{match.total}
+                  {missing.length > 0 && <em className="gs-miss">−{missing.length}</em>}
+                </>
+              }
+              open={!!open.kw}
+              onClick={() => toggle('kw')}
+              title="Mots-clés de l'offre retrouvés dans le CV : cliquer pour le détail"
+            />
+          )}
+          <Gauge value={readability} label="Lisibilité" sub={warnN ? <em className="gs-warn">{warnN} à revoir</em> : <span className="st-ok">tout bon</span>} open={!!open.read} onClick={() => toggle('read')} title="Contrôles de lecture par les logiciels de recrutement : cliquer pour le détail" />
+          <div className="ats-actions">
+            <button className="ats-claude" onClick={() => onDeep('ats', missing.map((k) => k.label))} disabled={noText} title={noText ? "Analyse approfondie avec Claude : il faut le texte de l'annonce" : 'Analyse approfondie avec Claude'} aria-label="Analyse approfondie avec Claude">
+              <ScanSearch size={19} />
+            </button>
+            <button className="ats-claude ghost" onClick={() => onDeep('tailor', missing.map((k) => k.label))} disabled={noText} title={noText ? "Adapter le CV avec Claude : il faut le texte de l'annonce" : 'Adapter le CV à l’offre avec Claude'} aria-label="Adapter le CV avec Claude">
+              <WandSparkles size={19} />
             </button>
           </div>
         </div>
+        {!match && <p className="muted small">Collez le texte d'une offre pour mesurer la correspondance des mots-clés.</p>}
       </section>
 
       {match && (
-        <section className="style-group">
-          <h3>Mots-clés manquants ({missing.length})</h3>
-          <p className="muted small">Ajoutez-les là où ils sont exacts (compétences, puces, résumé). Cliquez sur un mot-clé non pertinent pour l'ignorer.</p>
-          <div className="kw-list">
-            {missing.map((k) => (
-              <button key={k.key} className={`kw ${k.match === 'partial' ? 'partial' : 'missing'}${k.zone ? ' ctx' : ''}`} onClick={() => toggleIgnore(k.key)} title={`${k.match === 'partial' ? 'Partiellement présent (une partie des mots).' : 'Absent du CV.'}${k.zone ? " Vient de la présentation de l'entreprise : compte peu dans le score." : ''} Cliquer pour ignorer.`}>
-                {k.label}
-                {k.freq > 1 && <em>×{k.freq}</em>}
-              </button>
-            ))}
-            {!missing.length && <span className="muted small">Aucun, bravo.</span>}
-          </div>
-          <h3>Mots-clés présents ({found.length})</h3>
-          <div className="kw-list">
-            {found.map((k) => (
-              <button key={k.key} className={`kw found${k.match === 'near' ? ' near' : ''}`} onClick={() => toggleIgnore(k.key)} title={k.match === 'near' ? 'Présent sous une forme proche (autre ordre ou autre forme du mot). Cliquer pour ignorer.' : `${k.inCv} occurrence(s) dans le CV. Cliquer pour ignorer.`}>
-                {k.match === 'near' && '≈ '}
-                {k.label}
-                {k.match === 'full' && <em>{k.inCv}</em>}
-              </button>
-            ))}
-          </div>
-          <div className="row-gap">
-            <TextInput value={extra} onChange={setExtra} placeholder="Ajouter un mot-clé à suivre" />
-            <button className="btn sm" onClick={addExtra}>
-              <Plus size={14} />
-            </button>
-          </div>
-          {match.auto.length > 0 && (
-            <p className="muted small kw-auto">
-              Masqués d'office, car vous les avez masqués dans d'autres candidatures :{' '}
-              {match.auto.map((k) => (
-                <button key={k.key} className="kw ghost" onClick={() => setJob({ kept: [...(job.kept ?? []), k.key] })} title="Réafficher ce mot-clé pour cette candidature">
+        <Fold open={!!open.kw}>
+          <section className="style-group">
+            <h3>Mots-clés manquants ({missing.length})</h3>
+            <p className="muted small">Ajoutez-les là où ils sont exacts (compétences, puces, résumé). Cliquez sur un mot-clé non pertinent pour l'ignorer.</p>
+            <div className="kw-list">
+              {missing.map((k) => (
+                <button key={k.key} className={`kw ${k.match === 'partial' ? 'partial' : 'missing'}${k.zone ? ' ctx' : ''}`} onClick={() => toggleIgnore(k.key)} title={`${k.match === 'partial' ? 'Partiellement présent (une partie des mots).' : 'Absent du CV.'}${k.zone ? " Vient de la présentation de l'entreprise : compte peu dans le score." : ''} Cliquer pour ignorer.`}>
                   {k.label}
+                  {k.freq > 1 && <em>×{k.freq}</em>}
                 </button>
               ))}
-            </p>
-          )}
-          {ignored.length > 0 && (
-            <button className="btn ghost sm self-start" onClick={() => setJob({ ignored: [] })}>
-              <RotateCcw size={14} /> Rétablir {ignored.length} mot(s)-clé(s) ignoré(s)
-            </button>
-          )}
-        </section>
+              {!missing.length && <span className="muted small">Aucun, bravo.</span>}
+            </div>
+            <h3>Mots-clés présents ({found.length})</h3>
+            <div className="kw-list">
+              {found.map((k) => (
+                <button key={k.key} className={`kw found${k.match === 'near' ? ' near' : ''}`} onClick={() => toggleIgnore(k.key)} title={k.match === 'near' ? 'Présent sous une forme proche (autre ordre ou autre forme du mot). Cliquer pour ignorer.' : `${k.inCv} occurrence(s) dans le CV. Cliquer pour ignorer.`}>
+                  {k.match === 'near' && '≈ '}
+                  {k.label}
+                  {k.match === 'full' && <em>{k.inCv}</em>}
+                </button>
+              ))}
+            </div>
+            <div className="row-gap">
+              <TextInput value={extra} onChange={setExtra} placeholder="Ajouter un mot-clé à suivre" />
+              <button className="btn sm" onClick={addExtra}>
+                <Plus size={14} />
+              </button>
+            </div>
+            {match.auto.length > 0 && (
+              <p className="muted small kw-auto">
+                Masqués d'office, car vous les avez masqués dans d'autres candidatures :{' '}
+                {match.auto.map((k) => (
+                  <button key={k.key} className="kw ghost" onClick={() => setJob({ kept: [...(job.kept ?? []), k.key] })} title="Réafficher ce mot-clé pour cette candidature">
+                    {k.label}
+                  </button>
+                ))}
+              </p>
+            )}
+            {ignored.length > 0 && (
+              <button className="btn ghost sm self-start" onClick={() => setJob({ ignored: [] })}>
+                <RotateCcw size={14} /> Rétablir {ignored.length} mot(s)-clé(s) ignoré(s)
+              </button>
+            )}
+          </section>
+        </Fold>
       )}
 
-      <section className="style-group">
-        <h3>Lisibilité par les ATS (comptée dans le score)</h3>
-        <ul className="checks">
-          {atsChecks.map((c) => (
-            <li key={c.id}>
-              {STATUS_ICON[c.status]}
-              <div>
-                <strong>{c.label}</strong>
-                <span>{c.detail}</span>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <Fold open={!!open.read}>
+        <section className="style-group">
+          <h3>Lisibilité par les ATS (comptée dans le score)</h3>
+          <ul className="checks">
+            {atsChecks.map((c) => (
+              <li key={c.id}>
+                {STATUS_ICON[c.status]}
+                <div>
+                  <strong>{c.label}</strong>
+                  <span>{c.detail}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <button className="btn ghost sm self-start" onClick={() => setShowText((v) => !v)}>
+            <ScanText size={14} /> {showText ? 'Masquer' : 'Voir'} le texte lu par un ATS
+          </button>
+          <Fold open={showText}>
+            <pre className="ats-text">{cvText}</pre>
+          </Fold>
+        </section>
+      </Fold>
 
-      <section className="style-group">
-        <h3>Conseils de rédaction (non comptés)</h3>
-        <p className="muted small">Ces conseils visent le recruteur qui lira le CV, pas le logiciel. Suivez-les seulement s'ils servent votre candidature.</p>
-        <ul className="checks">
-          {writing.map((c) => (
-            <li key={c.id}>
-              {STATUS_ICON[c.status === 'error' ? 'warn' : c.status]}
-              <div>
-                <strong>{c.label}</strong>
-                <span>{c.detail}</span>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="style-group">
-        <button className="btn ghost sm self-start" onClick={() => setShowText((s) => !s)}>
-          {showText ? 'Masquer' : 'Voir'} le texte lu par un ATS
+      {/* conseils pour le recruteur, hors score : une ligne qui se déplie */}
+      <section className="style-group ats-tips">
+        <button className={`ats-fold-btn${open.write ? ' open' : ''}`} onClick={() => toggle('write')} aria-expanded={!!open.write}>
+          <PenLine size={15} />
+          <span>Conseils de rédaction</span>
+          <span className="muted small">non comptés</span>
+          {writeN > 0 ? <em className="gs-warn">{writeN} à revoir</em> : <span className="st-ok small">tout bon</span>}
+          <ChevronDown size={14} className="gauge-chev" />
         </button>
-        {showText && <pre className="ats-text">{cvText}</pre>}
+        <Fold open={!!open.write}>
+          <p className="muted small">Ces conseils visent le recruteur qui lira le CV, pas le logiciel. Suivez-les seulement s'ils servent votre candidature.</p>
+          <ul className="checks">
+            {writing.map((c) => (
+              <li key={c.id}>
+                {STATUS_ICON[c.status === 'error' ? 'warn' : c.status]}
+                <div>
+                  <strong>{c.label}</strong>
+                  <span>{c.detail}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Fold>
       </section>
     </div>
   )

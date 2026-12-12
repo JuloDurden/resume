@@ -86,8 +86,8 @@ function ScoreRing({ value, size = 40, kind = 'ats' }: { value: number; size?: n
   const tone = value >= 75 ? 'good' : value >= 50 ? 'mid' : 'low'
   if (kind === 'match')
     return (
-      <span className={`fd-match ${tone}`} style={{ height: size * 0.62, fontSize: size * 0.3 }} title={`Correspondance avec votre profil : ${value} / 100`}>
-        <Target size={size * 0.3} strokeWidth={2.4} aria-hidden="true" />
+      <span className={`fd-match ${tone}`} style={{ height: size * 0.72, fontSize: size * 0.44 }} title={`Correspondance avec votre profil : ${value} / 100`}>
+        <Target size={size * 0.3} strokeWidth={2.6} aria-hidden="true" />
         <b>{v}</b>
       </span>
     )

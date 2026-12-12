@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AlertTriangle, ArrowLeftRight, Check, CheckCircle2, ChevronDown, FileText, Info, Link2, PenLine, Plus, RotateCcw, ScanSearch, ScanText, WandSparkles, XCircle } from 'lucide-react'
 import type { JobTarget, Offer, ResumeDoc } from '../../types'
 import { JOB_STATUS, logoUrl, newOffer } from '../../lib/offers'
@@ -7,7 +7,7 @@ import { useDocs, useOffer } from '../../store/documents'
 import { OfferFields } from '../OfferFields'
 import { matchKeywords, overallScore, parseScore, runChecks, cvStems, type CheckStatus } from '../../lib/ats'
 import { resumeToText } from '../../lib/export'
-import { TextInput } from '../ui'
+import { Modal, TextInput } from '../ui'
 import { useCountUp } from '../../lib/useCountUp'
 
 const STATUS_ICON: Record<CheckStatus, ReactNode> = {
@@ -176,6 +176,7 @@ export function AtsPanel({ doc, pages, onLink, onDeep, onImportLink }: Props) {
   const setJob = (j: JobTarget) => offer && saveOffer({ ...offer, ...j })
   const [extra, setExtra] = useState('')
   const [showText, setShowText] = useState(false)
+  const readRef = useRef<HTMLElement>(null)
   const { match, checks, score, cvText } = useAtsScore(doc, pages)
   const extras = useMemo(() => job.extra ?? [], [job.extra])
   const atsChecks = checks.filter((c) => c.kind === 'ats')
@@ -270,13 +271,27 @@ export function AtsPanel({ doc, pages, onLink, onDeep, onImportLink }: Props) {
               title="Mots-clés de l'offre retrouvés dans le CV (détail juste en dessous)"
             />
           )}
-          <Gauge value={readability} label="Lisibilité" sub={warnN ? <em className="gs-warn">{warnN} à revoir</em> : <span className="st-ok">tout bon</span>} open={!!open.read} onClick={() => toggle('read')} title="Contrôles de lecture par les logiciels de recrutement : cliquer pour le détail" />
+          <Gauge
+            value={readability}
+            label="Lisibilité"
+            sub={warnN ? <em className="gs-warn">{warnN} à revoir</em> : <span className="st-ok">tout bon</span>}
+            open={!!open.read}
+            onClick={() => {
+              // déplie l'encart Lisibilité et y descend en douceur
+              if (!open.read) toggle('read')
+              setTimeout(() => readRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60)
+            }}
+            title="Contrôles de lecture par les logiciels de recrutement : cliquer pour aller au détail"
+          />
           <div className="ats-actions">
             <button className="ats-claude" onClick={() => onDeep('ats', missing.map((k) => k.label))} disabled={noText} title={noText ? "Analyse approfondie avec Claude : il faut le texte de l'annonce" : 'Analyse approfondie avec Claude'} aria-label="Analyse approfondie avec Claude">
               <ScanSearch size={19} />
             </button>
             <button className="ats-claude ghost" onClick={() => onDeep('tailor', missing.map((k) => k.label))} disabled={noText} title={noText ? "Adapter le CV avec Claude : il faut le texte de l'annonce" : 'Adapter le CV à l’offre avec Claude'} aria-label="Adapter le CV avec Claude">
               <WandSparkles size={19} />
+            </button>
+            <button className="ats-claude plain" onClick={() => setShowText(true)} title="Voir le texte tel qu'un ATS le lit" aria-label="Voir le texte lu par un ATS">
+              <ScanText size={19} />
             </button>
           </div>
         </div>
@@ -334,7 +349,7 @@ export function AtsPanel({ doc, pages, onLink, onDeep, onImportLink }: Props) {
       )}
 
       {/* bilan de fin de rédaction : lisibilité (comptée) et conseils (non comptés) ; les points à revoir restent visibles, repliés */}
-      <section className="style-group ats-tips">
+      <section className="style-group ats-tips" ref={readRef}>
         <button className={`ats-fold-btn${open.read ? ' open' : ''}`} onClick={() => toggle('read')} aria-expanded={!!open.read}>
           <ScanText size={15} />
           <span>Lisibilité par les ATS</span>
@@ -369,12 +384,9 @@ export function AtsPanel({ doc, pages, onLink, onDeep, onImportLink }: Props) {
               </li>
             ))}
           </ul>
-          <button className="btn ghost sm self-start" onClick={() => setShowText((v) => !v)}>
-            <ScanText size={14} /> {showText ? 'Masquer' : 'Voir'} le texte lu par un ATS
+          <button className="btn ghost sm self-start" onClick={() => setShowText(true)}>
+            <ScanText size={14} /> Voir le texte lu par un ATS
           </button>
-          <Fold open={showText}>
-            <pre className="ats-text">{cvText}</pre>
-          </Fold>
         </Fold>
       </section>
 
@@ -417,6 +429,12 @@ export function AtsPanel({ doc, pages, onLink, onDeep, onImportLink }: Props) {
           </ul>
         </Fold>
       </section>
+      {showText && (
+        <Modal open wide onClose={() => setShowText(false)} title="Texte lu par un ATS">
+          <p className="muted small">Ce que retient un logiciel de recrutement : le texte brut, dans l'ordre de lecture, sans mise en page. S'il manque une information ou si l'ordre est étrange, l'ATS la verra mal.</p>
+          <pre className="ats-text">{cvText}</pre>
+        </Modal>
+      )}
     </div>
   )
 }

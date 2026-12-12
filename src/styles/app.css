@@ -8933,3 +8933,8 @@ svg.filled { animation: star-pop var(--bounce-ms) var(--bounce); }
 @keyframes sheet-in-left { from { opacity: 0; transform: translateX(-110px) scale(0.96); filter: blur(2px); } }
 @media (prefers-reduced-motion: reduce) { .editor.swap-in .preview-area, .editor.swap-out .preview-area, .twin-pill { animation: none !important; transition: none; } }
 :root[data-theme='dark'] .twin-pill { background: color-mix(in srgb, var(--accent) 20%, #2a2a30); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent); }
+.ats-claude.plain { background: var(--bg-2); color: var(--ink-2); box-shadow: none; border: 1px solid var(--line); }
+.ats-claude.plain:hover { color: var(--ink); }
+.ats-actions { gap: 7px; }
+.ats-actions .ats-claude { width: 38px; height: 38px; }
+.modal .ats-text { max-height: 65vh; overflow: auto; }

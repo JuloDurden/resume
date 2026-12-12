@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Link } from 'react-router-dom'
-import { ChevronLeft, Download, FileJson, FileSignature, FileText, FileType2, Redo2, Undo2, X } from 'lucide-react'
+import { ChevronLeft, Download, FileUser, FileJson, FileSignature, FileText, FileType2, Redo2, Undo2, X } from 'lucide-react'
 import type { AnyDoc } from '../../types'
 import { useDocs } from '../../store/documents'
 import { docToText, download, offersOf, safeFileName, toJson } from '../../lib/export'
@@ -118,13 +118,66 @@ export function EditorShell({ doc, tabs, tab, setTab, panel, preview, onPrint, e
     setLeaving(true)
     setTimeout(() => navigate('/'), 260)
   }
+  // CV ↔ lettre de la même candidature : on passe de l'un à l'autre d'un clic
+  const openPath = (d: AnyDoc) => (d.kind === 'resume' ? `/cv/${d.id}` : `/lettre/${d.id}`)
+  const docs = useDocs((s) => s.docs)
+  const twin = (() => {
+    const all = Object.values(docs).filter((d) => d.id !== doc.id && d.kind !== doc.kind)
+    const linked = doc.kind === 'letter' && doc.linkedResumeId ? all.find((d) => d.id === doc.linkedResumeId) : undefined
+    const byLetter = doc.kind === 'resume' ? all.find((d) => d.kind === 'letter' && d.linkedResumeId === doc.id) : undefined
+    const sameOffer = doc.offerId ? all.filter((d) => d.offerId === doc.offerId).sort((a, b) => b.updatedAt - a.updatedAt)[0] : undefined
+    return linked ?? byLetter ?? sameOffer
+  })()
+  // arrivée par la bascule : la feuille entre du côté opposé, la pastille glisse depuis l'autre choix
+  const [swapIn] = useState<'from-left' | 'from-right' | null>(() => {
+    try {
+      const v = sessionStorage.getItem('resume-editor-swap')
+      sessionStorage.removeItem('resume-editor-swap')
+      return v === 'from-left' || v === 'from-right' ? v : null
+    } catch {
+      return null
+    }
+  })
+  const [swapOut, setSwapOut] = useState<'to-left' | 'to-right' | null>(null)
+  const swap = () => {
+    if (!twin || swapOut) return
+    // CV à gauche, lettre à droite : la feuille part vers le côté du document quitté
+    const toLetter = doc.kind === 'resume'
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return navigate(openPath(twin))
+    setOpen(false)
+    setSwapOut(toLetter ? 'to-left' : 'to-right')
+    try {
+      sessionStorage.setItem('resume-editor-swap', toLetter ? 'from-right' : 'from-left')
+    } catch {
+      /* ignore */
+    }
+    setTimeout(() => navigate(openPath(twin)), 230)
+  }
   return (
-    <div className={`editor${enter ? ' enter-soft' : ''}${leaving ? ' leave-soft' : ''}`}>
+    <div className={`editor${enter ? ' enter-soft' : ''}${leaving ? ' leave-soft' : ''}${swapIn ? ` swap-in ${swapIn}` : ''}${swapOut ? ` swap-out ${swapOut}` : ''}`}>
       <header className="topbar">
         <Link to="/" className="icon-btn" title="Mes documents" onClick={back}>
           <ChevronLeft size={18} />
         </Link>
-        <span className={`kind-badge ${doc.kind}`}>{doc.kind === 'resume' ? 'CV' : 'Lettre'}</span>
+        {twin ? (
+          <button
+            type="button"
+            className={`twin-switch on-${swapOut ? (doc.kind === 'resume' ? 'letter' : 'resume') : doc.kind}${swapIn ? ' arrived' : ''}`}
+            onClick={swap}
+            title={`Passer ${doc.kind === 'resume' ? 'à la lettre' : 'au CV'} de cette candidature : ${twin.name}`}
+            aria-label={doc.kind === 'resume' ? 'Ouvrir la lettre de motivation assortie' : 'Ouvrir le CV assorti'}
+          >
+            <span className="twin-pill" aria-hidden="true" />
+            <span className={`twin-opt${doc.kind === 'resume' ? ' cur' : ''}`}>
+              <FileUser size={14} /> CV
+            </span>
+            <span className={`twin-opt${doc.kind === 'letter' ? ' cur' : ''}`}>
+              <FileSignature size={14} /> Lettre
+            </span>
+          </button>
+        ) : (
+          <span className={`kind-badge ${doc.kind}`}>{doc.kind === 'resume' ? 'CV' : 'Lettre'}</span>
+        )}
         <input className="doc-name" value={doc.name} onChange={(e) => update(doc.id, (d) => ({ ...d, name: e.target.value }))} aria-label="Nom du document" />
         <SavedBadge at={doc.updatedAt} />
         <div className="topbar-spacer" />

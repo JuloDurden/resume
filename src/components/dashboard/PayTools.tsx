@@ -2,7 +2,7 @@
 // saisie d'un salaire appris après coup, pastille de la liste, et calculateur brut / net (menu Outils).
 import { useEffect, useRef, useState } from 'react'
 import { create } from 'zustand'
-import { Bike, Bus, Car, Check, ChevronDown, KeyRound, Plus, SlidersHorizontal, Table2 } from 'lucide-react'
+import { Bike, Bus, Car, Check, ChevronDown, ChevronUp, KeyRound, Plus, SlidersHorizontal, Table2 } from 'lucide-react'
 import type { Offer } from '../../types'
 import { useDocs } from '../../store/documents'
 import { Modal, Segmented } from '../ui'
@@ -77,7 +77,7 @@ function CalcModal({ amount: initAmount, status: initStatus, onClose }: { amount
   const [detail, setDetail] = useState(false)
   const tax = profile?.taxRate ?? 0
   const r = RATES[status]
-  const v = Math.max(0, parseFloat(amount.replace(',', '.')) || 0)
+  const v = num(amount)
   const hoursYear = hours * 52
   const year = period === 'y' ? v : period === 'm' ? v * months : v * hoursYear
   const brut = sense === 'brut' ? year : year / (1 - r)
@@ -87,19 +87,25 @@ function CalcModal({ amount: initAmount, status: initStatus, onClose }: { amount
   const two = (n: number) => n.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   const netShown = (tax ? after : net) / months
   const big = useCountUp(Math.round(netShown), 450)
-  const step = period === 'h' ? 0.5 : period === 'm' ? 50 : 500
   const settings = `${STATUS_LABEL[status][0].toUpperCase()}${STATUS_LABEL[status].slice(1)} · ${hours} h / sem. · ${months} mois${tax ? ` · impôt ${String(tax).replace('.', ',')} %` : ''}`
   return (
     <Modal open onClose={onClose} title="Salaire brut / net" wide footer={<button className="btn" onClick={onClose}>Fermer</button>}>
       <div className="calc">
         <div className="calc-in">
           {/* un seul champ : brut ou net, le montant, la période */}
-          <div className="pay-field">
-            <ChipSelect value={sense} onChange={setSense} label="Brut ou net" options={[{ value: 'brut', label: 'Brut' }, { value: 'net', label: 'Net' }]} />
-            <input className="pay-amount" type="number" min={0} step={step} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Montant" autoFocus />
-            <span className="pay-eur">€</span>
-            <ChipSelect value={period} onChange={setPeriod} label="Période" align="right" options={[{ value: 'h', label: 'de l’heure' }, { value: 'm', label: 'par mois' }, { value: 'y', label: 'par an' }]} />
-          </div>
+          <PayField
+            sense={sense}
+            period={period}
+            amount={amount}
+            onAmount={setAmount}
+            onUnit={(ns, np) => {
+              // même salaire, autre unité : le montant est converti, le net ne bouge pas
+              setAmount(convertPay(amount, { sense, period }, { sense: ns, period: np }, { rate: r, hoursYear, months }))
+              setSense(ns)
+              setPeriod(np)
+            }}
+            autoFocus
+          />
           {/* réglages repliés : leur résumé, puis le détail au clic */}
           <button className={`pay-more${more ? ' open' : ''}`} onClick={() => setMore((m) => !m)} aria-expanded={more}>
             <SlidersHorizontal size={14} />
@@ -190,6 +196,121 @@ function CalcModal({ amount: initAmount, status: initStatus, onClose }: { amount
       </div>
     </Modal>
   )
+}
+
+type Sense = 'brut' | 'net'
+type Period = 'h' | 'm' | 'y'
+const PERIODS: { value: Period; label: string }[] = [
+  { value: 'h', label: 'de l’heure' },
+  { value: 'm', label: 'par mois' },
+  { value: 'y', label: 'par an' },
+]
+const num = (a: string) => Math.max(0, parseFloat(a.replace(/\s/g, '').replace(',', '.')) || 0)
+const fmtIn = (v: number, p: Period) => (p === 'h' ? String(Math.round(v * 100) / 100) : String(Math.round(v)))
+
+/** Le même salaire exprimé dans une autre unité (brut ou net, à l'heure, au mois, à l'année). */
+function convertPay(amount: string, from: { sense: Sense; period: Period }, to: { sense: Sense; period: Period }, k: { rate: number; hoursYear: number; months: number }): string {
+  const v = num(amount)
+  if (!v) return amount
+  const per = (p: Period) => (p === 'y' ? 1 : p === 'm' ? k.months : k.hoursYear)
+  const yearFrom = v * per(from.period)
+  const brut = from.sense === 'brut' ? yearFrom : yearFrom / (1 - k.rate)
+  const yearTo = to.sense === 'brut' ? brut : brut * (1 - k.rate)
+  return fmtIn(yearTo / per(to.period), to.period)
+}
+
+/** Chevrons du montant : un cran par clic, et défilement en gardant le bouton appuyé. */
+function Stepper({ onStep }: { onStep: (dir: 1 | -1) => void }) {
+  const timer = useRef<number | undefined>(undefined)
+  const step = useRef(onStep)
+  step.current = onStep
+  const stop = () => {
+    window.clearTimeout(timer.current)
+    window.clearInterval(timer.current)
+  }
+  useEffect(() => stop, [])
+  const start = (dir: 1 | -1) => {
+    step.current(dir)
+    stop()
+    timer.current = window.setTimeout(() => {
+      timer.current = window.setInterval(() => step.current(dir), 70)
+    }, 380)
+  }
+  return (
+    <span className="pay-stepper">
+      {([1, -1] as const).map((d) => (
+        <button
+          key={d}
+          type="button"
+          tabIndex={-1}
+          aria-label={d > 0 ? 'Augmenter' : 'Diminuer'}
+          onPointerDown={(e) => {
+            e.preventDefault()
+            start(d)
+          }}
+          onPointerUp={stop}
+          onPointerLeave={stop}
+          onPointerCancel={stop}
+        >
+          {d > 0 ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+        </button>
+      ))}
+    </span>
+  )
+}
+
+/** Champ de salaire : Brut ou Net · montant (et, en option, le haut de la fourchette) · période. */
+function PayField({ sense, period, amount, onAmount, onUnit, max, onMax, autoFocus }: { sense: Sense; period: Period; amount: string; onAmount: (v: string) => void; onUnit: (s: Sense, p: Period) => void; max?: string; onMax?: (v: string) => void; autoFocus?: boolean }) {
+  const step = period === 'h' ? 0.5 : period === 'm' ? 50 : 500
+  // valeur à jour pendant le défilement (appui maintenu)
+  const cur = useRef({ amount, max })
+  cur.current = { amount, max }
+  const bump = (which: 'amount' | 'max', set: (v: string) => void) => (dir: 1 | -1) => {
+    const v = num(cur.current[which] ?? '')
+    // un cran, aligné sur le pas (2 080 → 2 100 → 2 150)
+    const next = fmtIn(Math.max(0, dir > 0 ? (Math.floor(v / step + 1e-9) + 1) * step : (Math.ceil(v / step - 1e-9) - 1) * step), period)
+    cur.current = { ...cur.current, [which]: next }
+    set(next)
+  }
+  const arrows = (which: 'amount' | 'max', set: (v: string) => void) => (e: React.KeyboardEvent) => {
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
+    e.preventDefault()
+    bump(which, set)(e.key === 'ArrowUp' ? 1 : -1)
+  }
+  const clean = (v: string) => v.replace(/[^\d.,\s]/g, '')
+  return (
+    <div className={`pay-field${max !== undefined ? ' range' : ''}`}>
+      <ChipSelect value={sense} onChange={(v) => onUnit(v, period)} label="Brut ou net" options={[{ value: 'brut', label: 'Brut' }, { value: 'net', label: 'Net' }]} />
+      <input className="pay-amount" type="text" inputMode="decimal" value={amount} onChange={(e) => onAmount(clean(e.target.value))} onKeyDown={arrows('amount', onAmount)} aria-label={max !== undefined ? 'Montant minimum' : 'Montant'} autoFocus={autoFocus} />
+      <Stepper onStep={bump('amount', onAmount)} />
+      {max !== undefined && onMax && (
+        <>
+          <span className="pay-to">à</span>
+          <input className="pay-amount" type="text" inputMode="decimal" value={max} placeholder="max." onChange={(e) => onMax(clean(e.target.value))} onKeyDown={arrows('max', onMax)} aria-label="Montant maximum" />
+          <Stepper onStep={bump('max', onMax)} />
+        </>
+      )}
+      <span className="pay-eur">€</span>
+      <ChipSelect value={period} onChange={(v) => onUnit(sense, v)} label="Période" align="right" options={PERIODS} />
+    </div>
+  )
+}
+
+/** Salaire d'une candidature relu depuis son texte (« 30 000 à 35 000 € brut par an », « 32 k€ ») ; sinon l'estimation. */
+function readPayText(t: string | undefined, pay?: Pay): { sense: Sense; period: Period; amount: string; max?: string } {
+  const m = (t ?? '').replace(/ | /g, ' ').match(/(\d[\d\s]*(?:[.,]\d+)?)\s*(k)?\s*(?:€|eur\w*)?\s*(?:(?:à|-|–)\s*(\d[\d\s]*(?:[.,]\d+)?)\s*(k)?\s*(?:€|eur\w*)?)?\s*(brut|net)?[^\d]*?(heure|horaire|mois|mensuel|an\b|annuel)?/i)
+  if (m && num(m[1])) {
+    const k = !!(m[2] || m[4])
+    const period: Period = /heure|horaire/i.test(m[6] ?? '') ? 'h' : /mois|mensuel/i.test(m[6] ?? '') ? 'm' : 'y'
+    const val = (x: string, own?: string) => fmtIn(num(x) * (own || (k && num(x) < 1000) ? 1000 : 1), period)
+    return { sense: /net/i.test(m[5] ?? '') ? 'net' : 'brut', period, amount: val(m[1], m[2]), max: m[3] ? val(m[3], m[4]) : undefined }
+  }
+  return { sense: 'brut', period: 'y', amount: pay ? String(Math.round(pay.min)) : '' }
+}
+const payText = (f: { sense: Sense; period: Period; amount: string; max?: string }) => {
+  const f2 = (v: string) => (f.period === 'h' ? num(v).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : Math.round(num(v)).toLocaleString('fr-FR'))
+  const unit = PERIODS.find((p) => p.value === f.period)!.label
+  return `${f2(f.amount)}${f.max && num(f.max) > num(f.amount) ? ` à ${f2(f.max)}` : ''} € ${f.sense} ${unit}`
 }
 
 /** Choix posé dans le champ (Brut / Net, période) : une pastille, et la liste qui se déplie en dessous. */
@@ -314,13 +435,21 @@ export function SalaryBlock({ offer, autoEdit, commute }: { offer: Offer; autoEd
   const openCommute = useCommuteTool((s) => s.show)
   const pay = payOf(offer)
   const [editing, setEditing] = useState(!!autoEdit && !pay)
-  const [text, setText] = useState(offer.salary ?? '')
+  const [f, setF] = useState(() => readPayText(offer.salary, pay))
+  const [range, setRange] = useState(() => readPayText(offer.salary, pay).max !== undefined)
+  const begin = () => {
+    const r = readPayText(offer.salary, pay)
+    setF(r)
+    setRange(r.max !== undefined)
+    setEditing(true)
+  }
   const save = () => {
-    const t = text.trim()
+    const t = num(f.amount) ? payText({ ...f, max: range ? f.max : undefined }) : ''
     // noté après coup : l'annonce n'en donnait pas
     saveOffer({ ...offer, salary: t || undefined, salaryAt: t ? (offer.salary ? offer.salaryAt : Date.now()) : undefined })
     setEditing(false)
   }
+  const k = { rate: RATES[offer.payStatus ?? pay?.status ?? 'nc'], hoursYear: 35 * 52, months: 12 }
   if (!pay || editing)
     return editing ? (
       <form
@@ -330,8 +459,19 @@ export function SalaryBlock({ offer, autoEdit, commute }: { offer: Offer; autoEd
           save()
         }}
       >
-        <label htmlFor={`pay-${offer.id}`}>Salaire</label>
-        <input id={`pay-${offer.id}`} className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder="ex. 30 k€ brut/an, 2 400 € net/mois" autoFocus />
+        <PayField
+          sense={f.sense}
+          period={f.period}
+          amount={f.amount}
+          onAmount={(amount) => setF((x) => ({ ...x, amount }))}
+          max={range ? f.max ?? '' : undefined}
+          onMax={(max) => setF((x) => ({ ...x, max }))}
+          onUnit={(sense, period) => setF((x) => ({ sense, period, amount: convertPay(x.amount, x, { sense, period }, k), max: x.max ? convertPay(x.max, x, { sense, period }, k) : x.max }))}
+          autoFocus
+        />
+        <button type="button" className={`pay-more ghost${range ? ' open' : ''}`} onClick={() => setRange((v) => !v)} aria-pressed={range}>
+          {range ? 'Montant unique' : 'Fourchette'}
+        </button>
         <button className="btn primary" type="submit">
           OK
         </button>
@@ -340,7 +480,7 @@ export function SalaryBlock({ offer, autoEdit, commute }: { offer: Offer; autoEd
         </button>
       </form>
     ) : (
-      <button className="pay-add" onClick={() => setEditing(true)}>
+      <button className="pay-add" onClick={begin}>
         <Plus size={14} /> Ajouter le salaire
       </button>
     )
@@ -371,10 +511,7 @@ export function SalaryBlock({ offer, autoEdit, commute }: { offer: Offer; autoEd
                 </button>
                 <button
                   className="link"
-                  onClick={() => {
-                    setText(offer.salary ?? '')
-                    setEditing(true)
-                  }}
+                  onClick={begin}
                 >
                   modifier
                 </button>

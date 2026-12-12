@@ -8838,3 +8838,14 @@ svg.filled { animation: star-pop var(--bounce-ms) var(--bounce); }
 .calc-big strong { font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) { .pay-fold { transition: none; } }
 .pay-field .pay-amount { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 4px; }
+/* chevrons du montant, à la place de ceux du navigateur */
+.pay-stepper { display: inline-flex; flex-direction: column; gap: 1px; flex: none; }
+.pay-stepper button { display: grid; place-items: center; width: 22px; height: 17px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--ink-3); cursor: pointer; transition: background 0.15s, color 0.15s, transform 0.2s var(--spring); }
+.pay-stepper button:hover { background: var(--bg-2); color: var(--ink); }
+.pay-stepper button:active { transform: scale(0.85); color: var(--accent); }
+.pay-to { flex: none; font-size: 14px; color: var(--ink-3); padding: 0 2px; }
+.pay-field.range .pay-amount { font-size: 20px; min-width: 70px; }
+/* saisie du salaire d'une candidature : le même champ, plus Fourchette, OK, Annuler */
+.pay-edit .pay-field { flex: 1 1 420px; max-width: 560px; height: 50px; }
+.pay-edit .pay-field .chip-select-btn { height: 36px; }
+.pay-edit .pay-amount { font-size: 20px; height: 38px; }

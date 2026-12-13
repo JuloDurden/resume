@@ -140,3 +140,10 @@ describe('« Sans réponse »', () => {
     expect(silentSince({ ...o, status: 'rejected' }, at(12) + 31 * 86400000)).toBeUndefined()
   })
 })
+
+describe('rappel LinkedIn d’expiration', () => {
+  it('« votre offre d’emploi expire le… » n’est pas une réponse à une candidature', () => {
+    const k = classifyMail({ from: 'LinkedIn <jobs-noreply@linkedin.com>', subject: 'Julien, votre offre d’emploi expire le 19 déc. : Responsable de Bureau Motard H/F chez Mutuelle des Motards', text: 'Julien, votre offre d’emploi expire le 19 déc. Responsable de Bureau Motard H/F chez Mutuelle des Motards' })
+    expect(k.kind).toBeUndefined()
+  })
+})

@@ -96,7 +96,7 @@ function conditionalAt(f, index) {
 /** Une convocation propose ou confirme un rendez-vous : formule, jour ou heure. */
 const FIRM = /je vous (propose|confirme|invite|contacte)|nous vous (proposons|confirmons|invitons)|convenu|seriez-vous disponible|etes-vous disponible|vos disponibilites|merci de (me|nous) (confirmer|indiquer|faire part)|\b(lundi|mardi|mercredi|jeudi|vendredi|samedi)\b|\b\d{1,2} ?h ?\d{0,2}\b|\b\d{1,2}\/\d{1,2}\b/
 /** Alertes et lettres d'offres : jamais une réponse à une candidature. */
-const ALERT = /votre alerte|alerte (emploi|email)|nouvelles? offres?|vous proposent des offres|offres? (similaires|recommandees|pour vous)|recrute ?:|recrute au poste|emplois? \d+-\d+ sur/
+const ALERT = /votre offre d.emploi expire|offres? (enregistrees?|sauvegardees?) (expire|va expirer)|expire le \d{1,2}|votre alerte|alerte (emploi|email)|nouvelles? offres?|vous proposent des offres|offres? (similaires|recommandees|pour vous)|recrute ?:|recrute au poste|emplois? \d+-\d+ sur/
 const ALERT_FROM = /jobalerts?|alert@|alerte@|jobijoba\.com|glassdoor\.com|newsletter|actu\.adecco\.fr$/
 
 const ACK = [

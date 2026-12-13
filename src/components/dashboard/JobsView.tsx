@@ -11,7 +11,7 @@ import { companyKey, groupJobs, titleKey } from '../../lib/dedupe'
 import { JOB_STATUS } from '../../lib/jobs'
 import { benchFor, compareSalary, fmtK, fmtSalary, salaryBenchmarks, salaryOf, type Salary, type SalaryBench } from '../../lib/salary'
 import { redFlags, type RedFlag } from '../../lib/redflags'
-import { applyLearning, titleSimilarity, locationOf, regionOf, REGIONS, prefFor, bestReference, learnFromMarks, geocode, matchBest, resolveProfile, scoreClass, type MatchResult } from '../../lib/match'
+import { applyLearning, titleSimilarity, locationOf, placeName, regionOf, REGIONS, prefFor, bestReference, learnFromMarks, geocode, matchBest, resolveProfile, scoreClass, type MatchResult } from '../../lib/match'
 import { ClaudeRankModal } from './MatchTools'
 import { AddJobModal } from './AddJobModal'
 import { useDocs } from '../../store/documents'
@@ -1750,6 +1750,12 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
   const [jobDetail, setJobDetail] = useState<string | null>(null)
   const asOffer = (i: FeedItem): Offer =>
     ({ id: i.id, title: i.title, company: i.company, location: locationOf(i).loc, salary: i.salary, description: i.fullText ?? i.description, url: i.url, contract: i.contract ? CONTRACT_LABEL[i.contract] ?? i.contract : undefined, createdAt: 0, updatedAt: 0 }) as unknown as Offer
+  // ville et distance depuis chez vous (calculée par la note)
+  const placeOf = (i: FeedItem) => {
+    const loc = locationOf(i).loc
+    const km = matches[i.id]?.place.label.match(/^\d+ km/)?.[0]
+    return [loc, km].filter(Boolean).join(' · ') || undefined
+  }
   const jobLook = (i: FeedItem): FolderLook => {
     const z = zoneOf(i)
     const m = markOf(i.id)
@@ -1761,14 +1767,22 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
     const label = out ? 'Hors critères' : m === 'fav' ? 'Favori' : m === 'applied' || linkedOffer[i.id]?.sure ? 'Candidature créée' : i.contract ? (CONTRACT_LABEL[i.contract] ?? i.contract) : 'Annonce'
     // l'avis de Claude, quand il existe, prime sur la note calculée (comme sur les cartes)
     const sc = reviews[i.id]?.score ?? matches[i.id]?.score
-    return { label, tint, scoreKind: 'match', score: out ? undefined : sc, isNew: !!i.firstSeen && new Date(i.firstSeen).getTime() > lastSeen && lastSeen > 0, pieces: [{ key: 'offer', kind: 'offer', label: 'Annonce', color: '#b45309' }] }
+    return { label, tint, scoreKind: 'match', place: placeOf(i), why: out ? matches[i.id]?.out : undefined, score: out ? undefined : sc, isNew: !!i.firstSeen && new Date(i.firstSeen).getTime() > lastSeen && lastSeen > 0, pieces: [{ key: 'offer', kind: 'offer', label: 'Annonce', color: '#b45309' }] }
   }
   // CV du profil de recherche de l'annonce, sinon le CV de référence le plus proche de l'intitulé
   const refCvOf = (i: FeedItem) => {
     const track = profile.tracks?.find((t) => t.id === matches[i.id]?.track?.id)
     return (track?.cv?.reference ? track.cv : undefined) ?? bestReference(i.title, cvs.filter((d) => d.reference)) ?? track?.cv ?? profile.cv
   }
-  const jobNext = (i: FeedItem) => `${ago(i.date)} · ${i.source.replace(' (alerte email)', '')}`
+  // sur la chemise : l'ancienneté et le lieu (avec la distance quand elle est connue), plutôt que le site d'origine
+  const jobNext = (i: FeedItem) => {
+    // un lieu reconnu seulement (pas une adresse web ni un nom d'entreprise rangés par erreur dans le champ lieu)
+    const w = locationOf(i)
+    const loc = (w.fromText || placeName(w.loc) || /^\s*(occitanie|[iî]le-de-france|r[ée]gion|france|t[ée]l[ée]travail|remote|full remote)/i.test(w.loc ?? '') ? w.loc : undefined)?.replace(/\s+/g, ' ').trim()
+    const km = matches[i.id]?.place.label.match(/^([1-9]\d*) km/)?.[0]
+    const where = loc ? (loc.length > 34 ? `${loc.slice(0, 33)}…` : loc) : 'Lieu non précisé'
+    return `${ago(i.date)} · ${where}${km ? ` (${km})` : ''}`
+  }
 
   const apply = (i: FeedItem) => {
     offerFor(i)

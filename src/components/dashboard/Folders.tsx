@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
-import { Check, Target, ChevronDown, FileDown, ExternalLink, ChevronLeft, ChevronRight, Layers, PanelTopOpen, Trash2, X } from 'lucide-react'
+import { Check, MapPin, Target, ChevronDown, FileDown, ExternalLink, ChevronLeft, ChevronRight, Layers, PanelTopOpen, Trash2, X } from 'lucide-react'
 import type { AnyDoc, Offer } from '../../types'
 import { useDocs } from '../../store/documents'
 import { JOB_STATUS } from '../../lib/offers'
@@ -115,6 +115,10 @@ export interface FolderLook {
   pieces?: Piece[]
   /** point des nouveautés */
   isNew?: boolean
+  /** lieu affiché sous l'entreprise (ville, distance) */
+  place?: string
+  /** raison affichée en clair (hors critères) */
+  why?: string
   /** nature de la note : ATS du CV (candidatures, par défaut) ou correspondance avec le profil (annonces) */
   scoreKind?: 'ats' | 'match'
 }
@@ -171,6 +175,13 @@ export function FolderCard({ offer, docs, next, onOpen, hidden, look, selected, 
           {best !== undefined && <ScoreRing value={best} kind={look?.scoreKind} />}
         </span>
         <span className="fd-company">{offer.company ?? 'Entreprise non renseignée'}</span>
+        {(look?.place ?? offer.location) && (
+          <span className="fd-place">
+            <MapPin size={11} aria-hidden="true" />
+            {look?.place ?? offer.location}
+          </span>
+        )}
+        {look?.why && <span className="fd-why">{look.why}</span>}
         <span className="fd-next">{next}</span>
         <span className="fd-foot">
           <Pay offer={offer} />

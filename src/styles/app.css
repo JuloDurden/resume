@@ -8939,3 +8939,8 @@ svg.filled { animation: star-pop var(--bounce-ms) var(--bounce); }
 .ats-actions .ats-claude { width: 38px; height: 38px; }
 .modal .ats-text { max-height: 65vh; overflow: auto; }
 .gauge.clickable.open { background: none; } .gauge.clickable.open:hover { background: var(--bg-2); }
+/* lieu et raison « hors critères » sur la chemise */
+.fd-place { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--fd-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fd-place svg { flex: none; opacity: 0.75; }
+.fd-why { font-size: 11px; font-weight: 600; color: #ffb4a8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:root:not([data-theme='dark']) .fd-why { color: #b4321f; }

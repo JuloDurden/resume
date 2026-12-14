@@ -9000,6 +9000,23 @@ svg.filled { animation: star-pop var(--bounce-ms) var(--bounce); }
 .g-A .gs-fx { background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.08) 0 2px, transparent 2px 4px), linear-gradient(120deg, transparent 20%, #ff7ad966 40%, #7af7ff66 55%, transparent 75%); background-size: 100% 100%, 250% 250%; mix-blend-mode: screen; animation: gs-sw2 2.6s ease-in-out infinite alternate; }
 .g-B .gs-fx { background: linear-gradient(125deg, transparent 42%, rgba(255, 255, 255, 0.3) 50%, transparent 58%); background-size: 300% 300%; mix-blend-mode: overlay; animation: gs-sw 3.2s ease-in-out infinite; }
 :root:not([data-theme='dark']) .g-A .gs-fx { mix-blend-mode: multiply; opacity: 0.5; }
+/* S : rayons qui pulsent autour de la pastille, motif « tirets » en filigrane, polychrome sur les tracés au survol (dominante d'origine conservée) */
+.g-S .gs-in { background: color-mix(in srgb, var(--gs-c) 14%, var(--panel)); }
+.g-S .gs-fx { display: none; }
+.gs-rays { transform-origin: 50px 50px; transform-box: view-box; animation: gs-pulse 2.4s ease-in-out infinite; }
+.gs-rays line { stroke: var(--gs-c); stroke-linecap: round; }
+.gs-mv { transform: translate(var(--mx, 0), var(--my, 0)); transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.gs-mot { opacity: 0.16; transition: opacity 0.35s; }
+.gs-sheen { opacity: 0; transition: opacity 0.35s; mix-blend-mode: screen; }
+.gseal.tilt .gs-mot { opacity: 1; }
+.gseal.tilt .gs-sheen { opacity: 0.55; }
+.gseal.tilt .gs-pg { animation: gs-poly 2.6s ease-in-out infinite alternate; }
+.gseal.tilt .gs-rays { animation: gs-pulse 2.4s ease-in-out infinite, gs-poly 2.6s ease-in-out infinite alternate; }
+.g-S .gs-l { text-shadow: 0 0 10px rgba(255, 215, 0, 0.45), 0 1px 0 rgba(0, 0, 0, 0.35); }
+:root:not([data-theme='dark']) .g-S .gs-l { text-shadow: 0 0 8px rgba(255, 255, 255, 0.9), 0 1px 0 rgba(0, 0, 0, 0.15); }
+.gs-l { transform: translate(var(--lx, 0), calc(var(--ly, 0px) + 0.02em)); transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes gs-pulse { 0%, 100% { transform: scale(0.95); opacity: 0.6; } 50% { transform: scale(1.06); opacity: 1; } }
+@keyframes gs-poly { 0% { filter: hue-rotate(-28deg) saturate(1.3) brightness(1.05); } 50% { filter: hue-rotate(0deg) saturate(1.5) brightness(1.15); } 100% { filter: hue-rotate(28deg) saturate(1.3) brightness(1.05); } }
 @keyframes gs-sw { 0% { background-position: 100% 100%; } 100% { background-position: 0 0; } }
 @keyframes gs-sw2 { 0% { background-position: 0 0, 100% 100%; } 100% { background-position: 0 0, 0 0; } }
 @keyframes gs-in { from { transform: perspective(240px) scale(0.6); opacity: 0; } }
@@ -9007,3 +9024,4 @@ svg.filled { animation: star-pop var(--bounce-ms) var(--bounce); }
 /* dans le rabat, à côté du titre (coin haut droit) */
 .fd-seal { position: absolute; top: 8px; right: 9px; z-index: 3; }
 .fd-front:has(> .fd-seal) .fd-top { padding-right: 50px; }
+.gseal.tilt.g-S .gs-l { text-shadow: 0 0 6px rgba(90, 40, 0, 0.55), 0 1px 0 rgba(0, 0, 0, 0.45); }

@@ -53,7 +53,7 @@ export const companyKey = (c?: string) =>
     .trim()
 
 const cityKey = (l?: string) =>
-  strip(l ?? '')
+  strip(/https?:|www\./i.test(l ?? '') ? '' : l ?? '')
     .replace(/\(.*?\)|\d+/g, ' ')
     .replace(/[^a-z]+/g, ' ')
     .trim()
@@ -65,19 +65,30 @@ const sameCompany = (a: string, b: string) => !!a && !!b && (a === b || a.starts
 /** Annonce la plus riche en premier : site de l'entreprise, texte complet, puis description, puis date la plus ancienne. */
 const richness = (i: FeedItem) => (i.source.startsWith('Site de ') ? 10 : 0) + (i.fullText ? 4 : 0) + (i.description && i.description.length > 120 ? 2 : 0) + (i.salary ? 1 : 0) + (i.contract ? 0.5 : 0)
 
+/** Sites d'emploi et plateformes qui publient au nom d'un employeur : leur nom n'est pas celui de l'employeur. */
+const BOARD = /^(free ?work|hellowork|indeed|jobijoba|meteojob|talent( com)?|jooble|welcome to the jungle|linkedin|glassdoor|monster|cadremploi|apec|regionsjob|keljob|optioncarriere|jobteaser|france travail|pole emploi|staffme|malt|crème de la crème|creme de la creme)$/
+const isBoard = (c: string) => BOARD.test(c)
+const textOf = (i: FeedItem) => strip(`${i.fullText ?? ''} ${i.description ?? ''}`).slice(0, 6000)
+
 export function groupJobs(items: FeedItem[]): JobGroup[] {
-  const groups: { members: FeedItem[]; title: string; companies: string[]; city: string }[] = []
+  const groups: { members: FeedItem[]; title: string; companies: string[]; city: string; text: string }[] = []
   for (const it of items) {
     const title = titleKey(it.title)
     const company = companyKey(realCompany(it))
     const city = cityKey(it.location)
     // un intitulé long et précis suffit avec la ville ; un intitulé court exige la même entreprise
     const distinctive = title.split(' ').filter((w) => w.length > 2).length >= 4
-    const g = groups.find((x) => x.title === title && (x.companies.some((c) => sameCompany(c, company)) || (distinctive && !!city && x.city === city)))
+    const text = textOf(it)
+    // publiée par un site d'emploi (« Free-Work ») : même offre si l'employeur de l'autre annonce est cité dans le texte
+    const viaBoard = (x: (typeof groups)[number]) =>
+      (isBoard(company) && x.companies.some((c) => c.length >= 3 && !isBoard(c) && text.includes(c))) || (!!company && company.length >= 3 && !isBoard(company) && x.companies.length > 0 && x.companies.every(isBoard) && x.text.includes(company))
+    const g = groups.find((x) => x.title === title && (x.companies.some((c) => sameCompany(c, company)) || (distinctive && !!city && x.city === city) || viaBoard(x)))
     if (g) {
       g.members.push(it)
       if (company && !g.companies.includes(company)) g.companies.push(company)
-    } else groups.push({ members: [it], title, companies: company ? [company] : [], city })
+      if (!g.city && city) g.city = city
+      g.text += ` ${text}`
+    } else groups.push({ members: [it], title, companies: company ? [company] : [], city, text })
   }
   return groups.map(({ members }) => {
     const sorted = [...members].sort((a, b) => richness(b) - richness(a) || (a.date ?? '').localeCompare(b.date ?? ''))
@@ -85,8 +96,9 @@ export function groupJobs(items: FeedItem[]): JobGroup[] {
     const pick = <K extends keyof FeedItem>(k: K) => main[k] ?? sorted.find((m) => m[k])?.[k]
     const item: FeedItem = {
       ...main,
-      company: pick('company'),
-      location: pick('location'),
+      // l'employeur plutôt que le site d'emploi qui a publié l'annonce
+      company: isBoard(companyKey(main.company)) ? sorted.find((m) => m.company && !isBoard(companyKey(m.company)))?.company ?? main.company : pick('company'),
+      location: /https?:|www\./i.test(main.location ?? '') ? sorted.find((m) => m.location && !/https?:|www\./i.test(m.location))?.location ?? main.location : pick('location'),
       contract: pick('contract'),
       salary: pick('salary'),
       worktime: pick('worktime'),

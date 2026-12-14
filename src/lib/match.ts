@@ -233,6 +233,11 @@ export function textLocation(i: FeedItem): string | undefined {
 
 /** Lieu à retenir : celui du site, sauf s'il est générique (« France », une région) et que le texte précise mieux. */
 export function locationOf(i: FeedItem): { loc?: string; fromText: boolean } {
+  // une adresse web rangée par erreur dans le lieu (annonce ajoutée depuis un lien) : on cherche le lieu dans le texte
+  if (/https?:|www\./i.test(i.location ?? '')) {
+    const t = textLocation(i)
+    return { loc: t, fromText: !!t }
+  }
   if (placeName(i.location)) return { loc: i.location, fromText: false }
   const t = textLocation(i)
   return t ? { loc: t, fromText: true } : { loc: i.location, fromText: false }
@@ -770,6 +775,8 @@ export function matchBest(i: FeedItem, p: ProfileData, alertPref: LevelPref = 'a
   const track = { id: chosen.t.id, name: chosen.t.name, forced: chosen.t.id === forced, nature: nat.filter((n) => n.hits > 0) }
   // métier sans rapport (« Médecin du travail ») : aucun profil ne s'en rapproche, ni par l'intitulé, ni par le ROME,
   // ni par les missions (une ou deux mentions au plus), ni par les compétences
+  // cuisine et restauration (chef, second de cuisine, commis…) quand aucun profil ne vise ce domaine : hors critères
+  if (!forced && !chosen.r.out && results.every((x) => x.r.title.other === 'restauration')) return { ...chosen.r, score: 0, out: 'cuisine et restauration : hors de vos métiers', track }
   if (!forced && !chosen.r.out && total <= 2 && results.every((x) => x.r.rome?.far && (x.r.skills?.matched.length ?? 0) <= 1)) {
     const r = chosen.r.rome!
     return { ...chosen.r, score: 0, out: `métier éloigné de vos profils (ROME ${r.code} : ${r.label})`, track }

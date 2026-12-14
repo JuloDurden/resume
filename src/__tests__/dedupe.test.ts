@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import type { FeedItem } from '../types'
 import { groupJobs, titleKey } from '../lib/dedupe'
 
@@ -29,4 +29,15 @@ it('site d’emploi : employeur lu dans le texte, entités décodées', () => {
     item({ id: 'b', title: 'Chef de Projet R&#xE9;seaux - Montpellier H/F', company: 'Montpellier Emplois', source: 'Site de Montpellier Emplois', fullText: 'Chef de Projet Réseaux - Montpellier H/F Epsyl · Montpellier - 34 · CDI\n Postuler' }),
   ])
   expect(g).toHaveLength(1)
+})
+
+describe('offre publiée par un site d’emploi', () => {
+  it('« Free-Work » qui cite Econocom rejoint l’annonce d’Econocom', () => {
+    const a = { id: 'a', title: 'Coordinateur Service Proximité', company: 'Econocom', location: 'https://www.econocom.com/', source: 'carrieres.econocom.com (ajout manuel)', alerts: [], url: 'u1', fullText: 'Texte long '.repeat(40) } as never
+    const b = { id: 'b', title: 'Coordinateur Service Proximité (H/F)', company: 'Free-Work', location: 'Montpellier', source: 'LinkedIn (alerte email)', alerts: [], url: 'u2', fullText: "Prenez part à l'aventure Econocom en Occitanie." } as never
+    const g = groupJobs([a, b])
+    expect(g).toHaveLength(1)
+    expect(g[0].item.company).toBe('Econocom')
+    expect(g[0].item.location).toBe('Montpellier')
+  })
 })

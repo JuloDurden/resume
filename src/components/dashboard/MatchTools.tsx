@@ -392,6 +392,9 @@ function TrackEditor({ track, cvs, cvOptions, pool, links, onChange, onRemove, o
       <Field label="Compétences en plus" hint="Ce que le CV ne dit pas (ex. management d'équipe, planning, budget).">
         <Chips values={track.skills ?? []} onChange={(skills) => onChange({ skills })} placeholder="ex. encadrement d'équipe" />
       </Field>
+      <Field label="Jamais pratiqué" hint="Une annonce qui le demande voit sa note baisser (nettement s'il est dans l'intitulé, l'expérience exigée ou répété). B2B, prospection et poste itinérant reconnaissent leurs tournures courantes (grands comptes, nouveaux clients, déplacements fréquents...).">
+        <Chips values={track.lacks ?? []} onChange={(lacks) => onChange({ lacks })} placeholder="ex. B2B, prospection, poste itinérant" />
+      </Field>
       <div className="track-parcours">
         <strong className="small">
           Expériences comptées : {fmtYears(trackYears(track.id, pool, links))}, {rome.length} savoir-faire ROME

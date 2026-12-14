@@ -350,19 +350,33 @@ function ExternalApplyModal({ item, onClose, onSave }: { item: FeedItem; onClose
 }
 
 /** Rattacher l'annonce à une candidature déjà créée (offres triées par proximité avec l'annonce). */
-function LinkPicker({ offers, item, onPick }: { offers: Offer[]; item: FeedItem; onPick: (o: Offer) => void }) {
+function LinkPicker({ offers, item, onPick, icon }: { offers: Offer[]; item: FeedItem; onPick: (o: Offer) => void; icon?: boolean }) {
   const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const close = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false)
+    document.addEventListener('pointerdown', close)
+    return () => document.removeEventListener('pointerdown', close)
+  }, [open])
   const sorted = useMemo(
     () => [...offers].sort((a, b) => Number(companyKey(b.company) === companyKey(item.company)) - Number(companyKey(a.company) === companyKey(item.company)) || titleSimilarity(item.title, b.title ?? '') - titleSimilarity(item.title, a.title ?? '')),
     [offers, item],
   )
   return (
-    <span className="link-picker">
-      <button className="btn sm ghost" onClick={() => setOpen((o) => !o)} title="Vous avez déjà postulé : rattacher cette annonce à la candidature existante">
-        <Link2 size={13} /> Déjà postulé
-      </button>
+    <span className={`link-picker${icon ? ' as-icon' : ''}`} ref={ref}>
+      {icon ? (
+        <button className={`fo-ic${open ? ' on' : ''}`} onClick={() => setOpen((o) => !o)} title="Rattacher cette annonce à une candidature existante" aria-label="Rattacher à une candidature" aria-expanded={open}>
+          <Link2 size={17} />
+        </button>
+      ) : (
+        <button className="btn sm ghost" onClick={() => setOpen((o) => !o)} title="Vous avez déjà postulé : rattacher cette annonce à la candidature existante">
+          <Link2 size={13} /> Déjà postulé
+        </button>
+      )}
       {open && (
-        <div className="menu link-menu">
+        <div className={`menu link-menu${icon ? ' up' : ''}`}>
+          {icon && <div className="link-menu-head muted small">Rattacher à la candidature…</div>}
           {sorted.slice(0, 12).map((o) => (
             <button
               key={o.id}
@@ -571,6 +585,16 @@ function MatchChips({ m, active, onFocus, textLoc, limit }: { m: MatchResult; ac
       </span>
     ),
   })
+  if (m.lacks)
+    chips.push({
+      key: 'lacks',
+      prio: m.lacks.strong.length ? 1 : 3,
+      el: (
+        <span key="lacks" className={m.lacks.strong.length ? 'no' : 'mid'} title={`Exigences que vous n'avez jamais pratiquées (réglables dans votre profil de recherche) : ${m.lacks.found.join(', ')}${m.lacks.strong.length ? `\nDemandées nettement : ${m.lacks.strong.join(', ')}` : '\nSimplement mentionnées'}\nNote × ${m.lacks.factor.toFixed(2)}`}>
+          <Ban size={12} /> {compact ? `Non pratiqué : ${m.lacks.found.join(', ')}` : `Demande ce que vous n'avez pas pratiqué : ${m.lacks.found.join(', ')}`}
+        </span>
+      ),
+    })
   const km = Number(/(\d+)\s*km/.exec(m.place.label)?.[1] ?? NaN)
   chips.push({
     key: 'place',
@@ -2144,6 +2168,7 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
                     <Send size={17} />
                   </button>
                 )}
+                {!linkedOffer[it.id]?.sure && offersList.length > 0 && <LinkPicker icon offers={offersList} item={it} onPick={(o) => linkTo(it, o)} />}
                 <button className="fo-ic" onClick={() => tailor(it)} title="CV adapté à cette annonce" aria-label="CV adapté">
                   <Wand2 size={17} />
                 </button>

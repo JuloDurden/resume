@@ -597,6 +597,8 @@ export interface MatchTrack {
   skills?: string[]
   /** secteurs d'activité visés (référentiel ROME), utilisés par la carte des entreprises */
   sectors?: string[]
+  /** exigences jamais pratiquées (B2B, prospection, poste itinérant...) : une annonce qui les demande voit sa note baisser */
+  lacks?: string[]
 }
 
 export interface ExperienceLink {

@@ -84,6 +84,8 @@ export interface ProfileData {
   contracts?: string[]
   /** prétentions salariales : minimum acceptable (brut annuel, euros) */
   salary?: { min?: number }
+  /** exigences jamais pratiquées dans ce profil (B2B, prospection...) */
+  lacks?: string[]
 }
 
 export interface TrackData {
@@ -95,6 +97,7 @@ export interface TrackData {
   expertise: string[]
   level?: LevelPref
   years: number
+  lacks?: string[]
   cv?: ResumeDoc
 }
 
@@ -353,6 +356,8 @@ export interface MatchResult {
   provisional?: boolean
   /** ajustement selon vos choix passés */
   learned?: number
+  /** exigences de l'annonce que vous n'avez jamais pratiquées */
+  lacks?: { found: string[]; strong: string[]; inLevel: string[]; factor: number }
   /** salaire de l'annonce comparé à vos prétentions */
   pay?: { tone: 'below' | 'ok'; label: string; factor: number }
   /** métier ROME probable de l'annonce et sa proximité avec vos profils */
@@ -621,7 +626,7 @@ export function matchItem(i: FeedItem, p: ProfileData, pref: LevelPref = 'any'):
     skills = { v: Math.min(1, matched.length / Math.min(total, 8)), matched, total, quotes }
   }
 
-  const level = levelOf(i, text, pref, p.years)
+  let level = levelOf(i, text, pref, p.years)
 
   // distance au domicile ; au-delà du périmètre, une offre en présentiel est hors critères
   // lieu inconnu : valeur presque neutre, pour ne pas pénaliser une annonce mal renseignée comme une annonce lointaine
@@ -656,10 +661,52 @@ export function matchItem(i: FeedItem, p: ProfileData, pref: LevelPref = 'any'):
     if (c.length && !c.some((k) => p.contracts!.includes(k))) out = `${c.join(' / ')} : type de contrat non recherché`
   }
   const pay = payOf(i, p.salary)
-  let score = out ? 0 : Math.round(100 * base * (degree?.factor ?? 1) * levelFactor * (pay?.factor ?? 1))
+  // exigences jamais pratiquées (B2B, prospection, poste itinérant) : demandées dans l'intitulé, l'expérience exigée
+  // ou plusieurs fois dans le texte, elles pèsent davantage qu'une simple mention
+  const lacks = lacksOf(i, p.lacks, level.quote)
+  // l'expérience exigée porte elle-même sur ce que vous n'avez pas pratiqué (« 8 ans en commercial itinérant B2B »)
+  if (lacks?.inLevel.length && level.v > 0.6) level = { ...level, v: 0.6, label: `${level.label}, hors de votre pratique (${lacks.inLevel.join(', ')})` }
+  const base2 = lacks?.inLevel.length ? (title.v * 35 + (skills ? skills.v : 0.45) * 25 + level.v * 20 + place.v * 20) / 100 : base
+  let score = out ? 0 : Math.round(100 * base2 * (degree?.factor ?? 1) * levelFactor * (pay?.factor ?? 1) * (lacks?.factor ?? 1))
   // sans le texte complet, ni l'expérience ni le diplôme demandés ne sont connus : la note est provisoire (affichée comme telle)
   const provisional = (i.fullText?.length ?? 0) <= 600 || !!i.facts?.summaryOnly
-  return { score, title, skills, level, place, degree, out, provisional: provisional || undefined, rome: romeRes, pay }
+  return { score, title, skills, level, place, degree, out, provisional: provisional || undefined, rome: romeRes, pay, lacks }
+}
+
+/** Exigences connues et les tournures qui les désignent dans une annonce (texte sans accents, en minuscules). */
+const LACK_PATTERNS: [RegExp, RegExp][] = [
+  [/b2b|btob|professionnel|entreprise/, /\b(b ?2 ?b|b to b|bto ?b|business to business|clientele (de )?professionnel\w*|clients? professionnels?|grands comptes|comptes cles|clientele entreprises?)\b/g],
+  [/prospect|chasse|hunt|conquete/, /\b(prospect\w*|chasse|hunter|conquete|nouveaux clients|developp\w+ (le |un |son |votre )?portefeuille|business developer|apporteur d'affaires)\b/g],
+  [/itinerant|terrain|deplacement|route/, /\b(itinerant\w*|sur la route|sur le terrain|deplacements? (frequents?|reguliers?|quotidiens?|nombreux)|tournees? (clients?|commerciales?)|secteur geographique)\b/g],
+]
+
+/** Exigences de l'annonce parmi celles que vous n'avez jamais pratiquées. */
+export function lacksOf(i: FeedItem, lacks?: string[], quote?: string): MatchResult['lacks'] {
+  if (!lacks?.length) return undefined
+  const title = strip(i.title)
+  const text = strip(`${i.title}\n${i.fullText || i.description || ''}`)
+  const q = strip(quote ?? '')
+  const found: string[] = []
+  const strong: string[] = []
+  const inLevel: string[] = []
+  for (const l of lacks) {
+    const k = strip(l).trim()
+    if (k.length < 2) continue
+    const re = LACK_PATTERNS.find(([key]) => key.test(k))?.[1] ?? new RegExp(`\\b${k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'g')
+    const n = (text.match(re) ?? []).length
+    if (!n) continue
+    found.push(l)
+    re.lastIndex = 0
+    const inTitle = re.test(title)
+    re.lastIndex = 0
+    const inQ = !!q && re.test(q)
+    re.lastIndex = 0
+    if (inQ) inLevel.push(l)
+    if (inTitle || n >= 2 || inQ) strong.push(l)
+  }
+  if (!found.length) return undefined
+  const factor = Math.max(0.6, found.reduce((f, l) => f * (strong.includes(l) ? 0.85 : 0.95), 1))
+  return { found, strong, inLevel, factor }
 }
 
 const NO_REMOTE = /(pas de|sans|aucun)\s+t[ée]l[ée]travail|t[ée]l[ée]travail\s*:\s*(non|aucun|0|pas)|100\s*%\s*(sur site|pr[ée]sentiel)|full on.?site/i
@@ -704,6 +751,7 @@ export function resolveProfile(saved: MatchProfile | undefined, docs: ResumeDoc[
           expertise: t.skills ?? [],
           level: t.level,
           years: trackYears(t.id, pool, saved.experiences),
+          lacks: t.lacks ?? [],
           cv: tcv,
         }
       })
@@ -763,7 +811,7 @@ export function matchBest(i: FeedItem, p: ProfileData, alertPref: LevelPref = 'a
   if (!p.tracks?.length) return matchItem(i, p, alertPref)
   const nat = natureOf(i)
   const results = p.tracks.map((t) => {
-    const r = matchItem(i, { ...p, targets: t.targets, skills: t.skills, romeSkills: t.romeSkills, years: t.years, expertise: t.expertise, romeClose: p.rome?.tracks[t.id] }, t.level ?? alertPref)
+    const r = matchItem(i, { ...p, targets: t.targets, skills: t.skills, romeSkills: t.romeSkills, years: t.years, expertise: t.expertise, lacks: t.lacks, romeClose: p.rome?.tracks[t.id] }, t.level ?? alertPref)
     const kinds = trackNatures(t)
     const mine = nat.filter((n) => kinds.includes(n.id)).reduce((a, n) => a + n.hits, 0)
     return { t, r, kinds, mine }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FeedItem } from '../types'
-import { contractsOf, experienceOf, levelScore, matchBest, matchItem, payOf, pickCommune, placeName, applyLearning } from '../lib/match'
+import { contractsOf, experienceOf, levelScore, matchBest, matchItem, payOf, pickCommune, placeName, applyLearning, lacksOf } from '../lib/match'
 import { trackYears } from '../lib/tracks'
 import type { RomeIndex } from '../lib/rome'
 import type { RomeNear } from '../lib/romeNear'
@@ -354,5 +354,20 @@ describe('transmission du métier exercé', () => {
     expect(m.title.v).toBe(0.9)
     const n = matchItem(item({ title: 'Vendeur Fruits et Légumes' }), pp)
     expect(n.title.v).toBeLessThan(0.9)
+  })
+})
+
+describe('exigences jamais pratiquées', () => {
+  const pp = { ...p, targets: ['Responsable commercial'], lacks: ['B2B', 'Prospection', 'Poste itinérant'] }
+  const txt = 'Vous développez le portefeuille par la prospection de nouveaux clients. Expérience confirmée dans une fonction commerciale itinérante en B2B, idéalement de 8 années minimum. '.repeat(6)
+  it('baisse la note et le niveau quand l’expérience exigée porte sur ce qui n’a pas été pratiqué', () => {
+    const m = matchItem(item({ title: 'Responsable commercial', fullText: txt }), pp)
+    const ref = matchItem(item({ title: 'Responsable commercial', fullText: txt }), { ...pp, lacks: [] })
+    expect(m.lacks?.found).toEqual(['B2B', 'Prospection', 'Poste itinérant'])
+    expect(m.lacks?.inLevel.length).toBeGreaterThan(0)
+    expect(m.score).toBeLessThan(ref.score * 0.7)
+  })
+  it('reconnaît « B 2B » et « BtoB »', () => {
+    expect(lacksOf(item({ title: 'Commercial BtoB' }), ['B2B'])?.strong).toEqual(['B2B'])
   })
 })

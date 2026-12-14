@@ -160,24 +160,26 @@ export function GradeSeal({ score, provisional, size = 42, claude, className = '
                 <path d={EDGE} />
               </clipPath>
               <pattern id={`gp${id}`} width="29" height="50.115" patternUnits="userSpaceOnUse" patternTransform="scale(0.55)">
-                <path d={A_HIVE} fill="none" className="gs-hive" strokeWidth="1" strokeLinecap="square" />
+                <path d={A_HIVE} fill="none" className="gs-hive" strokeWidth="1.2" strokeLinecap="square" />
               </pattern>
               <pattern id={`gw${id}`} width="29" height="50.115" patternUnits="userSpaceOnUse" patternTransform="scale(0.55)">
-                <path d={A_HIVE} fill="none" stroke="#fff" strokeWidth="1" strokeLinecap="square" />
+                <path d={A_HIVE} fill="none" stroke="#fff" strokeWidth="1.5" strokeLinecap="square" />
               </pattern>
               <mask id={`gm${id}`} maskUnits="userSpaceOnUse" x="-20" y="-20" width="140" height="140">
                 <rect x="-20" y="-20" width="140" height="140" fill={`url(#gw${id})`} />
               </mask>
-              <linearGradient id={`gh${id}`} x1="0" y1="0" x2="1" y2="0.4">
-                <stop offset="0" stopColor="#ff7ad9" />
-                <stop offset="0.35" stopColor="#7af7ff" />
-                <stop offset="0.55" stopColor="#ffffff" />
-                <stop offset="0.75" stopColor="#ff7ad9" />
-                <stop offset="1" stopColor="#7af7ff" />
-                <animateTransform attributeName="gradientTransform" type="translate" values="-.6 0;.6 0;-.6 0" dur="3s" repeatCount="indefinite" />
+              {/* holographique façon Balatro : bandes irisées rose, rouge, violet et cyan qui défilent en diagonale, sur une trame fine */}
+              <linearGradient id={`gh${id}`} x1="0" y1="0" x2="0.38" y2="0.22" spreadMethod="repeat">
+                <stop offset="0" stopColor="#ff4fa3" />
+                <stop offset="0.22" stopColor="#ff2d55" />
+                <stop offset="0.45" stopColor="#c77dff" />
+                <stop offset="0.7" stopColor="#7af7ff" />
+                <stop offset="0.85" stopColor="#ffffff" />
+                <stop offset="1" stopColor="#ff4fa3" />
+                <animateTransform attributeName="gradientTransform" type="translate" values="0 0;1 0" dur="2.2s" repeatCount="indefinite" />
               </linearGradient>
-              <pattern id={`gl${id}`} width="4" height="4" patternUnits="userSpaceOnUse">
-                <rect width="4" height="2" fill="#fff" opacity="0.35" />
+              <pattern id={`gl${id}`} width="3" height="3" patternUnits="userSpaceOnUse">
+                <path d="M0 0.5H3M0.5 0V3" stroke="#fff" strokeWidth="0.6" opacity="0.4" />
               </pattern>
             </defs>
             <g clipPath={`url(#gc${id})`}>

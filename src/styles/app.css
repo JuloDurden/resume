@@ -9032,8 +9032,8 @@ svg.filled { animation: star-pop var(--bounce-ms) var(--bounce); }
 :root[data-theme='dark'] .gs-hive { stroke: #c77dff; }
 .g-A .gs-mot { opacity: 0.18; }
 .gseal.tilt.g-A .gs-mot { opacity: 0.95; }
-.gseal.tilt .gs-sheen.a { opacity: 0.75; }
+.gseal.tilt .gs-sheen.a { opacity: 0.9; }
 .gseal.tilt .gs-pg.a { animation: gs-holo 2.6s ease-in-out infinite alternate; }
 .gseal.tilt.g-A .gs-l { text-shadow: 0 0 6px rgba(30, 0, 60, 0.6), 0 1px 0 rgba(0, 0, 0, 0.45); }
 :root:not([data-theme='dark']) .gseal.tilt.g-A .gs-l { text-shadow: 0 0 6px rgba(255, 255, 255, 0.95), 0 1px 0 rgba(0, 0, 0, 0.2); }
-@keyframes gs-holo { 0% { filter: hue-rotate(-22deg) saturate(1.3); } 100% { filter: hue-rotate(22deg) saturate(1.5) brightness(1.15); } }
+@keyframes gs-holo { 0% { filter: hue-rotate(-35deg) saturate(1.4); } 100% { filter: hue-rotate(35deg) saturate(1.7) brightness(1.2); } }

@@ -34,8 +34,6 @@ const SHAPES: Record<string, string> = {
   C: 'M50 1L96 26V74L50 99L4 74V26Z',
   D: 'M50 1A49 49 0 1 1 49.9 1Z',
 }
-// second soleil, décalé d'une demi-branche, derrière le S
-const SUN2 = sun(16, 38, 49, 180 / 32)
 /** largeur relative au sceau B, et taille de la lettre relative à la largeur : plus le rang est haut, plus tout grandit */
 const DIM: Record<string, [number, number]> = { S: [1.12, 1.07], A: [1.06, 0.72], B: [1, 0.56], C: [0.96, 0.5], D: [0.92, 0.46] }
 
@@ -79,21 +77,15 @@ export function GradeSeal({ score, provisional, size = 50, claude, className = '
   }, [])
   const W = Math.round(size * w)
   return (
-    <span ref={ref} key={g} className={`gseal g-${g}${provisional ? ' prov' : ''} ${className}`} style={{ width: W, height: Math.round(W * 1.1), ['--fs' as string]: `${Math.round(W * fs)}px`, ['--cp' as string]: `url(#gs${id})`, ['--cp2' as string]: `url(#gt${id})` }} title={tip} aria-label={`Rang ${g}${provisional ? ' provisoire' : ''}`}>
+    <span ref={ref} key={g} className={`gseal g-${g}${provisional ? ' prov' : ''} ${className}`} style={{ width: W, height: Math.round(W * 1.1), ['--fs' as string]: `${Math.round(W * fs)}px`, ['--cp' as string]: `url(#gs${id})` }} title={tip} aria-label={`Rang ${g}${provisional ? ' provisoire' : ''}`}>
       <svg width="0" height="0" aria-hidden="true" style={{ position: 'absolute' }}>
         <defs>
           <clipPath id={`gs${id}`} clipPathUnits="objectBoundingBox">
             <path transform="scale(0.01)" d={SHAPES[g]} />
           </clipPath>
-          {g === 'S' && (
-            <clipPath id={`gt${id}`} clipPathUnits="objectBoundingBox">
-              <path transform="scale(0.01)" d={SUN2} />
-            </clipPath>
-          )}
         </defs>
       </svg>
       <span className="gs-halo" />
-      {g === 'S' && <span className="gs-sun2" />}
       <span className="gs-in">
         <span className="gs-ed" />
         <span className="gs-bs" />

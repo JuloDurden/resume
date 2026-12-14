@@ -60,6 +60,44 @@ const S_RAYS = Array.from({ length: 36 }, (_, k) => {
 /* ---------- A : motif « ruche » (hexagones imbriqués, motif SVG fourni), effet holographique sur ses tracés ---------- */
 const A_HIVE = 'M14.5 6.628 8.886 3.372v-6.515L14.502-6.4l5.612 3.257-.001 6.514zm0 50.06-5.613-3.256v-6.515l5.614-3.258 5.612 3.257-.001 6.515zm14.497-25.117-5.612-3.257v-6.515L29 18.541l5.612 3.257-.001 6.515zm-29 0-5.612-3.257v-6.515L0 18.541l5.612 3.257v6.515zM14.5 11.82 4.36 5.967l.002-11.706 10.14-5.855L24.638-5.74l-.001 11.707zm0 50.06L4.36 56.028l.002-11.706 10.14-5.855 10.137 5.852-.001 11.707zm14.498-25.118-10.14-5.852.002-11.707L29 13.349l10.137 5.853-.001 11.706zm-29 0-10.139-5.852.002-11.707L0 13.349l10.138 5.853-.002 11.706zm14.501-19.905L0 8.488.002-8.257l14.5-8.374L29-8.26l-.002 16.745zm0 50.06L0 58.548l.002-16.745 14.5-8.373L29 41.8l-.002 16.744zM28.996 41.8l-14.498-8.37.002-16.744L29 8.312l14.498 8.37-.002 16.745zm-29 0-14.498-8.37.002-16.744L0 8.312l14.498 8.37-.002 16.745z'
 
+/* ---------- B, C, D : motifs (écailles de dragon, ellipses, pentagones), en dégradé de la couleur du rang ----------
+   chaque motif existe en couleur (filigrane) et en blanc (masque qui limite l'effet à ses tracés) */
+const lerp = (a: string, b: string, t: number) => {
+  const p = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))
+  const A = p(a)
+  const B = p(b)
+  return `#${A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join('')}`
+}
+const PENT = 'M0.74-509.63l485.39 352.65l-185.4 570.61h-599.97l-185.4-570.61L0.74-509.63 M0.74-510.87l-486.56 353.51l185.85 571.99h601.42L487.3-157.36L0.74-510.87L0.74-510.87z'
+const MOTIF: Record<'B' | 'C' | 'D', (white: boolean) => string> = {
+  // écailles de dragon : rangées de cercles qui se chevauchent, du bleu nuit au bleu clair
+  B: (w) => {
+    let s = ''
+    for (let k = 0; k <= 14; k++) {
+      const y = -8 + k * 9
+      const col = lerp('#00224d', '#5fb0ff', k / 14)
+      for (const x of k % 2 ? [-4, 14, 32, 50, 68, 86, 104] : [5, 23, 41, 59, 77, 95]) s += `<circle cx="${x}" cy="${y}" r="9" fill="${w ? '#000' : col}" stroke="${w ? '#fff' : lerp(col, '#cfe6ff', 0.45)}" stroke-width="${w ? 1.6 : 0.9}"/>`
+    }
+    return s
+  },
+  // ellipses imbriquées qui pivotent en s'agrandissant, en dégradé de vert
+  C: (w) => {
+    let s = '<g transform="translate(50 50) rotate(20)">'
+    for (let k = 0; k < 23; k++) {
+      const sc = 0.4 + k * 0.1
+      s += `<ellipse rx="${(30 * sc).toFixed(2)}" ry="${(22.5 * sc).toFixed(2)}" fill="none" stroke="${w ? '#fff' : lerp('#063300', '#3be01f', k / 22)}" stroke-width="${w ? 2.2 : 1.5}" transform="rotate(${-60 + k * 10})"/>`
+    }
+    return `${s}</g>`
+  },
+  // pentagones imbriqués et pivotés, en dégradé de gris
+  D: (w) => {
+    let s = '<g transform="translate(50 50) rotate(-88)">'
+    for (let k = 0; k < 16; k++) s += `<path d="${PENT}" fill="none" stroke="${w ? '#fff' : lerp('#2c2c2c', '#cfcfcf', k / 15)}" stroke-opacity="${w ? 1 : 0.55}" stroke-width="${w ? 60 : 200}" transform="rotate(${10 + k * 10}) scale(${((1.1 + k * 0.1) * 0.05).toFixed(3)})"/>`
+    return `${s}</g>`
+  },
+}
+const MOTIF_SVG = { B: [MOTIF.B(false), MOTIF.B(true)], C: [MOTIF.C(false), MOTIF.C(true)], D: [MOTIF.D(false), MOTIF.D(true)] }
+
 /** taille de la lettre selon le rang, relative à la pastille : plus le rang est haut, plus elle est grande */
 const LETTER: Record<string, number> = { S: 0.64, A: 0.56, B: 0.5, C: 0.45, D: 0.41 }
 
@@ -193,6 +231,41 @@ export function GradeSeal({ score, provisional, size = 42, claude, className = '
                   <rect x="-20" y="-20" width="140" height="140" fill={`url(#gh${id})`} />
                   <rect x="-20" y="-20" width="140" height="140" fill={`url(#gl${id})`} />
                 </g>
+              </g>
+            </g>
+          </>
+        )}
+        {(g === 'B' || g === 'C' || g === 'D') && (
+          <>
+            <defs>
+              <clipPath id={`gc${id}`}>
+                <path d={EDGE} />
+              </clipPath>
+              <mask id={`gm${id}`} maskUnits="userSpaceOnUse" x="-20" y="-20" width="140" height="140">
+                <rect x="-20" y="-20" width="140" height="140" fill="#000" />
+                <g dangerouslySetInnerHTML={{ __html: MOTIF_SVG[g][1] }} />
+              </mask>
+              {/* foil façon Balatro : éclat bleu argenté qui balaie les tracés en diagonale */}
+              <linearGradient id={`gf${id}`} x1="0" y1="0" x2="0.55" y2="0.55" spreadMethod="repeat">
+                <stop offset="0" stopColor="#1c5fb0" stopOpacity="0" />
+                <stop offset="0.32" stopColor="#9fd0ff" />
+                <stop offset="0.42" stopColor="#ffffff" />
+                <stop offset="0.5" stopColor="#d8ecff" />
+                <stop offset="0.62" stopColor="#4d9bff" stopOpacity="0.6" />
+                <stop offset="1" stopColor="#1c5fb0" stopOpacity="0" />
+                <animateTransform attributeName="gradientTransform" type="translate" values="0 0;1 1" dur="2.6s" repeatCount="indefinite" />
+              </linearGradient>
+            </defs>
+            <g clipPath={`url(#gc${id})`}>
+              <g className="gs-mv">
+                <g className="gs-mot">
+                  <g className={`gs-pg ${g.toLowerCase()}`} dangerouslySetInnerHTML={{ __html: MOTIF_SVG[g][0] }} />
+                </g>
+                {g === 'B' && (
+                  <g className="gs-sheen b" mask={`url(#gm${id})`}>
+                    <rect x="-20" y="-20" width="140" height="140" fill={`url(#gf${id})`} />
+                  </g>
+                )}
               </g>
             </g>
           </>

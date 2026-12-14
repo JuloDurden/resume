@@ -749,6 +749,7 @@ export function OffersView() {
     }
   })
   const [details, setDetails] = useState<string | null>(null)
+  const [relanceFor, setRelanceFor] = useState<string | null>(null)
   // candidature ouverte depuis une autre vue (carte des entreprises)
   useEffect(() => {
     const take = () => {
@@ -975,8 +976,29 @@ export function OffersView() {
             setOpenId(folder.id)
             setDetails(folder.id)
           }}
+          actions={(() => {
+            const o = offersMap[folder.id]
+            const fu = followUpLabel(o)
+            return (
+              <span className="fo-icons">
+                {/* relance due : préparer le mail (ou noter un appel, un message LinkedIn), modèle et adresse compris */}
+                {fu?.due && (
+                  <button className="fo-chip relance" onClick={() => setRelanceFor(o.id)} title={fu.title}>
+                    <BellRing size={15} /> {fu.label === 'Seconde relance' ? 'Préparer la seconde relance' : 'Préparer la relance'}
+                  </button>
+                )}
+                <button className="fo-chip" onClick={() => {
+                  setOpenId(folder.id)
+                  setDetails(folder.id)
+                }}>
+                  Fiche détaillée
+                </button>
+              </span>
+            )
+          })()}
         />
       )}
+      {relanceFor && offersMap[relanceFor] && <FollowUpModal offer={offersMap[relanceFor]} onClose={() => setRelanceFor(null)} />}
       {details && offersMap[details] && (
         <Modal open wide bare onClose={() => setDetails(null)} title="Fiche de la candidature">
           <div className="offer-list details-in-modal">{row(offersMap[details], false, true)}</div>

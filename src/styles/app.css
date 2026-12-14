@@ -9084,3 +9084,9 @@ svg.filled { animation: star-pop var(--bounce-ms) var(--bounce); }
 .sk-src.open .sk-src-fold { grid-template-rows: 1fr; }
 .sk-src.open .rd-chips { padding-top: 8px; }
 .skills-page .sk-pending .sk-card * { min-width: 0; overflow-wrap: anywhere; white-space: normal; }
+/* dossier de candidature ouvert : relance due, mise en avant (couleur de « À relancer ») */
+.fo-icons .fo-chip { margin-right: 0; }
+.fo-chip.relance { display: inline-flex; align-items: center; gap: 7px; background: #f59e0b; color: #1f1300; font-weight: 600; box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.55); animation: fo-relance 2.2s ease-out infinite; }
+.fo-chip.relance:hover { background: #fbbf24; }
+@keyframes fo-relance { 0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.55); } 70%, 100% { box-shadow: 0 0 0 10px rgba(245, 158, 11, 0); } }
+@media (prefers-reduced-motion: reduce) { .fo-chip.relance { animation: none; } }

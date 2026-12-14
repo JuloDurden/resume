@@ -344,7 +344,7 @@ const km = (a: { lat: number; lon: number }, b: { lat: number; lon: number }) =>
 
 export interface MatchResult {
   score: number
-  title: { v: number; target?: string; other?: string }
+  title: { v: number; target?: string; other?: string; /** ajout manuel : l'intitulé ne compte pas (vous avez choisi l'annonce) */ ignored?: boolean }
   skills: { v: number; matched: string[]; total: number; /** phrase de l'annonce où chaque savoir-faire ROME a été retrouvé */ quotes?: Record<string, string> } | null
   level: { v: number; label: string; kind: 'junior' | 'neutral' | 'mid' | 'senior'; quote?: string; pref: LevelPref }
   place: { v: number; label: string }
@@ -505,14 +505,16 @@ function degreeOf(text: string, mine: number, years = 0): MatchResult['degree'] 
     // « licence » : aussi une licence logicielle ; diplôme seulement dans un contexte de formation
     if (m[3] === 'licence' && !/diplom|formation|niveau|titulaire|bac|universit/.test(ctx)) continue
     if (!/exig|requis|obligatoire|minimum|imperati|indispensable|formation|diplom|titulaire|niveau|issu|cursus|vous avez|vous etes|profil|de type|souhait|il (te|vous) faudra|pour candidater|selon (ta|votre) situation|avec \d+ ans|degree|required|requirement|qualification|education|background|graduate|diploma|you hold|you have|must|preferred/.test(ctx)) continue
-    if (/selon (ta|votre) situation|au choix|avec ou sans|soit (un|une|bac)/.test(ctx)) choice = true
+    // « Bac+5 souhaité ou bac+2/3 validé avec expérience » : deux voies d'accès, la plus accessible compte
+    if (/selon (ta|votre) situation|au choix|avec ou sans|soit (un|une|bac)|\bou (un |une |d'un |le )?(bac|master|licence|diplome|titre)/.test(ctx)) choice = true
     found.push({ n, quote: m[0], strict: /exig|requis|obligatoire|imperati|indispensable|minimum|required|mandatory|must/.test(ctx) && !/ou equivalent|ou experience|equivalence|or equivalent|or related|equivalent experience|preferred/.test(ctx) })
   }
   if (found.length) {
     const pick = found.reduce((a, b) => (choice ? (b.n < a.n ? b : a) : b.n > a.n ? b : a))
     req = pick.n
     quote = pick.quote
-    strict = pick.strict && !choice
+    // un choix entre diplômes de même niveau (« école d'ingénieur ou master ») reste une exigence
+    strict = pick.strict && !(choice && found.some((f) => f.n !== pick.n))
   }
   // un niveau au-dessus est toléré ; dix ans d'expérience dans le métier en valent un de plus (Bac+2 et 18 ans de management : Bac+4 recevable)
   const ok = mine + 1 + (years >= 10 ? 1 : 0)
@@ -651,7 +653,10 @@ export function matchItem(i: FeedItem, p: ProfileData, pref: LevelPref = 'any'):
   const degree = degreeOf(body, p.degree, p.years)
 
   // sans texte complet, les compétences comptent pour une valeur moyenne : une annonce peu détaillée n'est pas avantagée
-  const base = (title.v * 35 + (skills ? skills.v : 0.45) * 25 + level.v * 20 + place.v * 20) / 100
+  // une annonce ajoutée à la main a été choisie : un intitulé éloigné n'est pas une raison de la noter bas
+  if (i.id.startsWith('manual-') && title.v < 0.75 && !out) title = { ...title, ignored: true }
+  const wT = title.ignored ? 0 : 35
+  const base = (title.v * wT + (skills ? skills.v : 0.45) * 25 + level.v * 20 + place.v * 20) / (wT + 65)
   // niveau incompatible avec celui visé (5 ans demandés pour une recherche junior, poste junior pour une recherche
   // confirmée) : la note baisse nettement, comme pour un diplôme exigé trop élevé
   const levelFactor = level.v <= 0.15 ? 0.6 : level.v <= 0.35 ? 0.8 : 1
@@ -666,7 +671,7 @@ export function matchItem(i: FeedItem, p: ProfileData, pref: LevelPref = 'any'):
   const lacks = lacksOf(i, p.lacks, level.quote)
   // l'expérience exigée porte elle-même sur ce que vous n'avez pas pratiqué (« 8 ans en commercial itinérant B2B »)
   if (lacks?.inLevel.length && level.v > 0.6) level = { ...level, v: 0.6, label: `${level.label}, hors de votre pratique (${lacks.inLevel.join(', ')})` }
-  const base2 = lacks?.inLevel.length ? (title.v * 35 + (skills ? skills.v : 0.45) * 25 + level.v * 20 + place.v * 20) / 100 : base
+  const base2 = lacks?.inLevel.length ? (title.v * wT + (skills ? skills.v : 0.45) * 25 + level.v * 20 + place.v * 20) / (wT + 65) : base
   let score = out ? 0 : Math.round(100 * base2 * (degree?.factor ?? 1) * levelFactor * (pay?.factor ?? 1) * (lacks?.factor ?? 1))
   // sans le texte complet, ni l'expérience ni le diplôme demandés ne sont connus : la note est provisoire (affichée comme telle)
   const provisional = (i.fullText?.length ?? 0) <= 600 || !!i.facts?.summaryOnly
@@ -867,7 +872,7 @@ export function applyLearning(r: MatchResult, i: FeedItem, learned: Learned): Ma
   let adj = Math.round(12 * (sum / n))
   // un intitulé qui correspond déjà à votre métier n'est pas pénalisé par des mots génériques
   // (« formateur », « expert ») écartés ailleurs dans d'autres domaines
-  if (adj < 0 && (r.title?.v ?? 0) >= 0.8) adj = 0
+  if (adj < 0 && ((r.title?.v ?? 0) >= 0.8 || r.title?.ignored)) adj = 0
   if (!adj) return r
   return { ...r, score: Math.max(0, Math.min(100, r.score + adj)), learned: adj }
 }

@@ -545,8 +545,18 @@ function MatchChips({ m, active, onFocus, textLoc, limit }: { m: MatchResult; ac
         </span>
       ),
     })
-  const tCls = m.title.v >= 0.75 ? 'ok' : m.title.v >= 0.4 ? 'mid' : 'no'
-  chips.push({
+  const tCls = m.title.ignored ? 'mid' : m.title.v >= 0.75 ? 'ok' : m.title.v >= 0.4 ? 'mid' : 'no'
+  if (m.title.ignored)
+    chips.push({
+      key: 'title',
+      prio: 4,
+      el: (
+        <span key="title" className={tCls} title={`Annonce ajoutée à la main : son intitulé (${pct(m.title.v)} de correspondance) n'entre pas dans la note`}>
+          <Target size={12} /> {compact ? 'Intitulé non noté' : 'Intitulé non noté (ajout manuel)'}
+        </span>
+      ),
+    })
+  else chips.push({
     key: 'title',
     prio: m.title.other || m.title.v < 0.4 ? 1 : m.title.v >= 0.75 ? 2 : 3,
     el: (

@@ -371,3 +371,17 @@ describe('exigences jamais pratiquées', () => {
     expect(lacksOf(item({ title: 'Commercial BtoB' }), ['B2B'])?.strong).toEqual(['B2B'])
   })
 })
+
+describe('Crédit Agricole : deux voies d’accès et ajout manuel', () => {
+  const txt = 'PROFIL RECHERCHÉ : Bac+5 souhaité ou bac+2/3 validé avec expérience commerciale réussie. Vous avez le sens du service client. '.repeat(8)
+  it('« Bac+5 souhaité ou bac+2/3 » ne demande pas un Bac+5', () => {
+    const m = matchItem(item({ title: 'Conseiller clientèle', fullText: txt }), { ...p, degree: 2 })
+    expect(m.degree).toBeUndefined()
+  })
+  it('un ajout manuel ne compte pas l’intitulé éloigné', () => {
+    const a = matchItem(item({ id: 'manual-x', title: 'Conseiller clientèle banque', fullText: txt }), p)
+    const b = matchItem(item({ id: 'feed-x', title: 'Conseiller clientèle banque', fullText: txt }), p)
+    expect(a.title.ignored).toBe(true)
+    expect(a.score).toBeGreaterThan(b.score)
+  })
+})

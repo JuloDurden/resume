@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { strip } from '../../lib/ats'
 import { loadRomeIndex } from '../../lib/rome'
 import { buildRomeNear, type RomeNear } from '../../lib/romeNear'
-import { CalendarCheck2, CalendarX2, ClipboardPaste, Inbox, Folder, List, Square, SquareCheck, SquareMinus, Rows3, ListFilter, Link2, Plus, Pin, ShieldBan, Flag, Wand2, BellRing, BookOpen, CalendarClock, Ban, Trash2, X, Target, Sparkles, Check, AlertTriangle, ArrowDownWideNarrow, Briefcase, ChevronDown, ChevronUp, Clock, Euro, ExternalLink, Eye, EyeOff, MapPin, MoreVertical, Send, RefreshCw, Search, Settings2, Star } from 'lucide-react'
+import { Pencil, Bookmark, CalendarCheck2, CalendarX2, ClipboardPaste, Inbox, Folder, List, Square, SquareCheck, SquareMinus, Rows3, ListFilter, Link2, Plus, Pin, ShieldBan, Flag, Wand2, BellRing, BookOpen, CalendarClock, Ban, Trash2, X, Target, Sparkles, Check, AlertTriangle, ArrowDownWideNarrow, Briefcase, ChevronDown, ChevronUp, Clock, Euro, ExternalLink, Eye, EyeOff, MapPin, MoreVertical, Send, RefreshCw, Search, Settings2, Star } from 'lucide-react'
 import type { FeedItem, JobReview, JobStatus, MarkState, Offer, ResumeDoc } from '../../types'
 import { useNavigate } from 'react-router-dom'
 import { uid } from '../../lib/ids'
@@ -149,6 +149,54 @@ function Morph({ className, children }: { className: string; children: ReactNode
       <div ref={inner} className="morph-in">
         {children}
       </div>
+    </div>
+  )
+}
+
+/** Favori, masquer, expirée : un seul bouton qui se déplie sur les trois choix ; un choix l'applique et le replie. */
+function MarkPicker({ mark, expired, onFav, onHide, onExpire }: { mark: string; expired: boolean; onFav: () => void; onHide: () => void; onExpire: () => void }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const out = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false)
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    document.addEventListener('pointerdown', out)
+    document.addEventListener('keydown', esc)
+    return () => {
+      document.removeEventListener('pointerdown', out)
+      document.removeEventListener('keydown', esc)
+    }
+  }, [open])
+  const fav = mark === 'fav'
+  const hidden = mark === 'hidden'
+  const act = (f: () => void) => () => {
+    f()
+    setOpen(false)
+  }
+  // l'icône repliée signale l'état en cours (favori, masquée ou expirée)
+  const state = fav ? 'favori' : hidden ? 'masquée' : expired ? 'expirée' : ''
+  return (
+    <div ref={ref} className="pick-wrap">
+      <Morph className={`fo-pick${open ? ' open' : ''}`}>
+        {open ? (
+          <>
+            <button className={`fo-ic${fav ? ' on' : ''}`} onClick={act(onFav)} title={fav ? 'Retirer des favoris' : 'Mettre en favori'} aria-label="Favori" aria-pressed={fav}>
+              <Star size={17} fill={fav ? 'currentColor' : 'none'} />
+            </button>
+            <button className={`fo-ic${hidden ? ' on' : ''}`} onClick={act(onHide)} title={hidden ? 'Restaurer' : 'Masquer'} aria-label={hidden ? 'Restaurer' : 'Masquer'}>
+              {hidden ? <Eye size={17} /> : <EyeOff size={17} />}
+            </button>
+            <button className={`fo-ic${expired ? ' on' : ''}`} onClick={act(onExpire)} title={expired ? 'Toujours en ligne : la remettre dans les annonces à trier' : "Signaler l'annonce comme expirée (elle n'accepte plus les candidatures)"} aria-label={expired ? 'Toujours en ligne' : 'Signaler expirée'}>
+              {expired ? <CalendarCheck2 size={17} /> : <CalendarX2 size={17} />}
+            </button>
+          </>
+        ) : (
+          <button className={`fo-ic${state ? ' on' : ''}`} onClick={() => setOpen(true)} title={`Classer l'annonce : favori, masquer, expirée${state ? ` (actuellement ${state})` : ''}`} aria-label="Classer l'annonce" aria-expanded={false}>
+            <Bookmark size={17} fill={fav ? 'currentColor' : 'none'} />
+          </button>
+        )}
+      </Morph>
     </div>
   )
 }
@@ -2180,25 +2228,27 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
                 <button className="fo-ic" onClick={() => tailor(it)} title="CV adapté à cette annonce" aria-label="CV adapté">
                   <Wand2 size={17} />
                 </button>
-                <button className={`fo-ic${m === 'fav' ? ' on' : ''}`} onClick={() => markGroup([it.id], m === 'fav' ? 'none' : 'fav')} title={m === 'fav' ? 'Retirer des favoris' : 'Mettre en favori'} aria-label="Favori" aria-pressed={m === 'fav'}>
-                  <Star size={17} fill={m === 'fav' ? 'currentColor' : 'none'} />
-                </button>
-                <button className="fo-ic" onClick={() => markGroup([it.id], m === 'hidden' ? 'none' : 'hidden')} title={m === 'hidden' ? 'Restaurer' : 'Masquer'} aria-label={m === 'hidden' ? 'Restaurer' : 'Masquer'}>
-                  {m === 'hidden' ? <Eye size={17} /> : <EyeOff size={17} />}
-                </button>
-                {expiry(it.id) ? (
-                  <button className="fo-ic" onClick={() => markGroup([it.id], 'alive')} title="Toujours en ligne : la remettre dans les annonces à trier" aria-label="Toujours en ligne">
-                    <CalendarCheck2 size={17} />
-                  </button>
-                ) : (
-                  <button className="fo-ic" onClick={() => { markGroup([it.id], 'expired'); setJobFolder(null); toast.ok('Annonce rangée dans les expirées') }} title="Signaler l'annonce comme expirée (elle n'accepte plus les candidatures)" aria-label="Signaler expirée">
-                    <CalendarX2 size={17} />
-                  </button>
-                )}
+                <MarkPicker
+                  mark={m}
+                  expired={!!expiry(it.id)}
+                  onFav={() => markGroup([it.id], m === 'fav' ? 'none' : 'fav')}
+                  onHide={() => markGroup([it.id], m === 'hidden' ? 'none' : 'hidden')}
+                  onExpire={() => {
+                    if (expiry(it.id)) markGroup([it.id], 'alive')
+                    else {
+                      markGroup([it.id], 'expired')
+                      setJobFolder(null)
+                      toast.ok('Annonce rangée dans les expirées')
+                    }
+                  }}
+                />
               </span>
             }
             actionsEnd={
               <>
+                <button className="fo-ic" onClick={() => setJobDetail(it.id)} title="Modifier l'annonce (intitulé, entreprise, lieu, texte...)" aria-label="Modifier l'annonce">
+                  <Pencil size={17} />
+                </button>
                 <button className="fo-ic" onClick={() => setPasteFor(it.id)} title="Coller le texte de l'annonce (quand le site ne le fournit pas en entier) : la note est recalculée" aria-label="Coller le texte de l'annonce">
                   <ClipboardPaste size={17} />
                 </button>

@@ -844,6 +844,17 @@ function SkillsTab({ sk, pending }: { sk: RomeSkills; pending: SkillSuggestion[]
     })
     setLast(null)
   }
+  // un seul lieu pour les compétences : celles ajoutées autrefois aux profils de recherche rejoignent « Mon profil »
+  useEffect(() => {
+    if (!profile?.tracks?.some((t) => t.skills?.length)) return
+    update((p) => {
+      const cur = sp(p)
+      const extra = (p.tracks ?? []).flatMap((t) => t.skills ?? [])
+      const seen = new Set(cur.have.map((x) => x.toLowerCase()))
+      const add = extra.filter((x) => !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase()))
+      return { ...p, skillProfile: { ...cur, have: [...cur.have, ...add] }, tracks: (p.tracks ?? []).map((t) => ({ ...t, skills: [] })) }
+    })
+  }, [profile])
   const remove = (l: string) => update((p) => ({ ...p, skillProfile: { ...sp(p), have: sp(p).have.filter((x) => x !== l) } }))
   const add = (l: string) => {
     update((p) => ({ ...p, skillProfile: { ...sp(p), have: [...sp(p).have.filter((x) => x !== l), l] } }))
@@ -872,6 +883,62 @@ function SkillsTab({ sk, pending }: { sk: RomeSkills; pending: SkillSuggestion[]
 
   return (
     <div className="skills-page">
+      <section className="sk-profile">
+        <div className="sk-head">
+          <h3>Mon profil</h3>
+          <span className="muted small grow">{have.length} compétences</span>
+          <button className="link small" onClick={() => setOpen(Object.fromEntries(THEMES.map((t) => [t, true])))}>
+            Tout déplier
+          </button>
+          <span className="muted">·</span>
+          <button
+            className="link small"
+            onClick={() => {
+              setOpen(Object.fromEntries(THEMES.map((t) => [t, false])))
+              setFresh(null)
+            }}
+          >
+            Tout replier
+          </button>
+        </div>
+        <div className="sk-add">
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ajouter une compétence (ex. planning, budget, stocks)" aria-label="Ajouter une compétence" />
+          {hits.length > 0 && (
+            <div className="rd-hits">
+              {hits.map((h) => (
+                <button key={h} onClick={() => add(h)}>
+                  {h}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="sk-groups">
+          {THEMES.filter((t) => by.has(t)).map((t) => (
+            <div key={t} className="sk-group">
+              <button className="sk-ghead" onClick={() => setOpen((o) => ({ ...o, [t]: !isOpen(t) }))}>
+                <ChevronRight size={15} className={isOpen(t) ? 'open' : ''} />
+                <span>{t}</span>
+                <em>{by.get(t)!.length}</em>
+              </button>
+              {isOpen(t) && (
+                <div className="sk-chips">
+                  {by.get(t)!.map((l) => (
+                    <span key={l} className={l === fresh ? 'fresh' : ''}>
+                      {l}
+                      <button aria-label="Retirer" title="Retirer de mon profil" onClick={() => remove(l)}>
+                        <X size={12} />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+          {!have.length && <p className="muted small">Valide des suggestions ou ajoute tes compétences ici.</p>}
+        </div>
+        <p className="muted small sk-foot">Ton profil colore le radar et fait ressortir les pistes. Il n'apparaît jamais tel quel sur un CV.</p>
+      </section>
       <section className="sk-pending">
         <div className="sk-head">
           <h3>À valider</h3>
@@ -936,62 +1003,6 @@ function SkillsTab({ sk, pending }: { sk: RomeSkills; pending: SkillSuggestion[]
         )}
       </section>
 
-      <section className="sk-profile">
-        <div className="sk-head">
-          <h3>Mon profil</h3>
-          <span className="muted small grow">{have.length} compétences</span>
-          <button className="link small" onClick={() => setOpen(Object.fromEntries(THEMES.map((t) => [t, true])))}>
-            Tout déplier
-          </button>
-          <span className="muted">·</span>
-          <button
-            className="link small"
-            onClick={() => {
-              setOpen(Object.fromEntries(THEMES.map((t) => [t, false])))
-              setFresh(null)
-            }}
-          >
-            Tout replier
-          </button>
-        </div>
-        <div className="sk-add">
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ajouter une compétence (ex. planning, budget, stocks)" aria-label="Ajouter une compétence" />
-          {hits.length > 0 && (
-            <div className="rd-hits">
-              {hits.map((h) => (
-                <button key={h} onClick={() => add(h)}>
-                  {h}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-        <div className="sk-groups">
-          {THEMES.filter((t) => by.has(t)).map((t) => (
-            <div key={t} className="sk-group">
-              <button className="sk-ghead" onClick={() => setOpen((o) => ({ ...o, [t]: !isOpen(t) }))}>
-                <ChevronRight size={15} className={isOpen(t) ? 'open' : ''} />
-                <span>{t}</span>
-                <em>{by.get(t)!.length}</em>
-              </button>
-              {isOpen(t) && (
-                <div className="sk-chips">
-                  {by.get(t)!.map((l) => (
-                    <span key={l} className={l === fresh ? 'fresh' : ''}>
-                      {l}
-                      <button aria-label="Retirer" title="Retirer de mon profil" onClick={() => remove(l)}>
-                        <X size={12} />
-                      </button>
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-          ))}
-          {!have.length && <p className="muted small">Valide des suggestions ou ajoute tes compétences ici.</p>}
-        </div>
-        <p className="muted small sk-foot">Ton profil colore le radar et fait ressortir les pistes. Il n'apparaît jamais tel quel sur un CV.</p>
-      </section>
     </div>
   )
 }

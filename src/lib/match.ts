@@ -776,7 +776,8 @@ export function resolveProfile(saved: MatchProfile | undefined, docs: ResumeDoc[
           // (« Encadrer et coordonner une équipe ») retrouvées comme les savoir-faire ROME, dans une même phrase de l'annonce
           skills: [...new Set([...cvSkills(tcv), ...[...(t.skills ?? []), ...have].filter((x) => !isPhrase(x))])],
           romeSkills: [...new Set([...trackRomeSkills(t.id, saved.experiences), ...[...(t.skills ?? []), ...have].filter(isPhrase)])],
-          expertise: t.skills ?? [],
+          // domaines d'expertise : compétences d'au moins deux mots (« fruits et légumes »), un mot seul (« Vente ») est trop vague
+          expertise: [...new Set([...(t.skills ?? []), ...have.filter((x) => words(x).flatMap(canon).length >= 2 && !isPhrase(x))])],
           level: t.level,
           years: trackYears(t.id, pool, saved.experiences),
           lacks: t.lacks ?? [],

@@ -201,6 +201,57 @@ function MarkPicker({ mark, expired, onFav, onHide, onExpire }: { mark: string; 
   )
 }
 
+/** Modifier une annonce : intitulé, entreprise, lieu, lien et texte complet (la note est recalculée). */
+function EditJobModal({ item, onClose, onSave }: { item: FeedItem; onClose: () => void; onSave: (e: { title?: string; company?: string; location?: string; url?: string }, text: string) => void }) {
+  const [title, setTitle] = useState(item.title)
+  const [company, setCompany] = useState(item.company ?? '')
+  const [location, setLocation] = useState(/^https?:/.test(item.location ?? '') ? '' : item.location ?? '')
+  const [url, setUrl] = useState(item.url ?? '')
+  const [text, setText] = useState(item.fullText ?? item.description ?? '')
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title="Modifier l'annonce"
+      footer={
+        <>
+          <button className="btn ghost" onClick={onClose}>
+            Annuler
+          </button>
+          <button className="btn primary" disabled={!title.trim()} onClick={() => onSave({ title: title.trim(), company: company.trim(), location: location.trim(), url: url.trim() }, text)}>
+            Enregistrer
+          </button>
+        </>
+      }
+    >
+      <div className="job-edit">
+        <label>
+          <span>Intitulé</span>
+          <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} />
+        </label>
+        <div className="job-edit-row">
+          <label>
+            <span>Entreprise</span>
+            <input className="input" value={company} onChange={(e) => setCompany(e.target.value)} />
+          </label>
+          <label>
+            <span>Lieu</span>
+            <input className="input" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="ex. Montpellier (34)" />
+          </label>
+        </div>
+        <label>
+          <span>Lien de l'annonce</span>
+          <input className="input" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://" />
+        </label>
+        <label>
+          <span>Texte de l'annonce</span>
+          <textarea className="input" rows={12} value={text} onChange={(e) => setText(e.target.value)} placeholder="Texte complet de l'annonce (Ctrl+A, Ctrl+C sur la page de l'annonce, puis coller ici)" />
+        </label>
+      </div>
+    </Modal>
+  )
+}
+
 type Density = 'folders' | 'cards' | 'compact' | 'detailed'
 type PickOption<T> = { value: T; icon: typeof Folder; title: string; label: string }
 const VIEWS: PickOption<Density>[] = [
@@ -1602,10 +1653,17 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
     const fromFeed = feed?.items ?? []
     const ids = new Set(fromFeed.map((i) => i.id))
     const texts = watch.texts ?? {}
+    const edits = watch.edits ?? {}
+    // corrections faites à la main (intitulé, entreprise, lieu, lien), puis texte collé
+    const fix = (i: FeedItem): FeedItem => {
+      const e = edits[i.id]
+      return e ? { ...i, title: e.title || i.title, company: e.company ?? i.company, location: e.location ?? i.location, url: e.url || i.url } : i
+    }
     return [...(watch.manual ?? []).filter((m) => !ids.has(m.id)), ...fromFeed]
       .filter((i) => watch.marks[i.id]?.s !== 'deleted')
+      .map(fix)
       .map((i) => (texts[i.id] ? { ...i, fullText: texts[i.id], facts: { ...i.facts, summaryOnly: false }, pasted: true } : i))
-  }, [feed, watch.marks, watch.manual, watch.texts])
+  }, [feed, watch.marks, watch.manual, watch.texts, watch.edits])
   // les termes exclus ne cachent pas les favoris ni les candidatures
   const kept = (i: FeedItem) => ['fav', 'applied'].includes(watch.marks[i.id]?.s ?? '')
   const unbanned = useMemo(() => all.filter((i) => kept(i) || !excluded(i, terms, true)), [all, terms, watch.marks]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -1862,6 +1920,8 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
   const setItemText = useDocs((s) => s.setText)
   const [jobFolder, setJobFolder] = useState<{ id: string; el: HTMLElement } | null>(null)
   const [jobDetail, setJobDetail] = useState<string | null>(null)
+  const [editFor, setEditFor] = useState<string | null>(null)
+  const setEdit = useDocs((s) => s.setEdit)
   const asOffer = (i: FeedItem): Offer =>
     ({ id: i.id, title: i.title, company: i.company, location: locationOf(i).loc, salary: i.salary, description: i.fullText ?? i.description, url: i.url, contract: i.contract ? CONTRACT_LABEL[i.contract] ?? i.contract : undefined, createdAt: 0, updatedAt: 0 }) as unknown as Offer
   // ville et distance depuis chez vous (calculée par la note)
@@ -2246,7 +2306,7 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
             }
             actionsEnd={
               <>
-                <button className="fo-ic" onClick={() => setJobDetail(it.id)} title="Modifier l'annonce (intitulé, entreprise, lieu, texte...)" aria-label="Modifier l'annonce">
+                <button className="fo-ic" onClick={() => setEditFor(it.id)} title="Modifier l'annonce (intitulé, entreprise, lieu, lien, texte)" aria-label="Modifier l'annonce">
                   <Pencil size={17} />
                 </button>
                 <button className="fo-ic" onClick={() => setPasteFor(it.id)} title="Coller le texte de l'annonce (quand le site ne le fournit pas en entier) : la note est recalculée" aria-label="Coller le texte de l'annonce">
@@ -2298,6 +2358,21 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
           <textarea className="input" rows={12} style={{ minHeight: 280, width: "100%", resize: "vertical" }} value={pasteText} onChange={(e) => setPasteText(e.target.value)} placeholder="Texte complet de l'annonce" autoFocus />
         </Modal>
       )}
+      {editFor && (() => {
+        const i = all.find((x) => x.id === editFor)
+        return i ? (
+          <EditJobModal
+            item={i}
+            onClose={() => setEditFor(null)}
+            onSave={(e, text) => {
+              setEdit(i.id, e)
+              if (text.trim() !== (i.fullText ?? '').trim()) setItemText(i.id, text)
+              setEditFor(null)
+              toast.ok('Annonce modifiée : document Annonce et note mis à jour')
+            }}
+          />
+        ) : null
+      })()}
       {jobDetail && (() => {
         const i = all.find((x) => x.id === jobDetail)
         if (!i) return null

@@ -495,6 +495,8 @@ export interface WatchState {
   companiesAt?: number
   /** texte d'annonce collé à la main (quand le site ne le fournit pas) */
   texts?: Record<string, string>
+  /** corrections faites à la main sur une annonce (intitulé, entreprise, lieu, lien) ; la plus récente l'emporte entre navigateurs */
+  edits?: Record<string, JobEdit>
   /** profil de recherche imposé à une annonce (v vide : choix automatique), avec sa date pour la fusion */
   trackFor?: Record<string, { v: string; at: number }>
   /** annonces ajoutées à la main depuis leur lien */
@@ -617,6 +619,15 @@ export interface JobReview {
   pros?: string[]
   cons?: string[]
   tip?: string
+  at: number
+}
+
+/** Correction manuelle d'une annonce */
+export interface JobEdit {
+  title?: string
+  company?: string
+  location?: string
+  url?: string
   at: number
 }
 

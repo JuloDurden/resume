@@ -9063,3 +9063,24 @@ svg.filled { animation: star-pop var(--bounce-ms) var(--bounce); }
 .skills-page .sk-pending { border-left: 1px solid var(--line); }
 .skills-page .sk-pending .sk-card { grid-template-columns: minmax(0, 1fr); }
 .skills-page .sk-pending .sk-card, .skills-page .sk-pending .sk-card > * { min-width: 0; overflow-wrap: anywhere; }
+/* modale « Modifier l'annonce » */
+.job-edit { display: flex; flex-direction: column; gap: 12px; }
+.job-edit label { display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: var(--muted); }
+.job-edit label > span { font-weight: 600; }
+.job-edit textarea { min-height: 260px; width: 100%; resize: vertical; font: inherit; font-size: 13.5px; line-height: 1.5; }
+.job-edit-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+/* Mes compétences : fonds inversés (Mon profil sur le fond du panneau, À valider en retrait) */
+.skills-page .sk-profile { background: transparent; }
+.skills-page .sk-pending { background: var(--bg-2); border-radius: 0 10px 10px 0; }
+/* CV d'origine des suggestions : une ligne repliée, la liste se déplie au clic */
+.sk-src { display: flex; flex-direction: column; }
+.sk-src-cur { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; max-width: 100%; padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
+.sk-src-cur strong { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sk-src-cur em { font-style: normal; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+.sk-src-cur svg { flex: none; transition: transform 0.3s var(--spring); }
+.sk-src-cur svg.open { transform: rotate(90deg); }
+.sk-src-fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
+.sk-src-fold > * { overflow: hidden; min-height: 0; }
+.sk-src.open .sk-src-fold { grid-template-rows: 1fr; }
+.sk-src.open .rd-chips { padding-top: 8px; }
+.skills-page .sk-pending .sk-card * { min-width: 0; overflow-wrap: anywhere; white-space: normal; }

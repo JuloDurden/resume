@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware'
 import { del, get, set } from 'idb-keyval'
-import type { Alert, AnyDoc, Company, FeedItem, Identity, JobReview, MarkState, MatchProfile, Offer, WatchState, MailKind } from '../types'
+import type { Alert, AnyDoc, Company, FeedItem, Identity, JobEdit, JobReview, MarkState, MatchProfile, Offer, WatchState, MailKind } from '../types'
 import { applyIdentity } from '../lib/identity'
 import { uid } from '../lib/ids'
 import { migrate, shortenDocNames } from '../lib/migrate'
@@ -57,6 +57,7 @@ export interface DocsState {
   addManual: (i: FeedItem) => void
   setCompanies: (c: Company[]) => void
   setText: (id: string, text: string) => void
+  setEdit: (id: string, e: Omit<JobEdit, 'at'>) => void
   setTrackFor: (ids: string[], track: string) => void
   removeOffer: (id: string) => void
   /** Fusionne des données venues d'ailleurs (GitHub, autre onglet) sans jamais écraser une modification plus récente. Renvoie true si l'état local a changé. */
@@ -193,6 +194,7 @@ export const useDocs = create<DocsState>()(
         }),
       setProfile: (profile) => setState((s) => ({ watch: { ...s.watch, profile, profileAt: Date.now() } })),
       setCompanies: (companies) => setState((s) => ({ watch: { ...s.watch, companies, companiesAt: Date.now() } })),
+      setEdit: (id, e) => setState((s) => ({ watch: { ...s.watch, edits: { ...(s.watch.edits ?? {}), [id]: { ...e, at: Date.now() } } } })),
       setText: (id, text) =>
         setState((s) => {
           const texts = { ...(s.watch.texts ?? {}) }

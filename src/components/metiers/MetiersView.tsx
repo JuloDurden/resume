@@ -818,6 +818,7 @@ function SkillsTab({ sk, pending }: { sk: RomeSkills; pending: SkillSuggestion[]
   const [fresh, setFresh] = useState<string | null>(null)
   const [open, setOpen] = useState<Record<string, boolean>>({})
   const [q, setQ] = useState('')
+  const [srcOpen, setSrcOpen] = useState(false)
   const timer = useRef<number | undefined>(undefined)
   const sources = [...new Set(pending.map((p) => p.source))]
   const shown = pending.filter((p) => src === 'all' || p.source === src)
@@ -944,16 +945,31 @@ function SkillsTab({ sk, pending }: { sk: RomeSkills; pending: SkillSuggestion[]
           <h3>À valider</h3>
           <span className="muted small">compétences repérées dans tes CV, traduites en libellés France Travail</span>
         </div>
+        {/* CV d'origine : replié sur une ligne (le choix en cours), déplié au clic */}
         {sources.length > 1 && (
-          <div className="rd-chips">
-            <button className={src === 'all' ? 'on' : ''} onClick={() => setSrc('all')}>
-              Tous ({pending.length})
+          <div className={`sk-src${srcOpen ? ' open' : ''}`}>
+            <button className="sk-src-cur" onClick={() => setSrcOpen((o) => !o)} aria-expanded={srcOpen} title="Filtrer par CV d'origine">
+              <span className="muted">CV :</span>
+              <strong>{src === 'all' ? 'tous' : src}</strong>
+              <em>{src === 'all' ? pending.length : pending.filter((p) => p.source === src).length}</em>
+              <ChevronRight size={14} className={srcOpen ? 'open' : ''} />
             </button>
-            {sources.map((s) => (
-              <button key={s} className={src === s ? 'on' : ''} onClick={() => setSrc(s)}>
-                {s} ({pending.filter((p) => p.source === s).length})
-              </button>
-            ))}
+            <div className="sk-src-fold">
+              <div className="rd-chips">
+                {[['all', `Tous (${pending.length})`] as const, ...sources.map((x) => [x, `${x} (${pending.filter((p) => p.source === x).length})`] as const)].map(([v, l]) => (
+                  <button
+                    key={v}
+                    className={src === v ? 'on' : ''}
+                    onClick={() => {
+                      setSrc(v)
+                      setSrcOpen(false)
+                    }}
+                  >
+                    {l}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         )}
         <div className="sk-cards">

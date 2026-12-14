@@ -1,7 +1,8 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { GradeSeal } from './Grade'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
-import { Check, MapPin, Target, ChevronDown, FileDown, ExternalLink, ChevronLeft, ChevronRight, Layers, PanelTopOpen, Trash2, X } from 'lucide-react'
+import { Check, MapPin, ChevronDown, FileDown, ExternalLink, ChevronLeft, ChevronRight, Layers, PanelTopOpen, Trash2, X } from 'lucide-react'
 import type { AnyDoc, Offer } from '../../types'
 import { useDocs } from '../../store/documents'
 import { JOB_STATUS } from '../../lib/offers'
@@ -84,16 +85,8 @@ function Pay({ offer }: { offer: Offer }) {
 function ScoreRing({ value, size = 40, kind = 'ats', provisional }: { value: number; size?: number; kind?: 'ats' | 'match'; provisional?: boolean }) {
   const v = useCountUp(value, 900) ?? value
   const tone = value >= 75 ? 'good' : value >= 50 ? 'mid' : 'low'
-  if (kind === 'match')
-    return (
-      <span className={`fd-match ${tone}${provisional ? ' prov' : ''}`} style={{ height: size * 0.72, fontSize: size * 0.44 }} title={provisional ? `Note provisoire : ${value} / 100. Le texte complet de l'annonce n'a pas été lu (expérience et diplôme demandés inconnus)` : `Correspondance avec votre profil : ${value} / 100`}>
-        <Target size={size * 0.3} strokeWidth={2.6} aria-hidden="true" />
-        <b>
-          {provisional && <i className="fd-prov">~</i>}
-          {v}
-        </b>
-      </span>
-    )
+  // annonces : un rang S à D (rareté des jeux de rôle), pour ne pas confondre avec la note ATS chiffrée des candidatures
+  if (kind === 'match') return <GradeSeal score={value} provisional={provisional} size={size * 1.25} />
   const r = size / 2 - 3.5
   const c = 2 * Math.PI * r
   return (
@@ -177,8 +170,9 @@ export function FolderCard({ offer, docs, next, onOpen, hidden, look, selected, 
           <span className="fd-title">
             {offer.title || 'Sans titre'}
           </span>
-          {best !== undefined && <ScoreRing value={best} kind={look?.scoreKind} provisional={look?.provisional} />}
+          {best !== undefined && look?.scoreKind !== 'match' && <ScoreRing value={best} kind={look?.scoreKind} provisional={look?.provisional} />}
         </span>
+        {best !== undefined && look?.scoreKind === 'match' && <GradeSeal score={best} provisional={look?.provisional} size={46} className="fd-seal" />}
         <span className="fd-company">{offer.company ?? 'Entreprise non renseignée'}</span>
         {(look?.place ?? offer.location) && (
           <span className="fd-place">

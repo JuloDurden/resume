@@ -8950,3 +8950,38 @@ svg.filled { animation: star-pop var(--bounce-ms) var(--bounce); }
 .link-menu.up { top: auto; bottom: calc(100% + 8px); min-width: 300px; z-index: 30; transform-origin: bottom left; animation: link-up 0.28s var(--spring, cubic-bezier(0.22, 1, 0.36, 1)); }
 .link-menu-head { padding: 6px 10px 4px; }
 @keyframes link-up { from { opacity: 0; transform: translateY(6px) scale(0.96); } }
+
+/* ---------- Rangs S à D (rareté des jeux de rôle) : la correspondance des annonces, distincte de la note ATS chiffrée ---------- */
+.grade { --g: #9d9d9d; --g-ink: #1f1f1f; position: relative; overflow: hidden; flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 0.12em; padding: 0 0.42em; border-radius: 0.34em; background: var(--g); color: var(--g-ink); font-weight: 900; letter-spacing: 0.02em; line-height: 1; box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--g) 55%, transparent), 0 2px 8px -2px color-mix(in srgb, var(--g) 70%, transparent); animation: grade-pop 0.5s var(--bounce, cubic-bezier(0.34, 1.56, 0.64, 1)); }
+.grade b { font-weight: 900; }
+.grade.g-S { --g: #ffd700; --g-ink: #3a2a00; background: linear-gradient(135deg, #fff3a6 0%, #ffd700 38%, #e2a500 72%, #ffe766 100%); box-shadow: 0 0 0 1.5px #ffd70099, 0 0 12px -1px #ffd700cc; }
+.grade.g-S::after { content: ''; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.85) 48%, transparent 66%); transform: translateX(-120%); animation: grade-shine 3.2s ease-in-out infinite; }
+.grade.g-A { --g: #a335ee; --g-ink: #fff; }
+.grade.g-B { --g: #0070dd; --g-ink: #fff; }
+.grade.g-C { --g: #1eff00; --g-ink: #0a3300; }
+.grade.g-D { --g: #9d9d9d; --g-ink: #1f1f1f; }
+.grade.prov { background: color-mix(in srgb, var(--g) 22%, transparent); color: var(--g); outline: 1.5px dashed var(--g); outline-offset: -1.5px; box-shadow: none; }
+.grade.prov::after { display: none; }
+:root:not([data-theme='dark']) .grade.prov.g-C { color: #138a00; }
+:root:not([data-theme='dark']) .grade.prov.g-S { color: #9a7400; }
+.grade-prov { font-style: normal; font-weight: 700; opacity: 0.8; }
+@keyframes grade-pop { from { transform: scale(0.6); opacity: 0; } }
+@keyframes grade-shine { 0%, 55% { transform: translateX(-120%); } 85%, 100% { transform: translateX(120%); } }
+@media (prefers-reduced-motion: reduce) { .grade, .grade.g-S::after { animation: none; } }
+
+/* Sceau de rang sur la chemise des annonces (comme le cachet de rareté d'une carte à collectionner) */
+.seal { flex: none; display: inline-block; line-height: 0; transform: rotate(-9deg); filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35)); animation: seal-stamp 0.55s var(--bounce, cubic-bezier(0.34, 1.56, 0.64, 1)); }
+.seal.g-S { filter: drop-shadow(0 0 6px rgba(255, 215, 0, 0.75)) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35)); }
+.seal.g-A { filter: drop-shadow(0 0 4px rgba(163, 53, 238, 0.55)) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35)); }
+.seal.prov { filter: none; }
+.seal-letter { font: 900 46px/1 var(--font-display, system-ui, sans-serif); letter-spacing: -0.02em; paint-order: stroke; stroke: rgba(0, 0, 0, 0.18); stroke-width: 1.5px; }
+.seal.prov .seal-letter { stroke: none; }
+.seal-tilde { font: 800 16px/1 system-ui, sans-serif; }
+:root:not([data-theme='dark']) .seal.prov.g-C .seal-letter, :root:not([data-theme='dark']) .seal.prov.g-C .seal-tilde { fill: #129100; }
+:root:not([data-theme='dark']) .seal.prov.g-S .seal-letter, :root:not([data-theme='dark']) .seal.prov.g-S .seal-tilde { fill: #a37a00; }
+@keyframes seal-stamp { from { transform: rotate(-30deg) scale(1.6); opacity: 0; } 60% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .seal { animation: none; } }
+/* sur la chemise : à cheval sur le bord haut du rabat, coin droit */
+.fd-front:has(> .fd-seal) .fd-title { padding-right: 30px; }
+.fd-seal { position: absolute; top: -20px; right: -8px; z-index: 3; pointer-events: auto; }
+.fo-score .seal { transform: rotate(-9deg); }

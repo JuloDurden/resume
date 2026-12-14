@@ -1,4 +1,5 @@
 import { docNameFor } from '../../lib/filename'
+import { GradeBadge } from './Grade'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { strip } from '../../lib/ats'
 import { loadRomeIndex } from '../../lib/rome'
@@ -23,7 +24,7 @@ import { useRomeDrawer } from '../RomeDrawer'
 import { CvPickModal, useCvRanking } from './CvPick'
 import { AlertsModal } from './AlertsModal'
 import { Menu, MenuItem, Modal, Segmented, confirmAction, toast } from '../ui'
-import { CountUp, useCountUp } from '../../lib/useCountUp'
+import { useCountUp } from '../../lib/useCountUp'
 import { ExpandSearch } from './Expand'
 import { FolderBoard, FolderCard, FolderOpen, type FolderLook } from './Folders'
 
@@ -675,9 +676,7 @@ function ScoreBlock({ match, review, onClick, flash }: { match?: MatchResult; re
   return (
     <button className={`jc-score ${tone}${match?.provisional && !review ? ' capped' : ''}`} onClick={onClick} title={title}>
       <span className="jc-score-n">
-        {review && <Sparkles size={11} />}
-        {s}
-        {match?.provisional && !review ? <small>~</small> : null}
+        <GradeBadge score={s} provisional={!!match?.provisional && !review} claude={!!review} size={24} title={title} />
       </span>
       <span className="jc-gauge" aria-hidden="true">
         <span style={{ width: `${Math.max(3, s)}%` }} />
@@ -1211,13 +1210,12 @@ function JobCard({ item, compact, tiles, open, onOpen, flash, onExternal, tracks
         </div>
         {review && (
           <span className={`match-badge claude ${scoreClass(review.score)}`} title={`Avis de Claude : ${review.verdict ?? ''}`}>
-            <Sparkles size={11} /> {review.score}
+            <GradeBadge score={review.score} claude size={20} />
           </span>
         )}
         {match && (
           <button className={`match-badge ${scoreClass(match.score)}${match.provisional ? ' capped' : ''}`} title={match.provisional ? `Note provisoire : texte complet de l'annonce non lu (détails)` : `Indice de correspondance avec votre profil${match.track ? ` « ${match.track.name} »` : ''} (détails)`} onClick={() => setOpen((o) => !o)}>
-            <CountUp value={match.score} />
-            {match.provisional ? '~' : ''}
+            <GradeBadge score={match.score} provisional={match.provisional} size={20} />
             {match.track && !match.out && <small className="badge-track">{match.track.name}</small>}
           </button>
         )}
@@ -2077,7 +2075,7 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
               groups={(zoned ? (['high', 'mid', 'low'] as const) : (['all'] as const)).map((z) => ({
                 id: z,
                 title: z === 'high' ? 'Très bonnes correspondances' : z === 'mid' ? 'À examiner' : z === 'low' ? 'Faibles' : 'Annonces',
-                sub: z === 'high' ? 'note de 70 et plus' : z === 'mid' ? 'note de 50 à 69' : z === 'low' ? 'note sous 50' : `${shown.length} annonces`,
+                sub: z === 'high' ? 'rangs S et A' : z === 'mid' ? 'rang B' : z === 'low' ? 'rangs C et D' : `${shown.length} annonces`,
                 items: z === 'all' ? shown : shown.filter((i) => zoneOf(i) === z),
               })).filter((g) => g.items.length)}
               tabOf={(i) => jobLook(i).tint!.tab}

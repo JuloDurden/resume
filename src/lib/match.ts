@@ -907,3 +907,18 @@ export function bestReference(title: string, refs: ResumeDoc[]): ResumeDoc | und
   }
   return best && best.v > 0 ? best.d : refs.length === 1 ? refs[0] : undefined
 }
+
+/* ---------- rangs S, A, B, C, D (rareté des jeux de rôle), distincts de la note ATS chiffrée ---------- */
+
+export type Grade = 'S' | 'A' | 'B' | 'C' | 'D'
+
+/** Rang d'une note de correspondance : S ≥ 85, A ≥ 70, B ≥ 50, C ≥ 30, D en dessous. */
+export const gradeOf = (s: number): Grade => (s >= 85 ? 'S' : s >= 70 ? 'A' : s >= 50 ? 'B' : s >= 30 ? 'C' : 'D')
+
+export const GRADE_INFO: Record<Grade, { name: string; text: string }> = {
+  S: { name: 'Légendaire', text: 'correspond parfaitement à votre profil : postulez absolument' },
+  A: { name: 'Épique', text: 'très bonnes correspondances, il vous manque très peu : postulez' },
+  B: { name: 'Rare', text: 'des compétences demandées, à examiner avant de décider' },
+  C: { name: 'Peu commun', text: 'faibles correspondances : pas vraiment la peine de postuler' },
+  D: { name: 'Commun', text: 'à supprimer sans remords' },
+}

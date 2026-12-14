@@ -57,6 +57,9 @@ const S_RAYS = Array.from({ length: 36 }, (_, k) => {
   return { x1: 50 + d * Math.cos(a), y1: 50 + d * Math.sin(a), x2: 50 + (d + L) * Math.cos(a), y2: 50 + (d + L) * Math.sin(a), w: k % 2 ? 1.6 : 2.4 }
 })
 
+/* ---------- A : motif « ruche » (hexagones imbriqués, motif SVG fourni), effet holographique sur ses tracés ---------- */
+const A_HIVE = 'M14.5 6.628 8.886 3.372v-6.515L14.502-6.4l5.612 3.257-.001 6.514zm0 50.06-5.613-3.256v-6.515l5.614-3.258 5.612 3.257-.001 6.515zm14.497-25.117-5.612-3.257v-6.515L29 18.541l5.612 3.257-.001 6.515zm-29 0-5.612-3.257v-6.515L0 18.541l5.612 3.257v6.515zM14.5 11.82 4.36 5.967l.002-11.706 10.14-5.855L24.638-5.74l-.001 11.707zm0 50.06L4.36 56.028l.002-11.706 10.14-5.855 10.137 5.852-.001 11.707zm14.498-25.118-10.14-5.852.002-11.707L29 13.349l10.137 5.853-.001 11.706zm-29 0-10.139-5.852.002-11.707L0 13.349l10.138 5.853-.002 11.706zm14.501-19.905L0 8.488.002-8.257l14.5-8.374L29-8.26l-.002 16.745zm0 50.06L0 58.548l.002-16.745 14.5-8.373L29 41.8l-.002 16.744zM28.996 41.8l-14.498-8.37.002-16.744L29 8.312l14.498 8.37-.002 16.745zm-29 0-14.498-8.37.002-16.744L0 8.312l14.498 8.37-.002 16.745z'
+
 /** taille de la lettre selon le rang, relative à la pastille : plus le rang est haut, plus elle est grande */
 const LETTER: Record<string, number> = { S: 0.64, A: 0.56, B: 0.5, C: 0.45, D: 0.41 }
 
@@ -145,6 +148,48 @@ export function GradeSeal({ score, provisional, size = 42, claude, className = '
                   {S_DASHES.map((t, k) => (
                     <path key={k} d={t.d} fill="none" stroke={`url(#gr${id})`} strokeWidth={t.w} strokeLinecap="round" />
                   ))}
+                </g>
+              </g>
+            </g>
+          </>
+        )}
+        {g === 'A' && (
+          <>
+            <defs>
+              <clipPath id={`gc${id}`}>
+                <path d={EDGE} />
+              </clipPath>
+              <pattern id={`gp${id}`} width="29" height="50.115" patternUnits="userSpaceOnUse" patternTransform="scale(0.55)">
+                <path d={A_HIVE} fill="none" className="gs-hive" strokeWidth="1" strokeLinecap="square" />
+              </pattern>
+              <pattern id={`gw${id}`} width="29" height="50.115" patternUnits="userSpaceOnUse" patternTransform="scale(0.55)">
+                <path d={A_HIVE} fill="none" stroke="#fff" strokeWidth="1" strokeLinecap="square" />
+              </pattern>
+              <mask id={`gm${id}`} maskUnits="userSpaceOnUse" x="-20" y="-20" width="140" height="140">
+                <rect x="-20" y="-20" width="140" height="140" fill={`url(#gw${id})`} />
+              </mask>
+              <linearGradient id={`gh${id}`} x1="0" y1="0" x2="1" y2="0.4">
+                <stop offset="0" stopColor="#ff7ad9" />
+                <stop offset="0.35" stopColor="#7af7ff" />
+                <stop offset="0.55" stopColor="#ffffff" />
+                <stop offset="0.75" stopColor="#ff7ad9" />
+                <stop offset="1" stopColor="#7af7ff" />
+                <animateTransform attributeName="gradientTransform" type="translate" values="-.6 0;.6 0;-.6 0" dur="3s" repeatCount="indefinite" />
+              </linearGradient>
+              <pattern id={`gl${id}`} width="4" height="4" patternUnits="userSpaceOnUse">
+                <rect width="4" height="2" fill="#fff" opacity="0.35" />
+              </pattern>
+            </defs>
+            <g clipPath={`url(#gc${id})`}>
+              <g className="gs-mv">
+                <g className="gs-mot">
+                  <g className="gs-pg a">
+                    <rect x="-20" y="-20" width="140" height="140" fill={`url(#gp${id})`} />
+                  </g>
+                </g>
+                <g className="gs-sheen a" mask={`url(#gm${id})`}>
+                  <rect x="-20" y="-20" width="140" height="140" fill={`url(#gh${id})`} />
+                  <rect x="-20" y="-20" width="140" height="140" fill={`url(#gl${id})`} />
                 </g>
               </g>
             </g>

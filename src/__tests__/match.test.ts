@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FeedItem } from '../types'
-import { contractsOf, experienceOf, levelScore, matchBest, matchItem, payOf, pickCommune, placeName } from '../lib/match'
+import { contractsOf, experienceOf, levelScore, matchBest, matchItem, payOf, pickCommune, placeName, applyLearning } from '../lib/match'
 import { trackYears } from '../lib/tracks'
 import type { RomeIndex } from '../lib/rome'
 import type { RomeNear } from '../lib/romeNear'
@@ -111,12 +111,11 @@ describe('cas réels', () => {
 })
 
 describe('annonce sans texte', () => {
-  it('plafonne la note à 70', () => {
+  it('marque la note comme provisoire, sans plafond', () => {
     const m = matchItem(item({ title: 'Product Owner junior', location: 'Montpellier' }), p, 'junior')
-    expect(m.score).toBeLessThanOrEqual(70)
-    expect(m.capped).toBe(70)
+    expect(m.provisional).toBe(true)
     const full = matchItem(item({ title: 'Product Owner junior', fullText: 'Vous gérez le backlog dans Jira, animez les rituels Scrum et le recueil des besoins. Première expérience acceptée. '.repeat(8) }), p, 'junior')
-    expect(full.capped).toBeUndefined()
+    expect(full.provisional).toBeUndefined()
   })
 })
 
@@ -336,4 +335,14 @@ it('expérience demandée dans un texte collé sans espace (« au moins8 ans »)
   const e = experienceOf('Product Owner', "Anciennement AUSY, nous possédons 35 ans d'expérience. Diplômé.e d'informatique, vous avez au moins8 ans d'expérience dans le domaine/dans l'environnement technique évoqué.")
   expect(e.min).toBe(8)
   expect(e.kind).toBe('senior')
+})
+
+describe('note provisoire, lieu inconnu, apprentissage', () => {
+  it('un intitulé proche du métier ne subit pas l’apprentissage négatif', () => {
+    const L = new Map([['form', { pos: 0, neg: 30 }]])
+    const r = { score: 80, title: { v: 0.8, target: 'x' } } as never
+    expect(applyLearning(r, { title: 'Formateur' } as never, L).score).toBe(80)
+    const low = { score: 60, title: { v: 0.5, target: 'x' } } as never
+    expect(applyLearning(low, { title: 'Formateur' } as never, L).score).toBeLessThan(60)
+  })
 })

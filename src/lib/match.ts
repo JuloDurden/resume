@@ -46,7 +46,7 @@ function canon(w: string): string[] {
   if (w === 'pm') return ['produit', 'chef']
   return [SYN[w] ?? stem(w)]
 }
-const canonSet = (s: string) => new Set(words(s).flatMap(canon))
+export const canonSet = (s: string) => new Set(words(s).flatMap(canon))
 /** forme courte d'un mot (« encadrez », « encadrer », « encadrement ») pour les savoir-faire ROME */
 const short = (w: string) => w.slice(0, 5)
 /** mots d'un savoir-faire (sans la liste des mots vides des annonces, qui écarte « équipe ») */
@@ -349,7 +349,8 @@ export interface MatchResult {
   /** hors critères (note 0) : raison */
   out?: string
   /** texte complet non lu : note plafonnée */
-  capped?: number
+  /** note provisoire : texte complet de l'annonce non lu (expérience et diplôme demandés inconnus) */
+  provisional?: boolean
   /** ajustement selon vos choix passés */
   learned?: number
   /** salaire de l'annonce comparé à vos prétentions */
@@ -621,7 +622,8 @@ export function matchItem(i: FeedItem, p: ProfileData, pref: LevelPref = 'any'):
   const level = levelOf(i, text, pref, p.years)
 
   // distance au domicile ; au-delà du périmètre, une offre en présentiel est hors critères
-  let place: MatchResult['place'] = { v: 0.6, label: i.location ?? 'Lieu non précisé' }
+  // lieu inconnu : valeur presque neutre, pour ne pas pénaliser une annonce mal renseignée comme une annonce lointaine
+  let place: MatchResult['place'] = { v: 0.8, label: locationOf(i).loc ?? 'Lieu non précisé' }
   let out: string | undefined
   const remote = remoteOf(i, text)
   const where = locationOf(i)
@@ -653,15 +655,9 @@ export function matchItem(i: FeedItem, p: ProfileData, pref: LevelPref = 'any'):
   }
   const pay = payOf(i, p.salary)
   let score = out ? 0 : Math.round(100 * base * (degree?.factor ?? 1) * levelFactor * (pay?.factor ?? 1))
-  // sans le texte complet, ni l'expérience ni le diplôme demandés ne sont connus : la note est plafonnée
-  const CAP = 70
-  const hasText = (i.fullText?.length ?? 0) > 600 && !i.facts?.summaryOnly
-  let capped: number | undefined
-  if (!hasText && score > CAP) {
-    score = CAP
-    capped = CAP
-  }
-  return { score, title, skills, level, place, degree, out, capped, rome: romeRes, pay }
+  // sans le texte complet, ni l'expérience ni le diplôme demandés ne sont connus : la note est provisoire (affichée comme telle)
+  const provisional = (i.fullText?.length ?? 0) <= 600 || !!i.facts?.summaryOnly
+  return { score, title, skills, level, place, degree, out, provisional: provisional || undefined, rome: romeRes, pay }
 }
 
 const NO_REMOTE = /(pas de|sans|aucun)\s+t[ée]l[ée]travail|t[ée]l[ée]travail\s*:\s*(non|aucun|0|pas)|100\s*%\s*(sur site|pr[ée]sentiel)|full on.?site/i
@@ -685,7 +681,8 @@ const isPhrase = (x: string) => x.trim().split(/\s+/).length >= 4
 /** Profil complet (avec valeurs par défaut) à partir des réglages enregistrés. */
 export function resolveProfile(saved: MatchProfile | undefined, docs: ResumeDoc[], alerts: Alert[]): ProfileData & { cv?: ResumeDoc } {
   const cv = docs.find((d) => d.id === saved?.cvId) ?? [...docs].sort((a, b) => b.updatedAt - a.updatedAt)[0]
-  const home = saved?.home ?? (() => {
+  // distances comptées depuis le lieu de vie (point de départ des trajets), sinon depuis le lieu de recherche
+  const home = saved?.commuteFrom ?? saved?.home ?? (() => {
     const g = geoOf(alerts[0]?.commune)
     return g ? { ...g, nom: alerts[0].commune! } : undefined
   })()
@@ -817,9 +814,12 @@ export function applyLearning(r: MatchResult, i: FeedItem, learned: Learned): Ma
     n++
   }
   if (!n) return r
-  const adj = Math.round(12 * (sum / n))
+  let adj = Math.round(12 * (sum / n))
+  // un intitulé qui correspond déjà à votre métier n'est pas pénalisé par des mots génériques
+  // (« formateur », « expert ») écartés ailleurs dans d'autres domaines
+  if (adj < 0 && (r.title?.v ?? 0) >= 0.8) adj = 0
   if (!adj) return r
-  return { ...r, score: Math.max(0, Math.min(r.capped ?? 100, r.score + adj)), learned: adj }
+  return { ...r, score: Math.max(0, Math.min(100, r.score + adj)), learned: adj }
 }
 
 /** Pour les tests : position connue d'une commune. */

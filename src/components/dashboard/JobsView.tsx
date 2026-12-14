@@ -647,13 +647,13 @@ function ScoreBlock({ match, review, onClick, flash }: { match?: MatchResult; re
   if (target === undefined) return <div className="jc-score empty" />
   const s = flash ? (shown ?? target) : (counted ?? target)
   const tone = s >= 70 ? 'high' : s >= 50 ? 'mid' : 'low'
-  const title = review ? `Avis de Claude : ${review.score}/100 ${review.verdict ?? ''}` : match?.capped ? `Note plafonnée à ${match.capped} : texte complet de l'annonce non lu (cliquez pour le détail)` : `Indice de correspondance avec votre profil${match?.track ? ` « ${match.track.name} »` : ''} (cliquez pour le détail)`
+  const title = review ? `Avis de Claude : ${review.score}/100 ${review.verdict ?? ''}` : match?.provisional ? `Note provisoire : texte complet de l'annonce non lu, expérience et diplôme demandés inconnus (cliquez pour le détail)` : `Indice de correspondance avec votre profil${match?.track ? ` « ${match.track.name} »` : ''} (cliquez pour le détail)`
   return (
-    <button className={`jc-score ${tone}${match?.capped && !review ? ' capped' : ''}`} onClick={onClick} title={title}>
+    <button className={`jc-score ${tone}${match?.provisional && !review ? ' capped' : ''}`} onClick={onClick} title={title}>
       <span className="jc-score-n">
         {review && <Sparkles size={11} />}
         {s}
-        {match?.capped && !review ? <small>?</small> : null}
+        {match?.provisional && !review ? <small>~</small> : null}
       </span>
       <span className="jc-gauge" aria-hidden="true">
         <span style={{ width: `${Math.max(3, s)}%` }} />
@@ -667,9 +667,9 @@ function ScoreBlock({ match, review, onClick, flash }: { match?: MatchResult; re
 function MatchDetails({ m, review, tracks, onTrack }: { m: MatchResult; review?: JobReview; tracks?: { id: string; name: string }[]; onTrack?: (id: string) => void }) {
   return (
     <div className="match-details">
-      {!!m.capped && (
+      {!!m.provisional && (
         <p className="match-capped">
-          <AlertTriangle size={13} /> Texte complet de l'annonce non lu : expérience et diplôme demandés inconnus, note plafonnée à {m.capped}. Collez le texte ci-dessous pour une note juste.
+          <AlertTriangle size={13} /> Note provisoire : le texte complet de l'annonce n'a pas été lu, l'expérience et le diplôme demandés sont inconnus. Collez le texte ci-dessous pour une note définitive.
         </p>
       )}
       {m.out && (
@@ -1191,9 +1191,9 @@ function JobCard({ item, compact, tiles, open, onOpen, flash, onExternal, tracks
           </span>
         )}
         {match && (
-          <button className={`match-badge ${scoreClass(match.score)}${match.capped ? ' capped' : ''}`} title={match.capped ? `Note plafonnée à ${match.capped} : texte complet de l'annonce non lu (détails)` : `Indice de correspondance avec votre profil${match.track ? ` « ${match.track.name} »` : ''} (détails)`} onClick={() => setOpen((o) => !o)}>
+          <button className={`match-badge ${scoreClass(match.score)}${match.provisional ? ' capped' : ''}`} title={match.provisional ? `Note provisoire : texte complet de l'annonce non lu (détails)` : `Indice de correspondance avec votre profil${match.track ? ` « ${match.track.name} »` : ''} (détails)`} onClick={() => setOpen((o) => !o)}>
             <CountUp value={match.score} />
-            {match.capped ? '?' : ''}
+            {match.provisional ? '~' : ''}
             {match.track && !match.out && <small className="badge-track">{match.track.name}</small>}
           </button>
         )}
@@ -1803,7 +1803,7 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
     const label = out ? 'Hors critères' : m === 'fav' ? 'Favori' : m === 'applied' || linkedOffer[i.id]?.sure ? 'Candidature créée' : i.contract ? (CONTRACT_LABEL[i.contract] ?? i.contract) : 'Annonce'
     // l'avis de Claude, quand il existe, prime sur la note calculée (comme sur les cartes)
     const sc = reviews[i.id]?.score ?? matches[i.id]?.score
-    return { label, tint, scoreKind: 'match', place: placeOf(i), why: out ? matches[i.id]?.out : undefined, score: out ? undefined : sc, isNew: isNewItem(i), pieces: [{ key: 'offer', kind: 'offer', label: 'Annonce', color: '#b45309' }] }
+    return { label, tint, scoreKind: 'match', provisional: !reviews[i.id] && !!matches[i.id]?.provisional, place: placeOf(i), why: out ? matches[i.id]?.out : undefined, score: out ? undefined : sc, isNew: isNewItem(i), pieces: [{ key: 'offer', kind: 'offer', label: 'Annonce', color: '#b45309' }] }
   }
   // CV du profil de recherche de l'annonce, sinon le CV de référence le plus proche de l'intitulé
   const refCvOf = (i: FeedItem) => {

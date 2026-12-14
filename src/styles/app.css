@@ -8943,3 +8943,6 @@ svg.filled { animation: star-pop var(--bounce-ms) var(--bounce); }
 .fd-place svg { flex: none; opacity: 0.75; }
 .fd-why { font-size: 11px; font-weight: 600; color: #ffb4a8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 :root:not([data-theme='dark']) .fd-why { color: #b4321f; }
+/* note provisoire (texte de l'annonce incomplet) : contour en pointillés, fond éteint, « ~ » devant le chiffre */
+.fd-match.prov { border-style: dashed; background: transparent; opacity: 0.85; }
+.fd-prov { font-style: normal; font-weight: 700; margin-right: 1px; opacity: 0.75; }

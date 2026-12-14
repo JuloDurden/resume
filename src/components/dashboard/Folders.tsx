@@ -1113,6 +1113,69 @@ export function FolderBoard<T extends { id: string }>({
     return () => window.removeEventListener('keydown', onKey)
   })
 
+  /* ---- disposition : le nombre de lignes commun aux zones qui donne les chemises les plus grandes à l'écran ---- */
+  const [rows, setRows] = useState(4)
+  const [boxSize, setBoxSize] = useState({ w: 0, h: 0 })
+  useEffect(() => {
+    const box = boxRef.current
+    if (!box) return
+    const ro = new ResizeObserver(() => setBoxSize({ w: box.clientWidth, h: box.clientHeight }))
+    ro.observe(box)
+    return () => ro.disconnect()
+  }, [])
+  const sizesKey = groups.map((g) => `${g.id}:${g.items.length}:${g.column ?? ''}`).join('|') + `/${[...folded].join(',')}`
+  useLayoutEffect(() => {
+    const box = boxRef.current
+    const inner = innerRef.current
+    if (!box || !inner || !boxSize.w) return
+    // mesures réelles : chemise, écarts de la grille, cadre d'une zone, pile d'une zone repliée
+    const card = inner.querySelector<HTMLElement>('.board-grid > *')
+    const grid = inner.querySelector<HTMLElement>('.board-grid')
+    const openZone = grid?.closest<HTMLElement>('.board-zone')
+    const cs = grid ? getComputedStyle(grid) : null
+    const cw = card?.offsetWidth || 250
+    const ch = card?.offsetHeight || 200
+    const gx = cs ? parseFloat(cs.columnGap) || 30 : 30
+    const gy = cs ? parseFloat(cs.rowGap) || 46 : 46
+    const padTop = cs ? parseFloat(cs.paddingTop) || 0 : 40
+    const chromeW = openZone && grid ? openZone.offsetWidth - grid.offsetWidth : 58
+    const chromeH = openZone && grid ? openZone.offsetHeight - grid.offsetHeight : 80
+    const zoneGap = parseFloat(getComputedStyle(inner).columnGap) || 56
+    const top = (barRef.current?.offsetHeight ?? 0) + 30
+    const availW = boxSize.w - 48
+    const availH = boxSize.h - top - 24
+    const foldedSize = (id: string) => {
+      const el = inner.querySelector<HTMLElement>(`.board-zone[data-zone="${id}"]`)
+      return { w: el?.offsetWidth ?? 300, h: el?.offsetHeight ?? 260 }
+    }
+    const zoneSize = (g: BoardGroup<T>, r: number) => {
+      if (folded.has(g.id)) return foldedSize(g.id)
+      const n = Math.max(1, g.items.length)
+      const c = Math.ceil(n / r)
+      const rr = Math.ceil(n / c)
+      return { w: chromeW + c * cw + (c - 1) * gx, h: chromeH + padTop + rr * ch + (rr - 1) * gy }
+    }
+    const maxN = Math.max(1, ...groups.filter((g) => !folded.has(g.id)).map((g) => g.items.length))
+    let best = { r: rows, z: -1 }
+    for (let r = 1; r <= Math.min(maxN, 12); r++) {
+      // zones posées l'une sous l'autre dans une même colonne : largeur la plus grande, hauteurs additionnées
+      const cols = new Map<string, { w: number; h: number }>()
+      for (const g of groups) {
+        const k = g.column && groups.some((x) => x.id === g.column) ? g.column : g.id
+        const z = zoneSize(g, r)
+        const c = cols.get(k)
+        cols.set(k, c ? { w: Math.max(c.w, z.w), h: c.h + 28 + z.h } : z)
+      }
+      const list = [...cols.values()]
+      const W = list.reduce((a, c) => a + c.w, 0) + zoneGap * Math.max(0, list.length - 1)
+      const H = Math.max(...list.map((c) => c.h))
+      const z = Math.min(1, availW / W, availH / H)
+      // à lisibilité égale, la disposition la plus large (moins de lignes)
+      if (z > best.z + 0.004) best = { r, z }
+    }
+    if (best.z > 0 && best.r !== rows) setRows(best.r)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sizesKey, boxSize.w, boxSize.h])
   const fitView = () => {
     const box = boxRef.current
     const inner = innerRef.current
@@ -1277,7 +1340,7 @@ export function FolderBoard<T extends { id: string }>({
             </span>
           </button>
         ) : (
-          <div className="board-grid" style={{ '--cols': big ? cols : Math.max(1, Math.min(8, Math.ceil(g.items.length / 4))) } as React.CSSProperties}>
+          <div className="board-grid" style={{ '--cols': big ? cols : Math.max(1, Math.ceil(Math.max(1, g.items.length) / rows)) } as React.CSSProperties}>
             {g.items.map((o) => (
               <Fragment key={o.id}>{card(o)}</Fragment>
             ))}

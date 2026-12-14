@@ -8969,44 +8969,41 @@ svg.filled { animation: star-pop var(--bounce-ms) var(--bounce); }
 @keyframes grade-shine { 0%, 55% { transform: translateX(-120%); } 85%, 100% { transform: translateX(120%); } }
 @media (prefers-reduced-motion: reduce) { .grade, .grade.g-S::after { animation: none; } }
 
-/* ---------- Sceau de rang en blason (dossiers d'annonces) : S soleil doublé polychrome, A holographique, B foil, C et D de base ---------- */
-.gseal { --rx: 0deg; --ry: 0deg; position: relative; flex: none; display: inline-block; line-height: 0; transform: perspective(260px) rotateX(var(--rx)) rotateY(var(--ry)) translateZ(0); transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); animation: gs-in 0.55s var(--bounce, cubic-bezier(0.34, 1.56, 0.64, 1)); }
-.gseal.tilt { transform: perspective(260px) rotateX(var(--rx)) rotateY(var(--ry)) scale(1.08); }
-.gseal > span, .gs-in > span { position: absolute; inset: 0; }
-.gs-in { clip-path: none; }
-.gs-in > span { clip-path: var(--cp); }
-.gs-halo { inset: -18% !important; border-radius: 50%; background: radial-gradient(closest-side, var(--gs-g), transparent); }
-.gs-ed { background: #121216; }
-/* mode clair : contour dans une teinte sombre de la couleur du blason plutôt que noir */
-:root:not([data-theme='dark']) .gs-ed { background: color-mix(in srgb, var(--gs-lo) 70%, var(--gs-c)); }
-:root:not([data-theme='dark']) .gs-tag { background: var(--gs-lo); }
-.gs-bs, .gs-pt, .gs-fx, .gs-gl { inset: 3px !important; }
-.gs-bs { background: radial-gradient(circle at 35% 25%, var(--gs-hi), var(--gs-c) 50%, var(--gs-lo)); }
-.gs-pt { background: var(--gs-pat); background-position: var(--px, 0) var(--py, 0); opacity: 0.5; mix-blend-mode: overlay; transition: background-position 0.3s ease-out; }
-.gs-gl { background: radial-gradient(circle at var(--gx, 30%) var(--gy, 20%), rgba(255, 255, 255, 0.5), transparent 45%); mix-blend-mode: overlay; opacity: 0; transition: opacity 0.3s; }
+/* ---------- Sceau de rang en pastille (charte Resume) : teinte du rang, liseré rempli à hauteur de la note, lettre Inter ---------- */
+.gseal { --rx: 0deg; --ry: 0deg; --gs-c: #8a8a8a; --gs-tx: #555; position: relative; flex: none; display: inline-grid; place-items: center; line-height: 0; transform: perspective(240px) rotateX(var(--rx)) rotateY(var(--ry)); transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); animation: gs-in 0.5s var(--bounce, cubic-bezier(0.34, 1.56, 0.64, 1)); }
+.gseal.tilt { transform: perspective(240px) rotateX(var(--rx)) rotateY(var(--ry)) scale(1.06); }
+.gs-in { position: absolute; inset: 0; border-radius: 29%; overflow: hidden; background: color-mix(in srgb, var(--gs-c) 15%, var(--panel)); }
+.gs-in > span { position: absolute; inset: 0; }
+.gs-gl { background: radial-gradient(circle at var(--gx, 30%) var(--gy, 20%), rgba(255, 255, 255, 0.35), transparent 55%); opacity: 0; transition: opacity 0.3s; mix-blend-mode: overlay; }
 .gseal.tilt .gs-gl { opacity: 1; }
-.gs-l { position: absolute; inset: 0; display: grid; place-items: center; padding: var(--gs-pad, 0); font: var(--fs) / 1 'Russo One', system-ui, sans-serif; transform: translate(var(--lx, 0), var(--ly, 0)); transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); pointer-events: none; }
-/* centrage optique mesuré sur la police (Russo One) : ses capitales sont 0,024 em au-dessus du centre de la ligne, et B, C, D un peu à droite */
-.gs-l s, .gs-l i { grid-area: 1 / 1; font-style: normal; text-decoration: none; transform: translate(var(--gs-dx, 0), 0.024em); }
-.gs-l s { color: rgba(0, 0, 0, 0.8); transform: translate(var(--gs-dx, 0), calc(0.024em + 2px)); }
-.gs-l i { background: var(--gs-lt, linear-gradient(#fff, #fff)); background-size: 250% 250%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: var(--gs-la, none); }
-.gs-tag { position: absolute; left: -4px; bottom: -2px; min-width: 16px; height: 16px; padding: 0 3px; border-radius: 8px; background: #121216; color: #fff; font: 700 12px/16px system-ui, sans-serif; font-style: normal; text-align: center; box-shadow: 0 0 0 1.5px var(--gs-c); }
-.gs-tag.claude { left: auto; right: -4px; color: #e9b6ff; }
-.gseal.prov .gs-in { filter: saturate(0.35) brightness(0.85); opacity: 0.85; }
-.gseal.prov .gs-halo { opacity: 0.3; }
-.gseal.g-S { --gs-c: #e7b400; --gs-hi: #fff2a8; --gs-lo: #8a5f00; --gs-g: rgba(255, 215, 0, 0.55); --gs-pad: 0 0 4% 0; --gs-pat: repeating-conic-gradient(from 0deg at 50% 50%, #fff 0 3deg, transparent 3deg 15deg), repeating-radial-gradient(circle at 50% 50%, transparent 0 3px, rgba(0, 0, 0, 0.27) 3px 4px); --gs-lt: linear-gradient(115deg, #fff7c2 20%, #ffffff 32%, #ffe066 44%, #fff7c2 60%); --gs-la: gs-sh 3s linear infinite; }
-.g-S .gs-fx { background: linear-gradient(115deg, transparent 25%, #ff8fb055 38%, #fff3a066 46%, #8fffd055 54%, #9fc8ff55 62%, transparent 75%); background-size: 260% 260%; mix-blend-mode: screen; animation: gs-sw 4s linear infinite; }
-.gseal.g-A { --gs-c: #a335ee; --gs-hi: #e2b8ff; --gs-lo: #4b0d80; --gs-g: rgba(163, 53, 238, 0.47); --gs-pad: 0 0 8% 0; --gs-pat: repeating-radial-gradient(circle at 50% 50%, transparent 0 4px, #fff 4px 5px), repeating-conic-gradient(#fff 0 6deg, transparent 6deg 30deg); --gs-lt: linear-gradient(120deg, #ffd6f5, #b9fbff, #fff, #ffb3ec, #b9fbff); --gs-la: gs-sh 2.6s ease-in-out infinite alternate; }
-.g-A .gs-fx { background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.15) 0 2px, transparent 2px 4px), linear-gradient(120deg, transparent 15%, #ff7ad9aa 38%, #7af7ffaa 55%, transparent 78%); background-size: 100% 100%, 250% 250%; mix-blend-mode: screen; animation: gs-sw2 2.6s ease-in-out infinite alternate; }
-.gseal.g-B { --gs-dx: -0.015em; --gs-c: #0070dd; --gs-hi: #a8d6ff; --gs-lo: #00346a; --gs-g: rgba(0, 112, 221, 0.4); --gs-pad: 0 0 10% 0; --gs-pat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='24'%3E%3Cpath d='M7 0l7 4v8l-7 4-7-4V4zM7 16v8M0 12v12M14 12v12' fill='none' stroke='%23fff' stroke-width='1'/%3E%3C/svg%3E") 0 0 / 9px 15px; --gs-lt: linear-gradient(125deg, #dfefff 30%, #fff 45%, #9fc4e6 55%, #dfefff 70%); --gs-la: gs-sh 3.2s ease-in-out infinite; }
-.g-B .gs-fx { background: linear-gradient(125deg, transparent 40%, #ffffff55 48%, #e8f6ff66 52%, transparent 60%); background-size: 300% 300%; mix-blend-mode: overlay; animation: gs-sw 3.2s ease-in-out infinite; }
-.gseal.g-C { --gs-c: #1fc600; --gs-hi: #c8ffb8; --gs-lo: #0b6a00; --gs-g: rgba(30, 255, 0, 0.33); --gs-dx: -0.01em; --gs-pat: repeating-radial-gradient(circle at 50% 50%, transparent 0 3px, #fff 3px 4px); }
-.gseal.g-D { --gs-dx: -0.01em; --gs-c: #8a8a8a; --gs-hi: #e6e6e6; --gs-lo: #4a4a4a; --gs-g: rgba(157, 157, 157, 0.2); --gs-pat: conic-gradient(#fff 25%, transparent 0 50%, #fff 0 75%, transparent 0) 0 0 / 8px 8px; }
+.gs-ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.gs-ring path { fill: none; stroke-width: 9.5; stroke-linecap: round; }
+.gs-track { stroke: color-mix(in srgb, var(--gs-c) 22%, transparent); }
+.gs-bar { stroke: var(--gs-c); transition: stroke-dasharray 0.9s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.gs-l { position: relative; font: 900 var(--fs) / 1 Inter, system-ui, sans-serif; color: var(--gs-tx); letter-spacing: -0.02em; transform: translateY(0.02em); }
+.gs-tag { position: absolute; left: -5px; bottom: -4px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px; background: var(--panel); color: var(--gs-tx); font: 800 11px/15px Inter, system-ui, sans-serif; font-style: normal; text-align: center; box-shadow: 0 0 0 1.5px var(--gs-c); }
+.gs-tag.claude { left: auto; right: -5px; }
+.gseal.prov .gs-bar { stroke-dasharray: 3 4 !important; opacity: 0.8; }
+.gseal.prov .gs-in { background: color-mix(in srgb, var(--gs-c) 7%, var(--panel)); }
+.gseal.g-S { --gs-c: #e0a800; --gs-tx: #8a6200; }
+.gseal.g-A { --gs-c: #a335ee; --gs-tx: #6a1aa8; }
+.gseal.g-B { --gs-c: #0070dd; --gs-tx: #004a94; }
+.gseal.g-C { --gs-c: #18b000; --gs-tx: #0f6e00; }
+.gseal.g-D { --gs-c: #9d9d9d; --gs-tx: #5c5c5c; }
+:root[data-theme='dark'] .gseal.g-S { --gs-c: #ffd700; --gs-tx: #ffd700; }
+:root[data-theme='dark'] .gseal.g-A { --gs-c: #b65cf5; --gs-tx: #d29bff; }
+:root[data-theme='dark'] .gseal.g-B { --gs-c: #2a8cf0; --gs-tx: #6fb6ff; }
+:root[data-theme='dark'] .gseal.g-C { --gs-c: #2ee015; --gs-tx: #5cff45; }
+:root[data-theme='dark'] .gseal.g-D { --gs-tx: #c4c4c4; }
+/* effets selon le rang, discrets : S reflet doré, A holographique, B foil */
+.g-S .gs-fx { background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.45) 45%, rgba(255, 233, 160, 0.45) 52%, transparent 65%); background-size: 250% 250%; mix-blend-mode: overlay; animation: gs-sw 3.4s linear infinite; }
+.g-A .gs-fx { background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.08) 0 2px, transparent 2px 4px), linear-gradient(120deg, transparent 20%, #ff7ad966 40%, #7af7ff66 55%, transparent 75%); background-size: 100% 100%, 250% 250%; mix-blend-mode: screen; animation: gs-sw2 2.6s ease-in-out infinite alternate; }
+.g-B .gs-fx { background: linear-gradient(125deg, transparent 42%, rgba(255, 255, 255, 0.3) 50%, transparent 58%); background-size: 300% 300%; mix-blend-mode: overlay; animation: gs-sw 3.2s ease-in-out infinite; }
+:root:not([data-theme='dark']) .g-A .gs-fx { mix-blend-mode: multiply; opacity: 0.5; }
 @keyframes gs-sw { 0% { background-position: 100% 100%; } 100% { background-position: 0 0; } }
 @keyframes gs-sw2 { 0% { background-position: 0 0, 100% 100%; } 100% { background-position: 0 0, 0 0; } }
-@keyframes gs-sh { 0% { background-position: 100% 50%; } 100% { background-position: 0 50%; } }
-@keyframes gs-in { from { transform: perspective(260px) scale(1.5) rotate(-12deg); opacity: 0; } 60% { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .gseal, .gseal * { animation: none !important; } }
+@keyframes gs-in { from { transform: perspective(240px) scale(0.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .gseal, .gseal * { animation: none !important; transition: none !important; } }
 /* dans le rabat, à côté du titre (coin haut droit) */
 .fd-seal { position: absolute; top: 8px; right: 9px; z-index: 3; }
-.fd-front:has(> .fd-seal) .fd-top { padding-right: 52px; }
+.fd-front:has(> .fd-seal) .fd-top { padding-right: 50px; }

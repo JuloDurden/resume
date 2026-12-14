@@ -523,6 +523,25 @@ function degreeOf(text: string, mine: number, years = 0): MatchResult['degree'] 
   return { required: req, strict, quote, factor: strict ? (gap >= 2 ? 0.4 : 0.55) : gap >= 2 ? 0.6 : 0.75 }
 }
 
+/** Nombre de savoir-faire distincts : deux compétences qui partagent un mot porteur (hors mots trop généraux) n'en font qu'un. */
+const GENERIC_ROOTS = new Set(['equip', 'gestion', 'travail', 'assur', 'compet', 'princip', 'outil', 'activit', 'mettr', 'oeuvr', 'realis'].map((w) => short(w)))
+const SOFT = /\b(esprit|sens (du|de l|des)|travail\w* en (equipe|groupe)|en groupe|autonomi\w*|rigueur|rigoureu\w*|curiosit\w*|dynami\w*|relationnel|qualites? d.ecoute|adaptabilit\w*|initiative|polyvalen\w*|motivation|ponctualit\w*|bienveillan\w*|aisance)\b/
+export function conceptCount(list: string[]): number {
+  const groups: Set<string>[] = []
+  const soft = new Map<Set<string>, boolean>()
+  for (const s of list) {
+    const roots = new Set(romeWords(s).map(short).filter((r) => !GENERIC_ROOTS.has(r)))
+    if (!roots.size) roots.add(strip(s))
+    const hit = groups.filter((g) => [...roots].some((r) => g.has(r)))
+    const merged = new Set([...roots, ...hit.flatMap((g) => [...g])])
+    for (const g of hit) groups.splice(groups.indexOf(g), 1)
+    groups.push(merged)
+    soft.set(merged, (hit.every((g) => soft.get(g)) || !hit.length) && SOFT.test(strip(s)))
+  }
+  // qualités personnelles (esprit d'équipe, sens du service, autonomie) : demandées partout, elles comptent pour moitié
+  return groups.reduce((n, g) => n + (soft.get(g) ? 0.5 : 1), 0)
+}
+
 export function matchItem(i: FeedItem, p: ProfileData, pref: LevelPref = 'any'): MatchResult {
   const body = [i.fullText ?? '', i.description ?? '', i.facts?.education ?? '', i.facts?.experience ?? '', i.facts?.skills ?? ''].join('\n')
   const text = `${i.title}\n${body}`
@@ -625,7 +644,9 @@ export function matchItem(i: FeedItem, p: ProfileData, pref: LevelPref = 'any'):
       }
     }
     const total = p.skills.length + rome.length
-    skills = { v: Math.min(1, matched.length / Math.min(total, 8)), matched, total, quotes }
+    // compétences proches comptées une fois (« Coordination d'équipe », « Coordonner l'activité d'une équipe » : un seul savoir-faire)
+    const concepts = conceptCount(matched)
+    skills = { v: Math.min(1, concepts / Math.min(total, 8)), matched, total, quotes }
   }
 
   let level = levelOf(i, text, pref, p.years)
@@ -742,6 +763,8 @@ export function resolveProfile(saved: MatchProfile | undefined, docs: ResumeDoc[
   })()
   const targets = saved?.targets?.length ? saved.targets : defaultTargets(alerts, cv)
   const pool = saved?.tracks?.length ? experiencePool(docs) : []
+  // « Mes compétences » (page Mes métiers) valent pour tous les profils de recherche
+  const have = saved?.skillProfile?.have ?? []
   const tracks: TrackData[] | undefined = saved?.tracks?.length
     ? saved.tracks.map((t) => {
         const tcv = docs.find((d) => d.id === t.cvId) ?? cv
@@ -751,8 +774,8 @@ export function resolveProfile(saved: MatchProfile | undefined, docs: ResumeDoc[
           targets: t.targets,
           // compétences ajoutées : les courtes (« Jira ») cherchées telles quelles, les phrases de fiche métier
           // (« Encadrer et coordonner une équipe ») retrouvées comme les savoir-faire ROME, dans une même phrase de l'annonce
-          skills: [...new Set([...cvSkills(tcv), ...(t.skills ?? []).filter((x) => !isPhrase(x))])],
-          romeSkills: [...new Set([...trackRomeSkills(t.id, saved.experiences), ...(t.skills ?? []).filter(isPhrase)])],
+          skills: [...new Set([...cvSkills(tcv), ...[...(t.skills ?? []), ...have].filter((x) => !isPhrase(x))])],
+          romeSkills: [...new Set([...trackRomeSkills(t.id, saved.experiences), ...[...(t.skills ?? []), ...have].filter(isPhrase)])],
           expertise: t.skills ?? [],
           level: t.level,
           years: trackYears(t.id, pool, saved.experiences),
@@ -764,7 +787,8 @@ export function resolveProfile(saved: MatchProfile | undefined, docs: ResumeDoc[
   return {
     cv,
     targets: tracks ? [...new Set(tracks.flatMap((t) => t.targets))] : targets,
-    skills: cvSkills(cv),
+    skills: [...new Set([...cvSkills(cv), ...have.filter((x) => !isPhrase(x))])],
+    romeSkills: have.filter(isPhrase),
     degree: saved?.degree ?? 2,
     past: (pool.length ? pool : experiencePool(docs)).map((e) => e.title),
     home,

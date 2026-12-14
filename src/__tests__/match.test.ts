@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FeedItem } from '../types'
-import { contractsOf, experienceOf, levelScore, matchBest, matchItem, payOf, pickCommune, placeName, applyLearning, lacksOf } from '../lib/match'
+import { contractsOf, experienceOf, levelScore, matchBest, matchItem, payOf, pickCommune, placeName, applyLearning, lacksOf, resolveProfile } from '../lib/match'
 import { trackYears } from '../lib/tracks'
 import type { RomeIndex } from '../lib/rome'
 import type { RomeNear } from '../lib/romeNear'
@@ -383,5 +383,13 @@ describe('Crédit Agricole : deux voies d’accès et ajout manuel', () => {
     const b = matchItem(item({ id: 'feed-x', title: 'Conseiller clientèle banque', fullText: txt }), p)
     expect(a.title.ignored).toBe(true)
     expect(a.score).toBeGreaterThan(b.score)
+  })
+})
+
+describe('Mes compétences (page Mes métiers)', () => {
+  it('valent pour tous les profils de recherche', () => {
+    const r = resolveProfile({ tracks: [{ id: 't', name: 'T', targets: ['Manager'], skills: [] }], skillProfile: { have: ['Relation client', 'Ecouter les besoins des clients'], done: [] } } as never, [], [])
+    expect(r.tracks?.[0].skills).toContain('Relation client')
+    expect(r.tracks?.[0].romeSkills).toContain('Ecouter les besoins des clients')
   })
 })

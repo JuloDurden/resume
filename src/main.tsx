@@ -15,6 +15,7 @@ import { initMotion } from './lib/motion'
 initTheme()
 initWidth()
 initMotion()
+import '@fontsource/russo-one/latin-400.css'
 import './styles/app.css'
 import { startAutoSync } from './store/sync'
 

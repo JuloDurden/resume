@@ -86,7 +86,7 @@ function ScoreRing({ value, size = 40, kind = 'ats', provisional }: { value: num
   const v = useCountUp(value, 900) ?? value
   const tone = value >= 75 ? 'good' : value >= 50 ? 'mid' : 'low'
   // annonces : un rang S à D (rareté des jeux de rôle), pour ne pas confondre avec la note ATS chiffrée des candidatures
-  if (kind === 'match') return <GradeSeal score={value} provisional={provisional} size={size * 1.25} />
+  if (kind === 'match') return <GradeSeal score={value} provisional={provisional} size={size * 1.15} />
   const r = size / 2 - 3.5
   const c = 2 * Math.PI * r
   return (
@@ -172,7 +172,7 @@ export function FolderCard({ offer, docs, next, onOpen, hidden, look, selected, 
           </span>
           {best !== undefined && look?.scoreKind !== 'match' && <ScoreRing value={best} kind={look?.scoreKind} provisional={look?.provisional} />}
         </span>
-        {best !== undefined && look?.scoreKind === 'match' && <GradeSeal score={best} provisional={look?.provisional} size={46} className="fd-seal" />}
+        {best !== undefined && look?.scoreKind === 'match' && <GradeSeal score={best} provisional={look?.provisional} size={42} className="fd-seal" />}
         <span className="fd-company">{offer.company ?? 'Entreprise non renseignée'}</span>
         {(look?.place ?? offer.location) && (
           <span className="fd-place">

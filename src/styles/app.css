@@ -8662,7 +8662,7 @@ svg.filled { animation: star-pop var(--bounce-ms) var(--bounce); }
 .bar-group .icon-btn:disabled { opacity: 0.45; }
 @keyframes vp-in { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
 /* case de sélection des dossiers : au survol, et toujours visible pendant une sélection */
-.fd-check { position: absolute; top: 2px; right: 6px; z-index: 6; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; border: 1.5px solid color-mix(in srgb, var(--ink) 35%, transparent); background: var(--panel); color: var(--accent-ink); opacity: 0; transform: scale(0.8); transition: opacity 0.2s, transform 0.3s var(--spring), background 0.2s; }
+.fd-check { position: absolute; top: 24px; left: 8px; z-index: 6; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; border: 1.5px solid color-mix(in srgb, var(--ink) 35%, transparent); background: var(--panel); color: var(--accent-ink); opacity: 0; transform: scale(0.8); transition: opacity 0.2s, transform 0.3s var(--spring), background 0.2s; }
 .fd:hover .fd-check,
 .fd-selecting .fd-check { opacity: 1; transform: none; }
 .fd-selected .fd-check { background: var(--accent); border-color: var(--accent); }
@@ -8777,7 +8777,6 @@ svg.filled { animation: star-pop var(--bounce-ms) var(--bounce); }
 .fd-ribbon::after { bottom: 0; right: 0; }
 .fd-ribbon span { position: absolute; top: 18px; right: -27px; width: 112px; padding: 4px 0; transform: rotate(45deg); background: linear-gradient(180deg, #f43f5e, #e11d48); color: #fff; font: 800 11px/1.1 inherit; font-family: inherit; letter-spacing: 0.14em; text-align: center; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.25); box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35); animation: ribbon-in 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
 @keyframes ribbon-in { from { transform: rotate(45deg) translateY(-26px); opacity: 0; } to { transform: rotate(45deg); opacity: 1; } }
-.fd-new .fd-check { right: 64px; }
 @media (prefers-reduced-motion: reduce) { .fd-ribbon span { animation: none; } }
 /* dossier ouvert : critères de la note sous l'anneau, logo à gauche du pied */
 .fo-score { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; flex-shrink: 0; }

@@ -1145,6 +1145,31 @@ export function FolderBoard<T extends { id: string }>({
 
   // le plan suit la taille de la fenêtre tant qu'on ne l'a pas zoomé ou déplacé soi-même
   const manual = useRef(false)
+  // le contenu change de taille (annonces notées, zones qui se remplissent) : recadrage tant qu'on n'a pas bougé le plan
+  useEffect(() => {
+    const inner = innerRef.current
+    if (!inner) return
+    let t = 0
+    const ro = new ResizeObserver(() => {
+      clearTimeout(t)
+      t = window.setTimeout(() => !manual.current && !focusRef.current && fit(true), 120)
+    })
+    ro.observe(inner)
+    return () => {
+      ro.disconnect()
+      clearTimeout(t)
+    }
+  }, [fit])
+  // de nouvelles chemises arrivent (veille, ajout) : le plan se recadre pour toutes les montrer
+  const total = groups.reduce((n, g) => n + g.items.length, 0)
+  const prevTotal = useRef(total)
+  useEffect(() => {
+    const before = prevTotal.current
+    prevTotal.current = total
+    if (total <= before || focusRef.current) return
+    const t = window.setTimeout(() => fit(true), 120)
+    return () => clearTimeout(t)
+  }, [total, fit])
   useEffect(() => {
     let t = 0
     const on = () => {
@@ -1252,7 +1277,7 @@ export function FolderBoard<T extends { id: string }>({
             </span>
           </button>
         ) : (
-          <div className="board-grid" style={{ '--cols': big ? cols : g.items.length <= 9 ? Math.min(3, Math.max(1, g.items.length)) : Math.min(8, Math.ceil(Math.sqrt(g.items.length * 1.8))) } as React.CSSProperties}>
+          <div className="board-grid" style={{ '--cols': big ? cols : Math.max(1, Math.min(8, Math.ceil(g.items.length / 4))) } as React.CSSProperties}>
             {g.items.map((o) => (
               <Fragment key={o.id}>{card(o)}</Fragment>
             ))}

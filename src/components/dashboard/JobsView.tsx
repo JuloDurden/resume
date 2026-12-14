@@ -1456,6 +1456,40 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
   const [settings, setSettings] = useState(false)
   // date de la visite précédente, lue une fois le stockage local chargé (pour signaler les nouveautés)
   const [lastSeen, setLastSeen] = useState(0)
+  // nouveautés : une annonce arrivée depuis le début du suivi reste « NEW » jusqu'à ce qu'on l'ouvre (14 jours au plus)
+  const [opened, setOpened] = useState<Record<string, number>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('resume-jobs-opened') ?? '{}')
+    } catch {
+      return {}
+    }
+  })
+  const markOpened = (id: string) =>
+    setOpened((o) => {
+      if (o[id]) return o
+      const cut = Date.now() - 30 * 86400000
+      const n = Object.fromEntries(Object.entries({ ...o, [id]: Date.now() }).filter(([, t]) => t > cut))
+      try {
+        localStorage.setItem('resume-jobs-opened', JSON.stringify(n))
+      } catch {
+        /* ignore */
+      }
+      return n
+    })
+  const newSince = (() => {
+    try {
+      const v = Number(localStorage.getItem('resume-new-since'))
+      if (v) return v
+      if (lastSeen > 0) localStorage.setItem('resume-new-since', String(lastSeen))
+    } catch {
+      /* ignore */
+    }
+    return lastSeen
+  })()
+  const isNewItem = (i: FeedItem) => {
+    const t = i.firstSeen ? new Date(i.firstSeen).getTime() : 0
+    return newSince > 0 && t > newSince && Date.now() - t < 14 * 86400000 && !opened[i.id]
+  }
   // la liste n'apparaît qu'une fois les annonces ET leurs marques (masquées, postulées, exclusions) chargées : sinon des annonces déjà écartées s'affichent un instant
   const docsReady = useDocs((s) => s.hydrated)
   const [feedReady, setFeedReady] = useState(() => useFeed.persist.hasHydrated())
@@ -1751,10 +1785,12 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
   const asOffer = (i: FeedItem): Offer =>
     ({ id: i.id, title: i.title, company: i.company, location: locationOf(i).loc, salary: i.salary, description: i.fullText ?? i.description, url: i.url, contract: i.contract ? CONTRACT_LABEL[i.contract] ?? i.contract : undefined, createdAt: 0, updatedAt: 0 }) as unknown as Offer
   // ville et distance depuis chez vous (calculée par la note)
+  // lieu de la chemise : un lieu reconnu (pas une adresse web ni un nom d'entreprise rangés par erreur dans le champ lieu), avec la distance
   const placeOf = (i: FeedItem) => {
-    const loc = locationOf(i).loc
-    const km = matches[i.id]?.place.label.match(/^\d+ km/)?.[0]
-    return [loc, km].filter(Boolean).join(' · ') || undefined
+    const w = locationOf(i)
+    const loc = (/https?:|www\.|\.(fr|com)\b/i.test(w.loc ?? '') ? undefined : w.fromText || placeName(w.loc) || /^\s*(occitanie|[iî]le-de-france|r[ée]gion|france|t[ée]l[ée]travail|remote|full remote)/i.test(w.loc ?? '') ? w.loc : undefined)?.replace(/\s+/g, ' ').trim()
+    const km = matches[i.id]?.place.label.match(/^([1-9]\d*) km/)?.[0]
+    return [loc ?? 'Lieu non précisé', km].filter(Boolean).join(' · ')
   }
   const jobLook = (i: FeedItem): FolderLook => {
     const z = zoneOf(i)
@@ -1767,22 +1803,15 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
     const label = out ? 'Hors critères' : m === 'fav' ? 'Favori' : m === 'applied' || linkedOffer[i.id]?.sure ? 'Candidature créée' : i.contract ? (CONTRACT_LABEL[i.contract] ?? i.contract) : 'Annonce'
     // l'avis de Claude, quand il existe, prime sur la note calculée (comme sur les cartes)
     const sc = reviews[i.id]?.score ?? matches[i.id]?.score
-    return { label, tint, scoreKind: 'match', place: placeOf(i), why: out ? matches[i.id]?.out : undefined, score: out ? undefined : sc, isNew: !!i.firstSeen && new Date(i.firstSeen).getTime() > lastSeen && lastSeen > 0, pieces: [{ key: 'offer', kind: 'offer', label: 'Annonce', color: '#b45309' }] }
+    return { label, tint, scoreKind: 'match', place: placeOf(i), why: out ? matches[i.id]?.out : undefined, score: out ? undefined : sc, isNew: isNewItem(i), pieces: [{ key: 'offer', kind: 'offer', label: 'Annonce', color: '#b45309' }] }
   }
   // CV du profil de recherche de l'annonce, sinon le CV de référence le plus proche de l'intitulé
   const refCvOf = (i: FeedItem) => {
     const track = profile.tracks?.find((t) => t.id === matches[i.id]?.track?.id)
     return (track?.cv?.reference ? track.cv : undefined) ?? bestReference(i.title, cvs.filter((d) => d.reference)) ?? track?.cv ?? profile.cv
   }
-  // sur la chemise : l'ancienneté et le lieu (avec la distance quand elle est connue), plutôt que le site d'origine
-  const jobNext = (i: FeedItem) => {
-    // un lieu reconnu seulement (pas une adresse web ni un nom d'entreprise rangés par erreur dans le champ lieu)
-    const w = locationOf(i)
-    const loc = (w.fromText || placeName(w.loc) || /^\s*(occitanie|[iî]le-de-france|r[ée]gion|france|t[ée]l[ée]travail|remote|full remote)/i.test(w.loc ?? '') ? w.loc : undefined)?.replace(/\s+/g, ' ').trim()
-    const km = matches[i.id]?.place.label.match(/^([1-9]\d*) km/)?.[0]
-    const where = loc ? (loc.length > 34 ? `${loc.slice(0, 33)}…` : loc) : 'Lieu non précisé'
-    return `${ago(i.date)} · ${where}${km ? ` (${km})` : ''}`
-  }
+  // sur la chemise : l'ancienneté seule (le lieu a sa propre ligne, sous l'entreprise)
+  const jobNext = (i: FeedItem) => ago(i.date)
 
   const apply = (i: FeedItem) => {
     offerFor(i)
@@ -2031,7 +2060,7 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
               overlay={bar}
               overlayBottom={bottom}
               emptyText={metier ? 'Aucune annonce de la veille pour ce métier pour l’instant.' : q || quick.length ? 'Aucune annonce pour cette recherche.' : filter === 'new' ? 'Toutes les annonces ont été triées.' : filter === 'out' ? 'Aucune offre hors de votre périmètre.' : filter === 'expired' ? 'Aucune annonce expirée.' : 'Rien ici pour le moment.'}
-              card={(i) => <FolderCard offer={asOffer(i)} docs={[]} next={jobNext(i)} look={jobLook(i)} onOpen={(el) => setJobFolder({ id: i.id, el })} selected={selected.has(i.id)} onSelect={(v) => toggle(i.id, v)} selecting={selMode} />}
+              card={(i) => <FolderCard offer={asOffer(i)} docs={[]} next={jobNext(i)} look={jobLook(i)} onOpen={(el) => { setJobFolder({ id: i.id, el }); markOpened(i.id) }} selected={selected.has(i.id)} onSelect={(v) => toggle(i.id, v)} selecting={selMode} />}
             />
           ) : shown.length ? (
             <div ref={listRef} className={`job-list${density === 'compact' ? ' dense' : ''}${density === 'cards' ? ' tiles' : ''}${openId && shown.some((x) => x.id === openId) ? ' has-open' : ''}${selMode ? ' selecting' : ''}`}>
@@ -2063,7 +2092,7 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
                       </button>
                     ) : (
                       items.map((i) => (
-                        <JobCard key={i.id} item={i} onExternal={() => setExtFor(i)} compact={density === 'compact'} tiles={density === 'cards'} open={openId === i.id} onOpen={(v) => setOpenId(v ? i.id : null)} flash={flash?.id === i.id ? flash : undefined} tracks={profile.tracks} onTrack={(t) => setTrackFor(expand([i.id]), t)} linked={linkedOffer[i.id]} offers={offersList} onLink={(o) => linkTo(i, o)} degraded={Object.keys(feed?.sources?.degraded ?? {}).some((h) => i.url.includes(h))} salary={salaries[i.id]} flags={flagsOf[i.id] ?? []} others={(groupOf.get(i.id)?.members ?? []).filter((m) => m.id !== i.id && m.url !== i.url)} mark={markOf(i.id)} onMark={(st) => markGroup([i.id], st)} onTailor={() => tailor(i)} selected={selected.has(i.id)} onSelect={(v) => toggle(i.id, v)} alertNames={i.alerts.map((a) => names[a]).filter(Boolean)} match={matches[i.id]} review={reviews[i.id]} onApply={() => apply(i)} isNew={!!i.firstSeen && new Date(i.firstSeen).getTime() > lastSeen && lastSeen > 0} />
+                        <JobCard key={i.id} item={i} onExternal={() => setExtFor(i)} compact={density === 'compact'} tiles={density === 'cards'} open={openId === i.id} onOpen={(v) => { setOpenId(v ? i.id : null); if (v) markOpened(i.id) }} flash={flash?.id === i.id ? flash : undefined} tracks={profile.tracks} onTrack={(t) => setTrackFor(expand([i.id]), t)} linked={linkedOffer[i.id]} offers={offersList} onLink={(o) => linkTo(i, o)} degraded={Object.keys(feed?.sources?.degraded ?? {}).some((h) => i.url.includes(h))} salary={salaries[i.id]} flags={flagsOf[i.id] ?? []} others={(groupOf.get(i.id)?.members ?? []).filter((m) => m.id !== i.id && m.url !== i.url)} mark={markOf(i.id)} onMark={(st) => markGroup([i.id], st)} onTailor={() => tailor(i)} selected={selected.has(i.id)} onSelect={(v) => toggle(i.id, v)} alertNames={i.alerts.map((a) => names[a]).filter(Boolean)} match={matches[i.id]} review={reviews[i.id]} onApply={() => apply(i)} isNew={isNewItem(i)} />
                       ))
                     )}
                   </section>

@@ -218,7 +218,7 @@ describe('expérience et domaine', () => {
   })
   it("reconnaît un domaine d'expertise du profil dans l'intitulé (F&L)", () => {
     const m = matchItem(item({ title: 'Formateur / Formatrice Expert(e) Rayon F&L H/F' }), { ...p, targets: ["Responsable d'exploitation"], expertise: ['fruits et légumes'] })
-    expect(m.title.v).toBe(0.5)
+    expect(m.title.v).toBe(0.9)
   })
 })
 
@@ -344,5 +344,15 @@ describe('note provisoire, lieu inconnu, apprentissage', () => {
     expect(applyLearning(r, { title: 'Formateur' } as never, L).score).toBe(80)
     const low = { score: 60, title: { v: 0.5, target: 'x' } } as never
     expect(applyLearning(low, { title: 'Formateur' } as never, L).score).toBeLessThan(60)
+  })
+})
+
+describe('transmission du métier exercé', () => {
+  it('« Formateur Expert Rayon F&L » avec une expertise fruits et légumes est une forte correspondance', () => {
+    const pp = { ...p, targets: ['Responsable de magasin'], expertise: ['fruits et légumes'] }
+    const m = matchItem(item({ title: 'Formateur Expert Fruits et Légumes' }), pp)
+    expect(m.title.v).toBe(0.9)
+    const n = matchItem(item({ title: 'Vendeur Fruits et Légumes' }), pp)
+    expect(n.title.v).toBeLessThan(0.9)
   })
 })

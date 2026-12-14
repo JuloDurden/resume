@@ -544,13 +544,15 @@ export function matchItem(i: FeedItem, p: ProfileData, pref: LevelPref = 'any'):
     if (v > title.v) title = { v, target: t, other: otherDomain }
   }
   // domaine d'expertise du profil dans l'intitulé (« Formateur Rayon F&L » pour 18 ans de fruits et légumes) : correspondance partielle
-  if (title.v < 0.5 && p.expertise?.length) {
+  // former ou conseiller dans ce domaine (« Formateur Expert Rayon F&L ») : transmettre le métier exercé, forte correspondance
+  const teach = /\b(formateur|formatrice|expert|experte|referent|referente|consultant|consultante|animateur|animatrice|coach|tuteur|tutrice)\b/.test(strip(i.title))
+  if (title.v < (teach ? 0.9 : 0.5) && p.expertise?.length) {
     const tseq = ` ${words(i.title).flatMap(canon).join(' ')} `
     const e = p.expertise.find((x) => {
       const w = words(x).flatMap(canon)
       return w.length > 0 && w.join(' ').length > 3 && tseq.includes(` ${w.join(' ')} `)
     })
-    if (e) title = { v: 0.5, target: `domaine : ${e}`, other: otherDomain }
+    if (e) title = teach ? { v: 0.9, target: `transmission de votre domaine : ${e}` } : { v: 0.5, target: `domaine : ${e}`, other: otherDomain }
   }
   // métier ROME de l'annonce : proche d'un métier visé ou exercé (mobilités du ROME), ou sans rapport avec vos profils
   let romeRes: MatchResult['rome']

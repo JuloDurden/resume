@@ -537,7 +537,7 @@ function MatchChips({ m, active, onFocus, textLoc, limit }: { m: MatchResult; ac
     el: (
       <span key="title" className={tCls} title={`Intitulé comparé à vos métiers visés${m.title.target ? ` (${m.title.target})` : ''}`}>
         <Target size={12} />{' '}
-        {compact ? (m.title.other ? `Autre métier : ${m.title.other}` : m.title.v >= 0.75 ? 'Intitulé visé' : m.title.v >= 0.4 ? 'Intitulé proche' : 'Intitulé éloigné') : <>Intitulé {pct(m.title.v)}{m.title.target && m.title.v > 0 ? ` (${m.title.target})` : ''}{m.title.other ? `, autre métier : « ${m.title.other} »` : ''}</>}
+        {compact ? (m.title.other ? `Autre métier : ${m.title.other}` : m.title.target?.startsWith('transmission') ? 'Formation dans votre domaine' : m.title.v >= 0.75 ? 'Intitulé visé' : m.title.v >= 0.4 ? 'Intitulé proche' : 'Intitulé éloigné') : <>Intitulé {pct(m.title.v)}{m.title.target && m.title.v > 0 ? ` (${m.title.target})` : ''}{m.title.other ? `, autre métier : « ${m.title.other} »` : ''}</>}
       </span>
     ),
   })

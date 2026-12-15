@@ -1,6 +1,7 @@
 import type { Offer } from '../../types'
 import { domainOf } from '../../lib/offers'
 import { appliedAt, isDue } from '../../lib/followup'
+import { WeeklyReport, weekStart } from './WeeklyReport'
 
 const DAY = 86400000
 const SENT = new Set(['applied', 'interview', 'rejected', 'silent', 'offer'])
@@ -21,14 +22,6 @@ const siteOf = (o: Offer) => {
   return SITES.find(([re]) => re.test(d))?.[1] ?? (d ? 'Site de l\'employeur' : 'Candidature directe')
 }
 
-/** Lundi de la semaine d'une date. */
-const weekStart = (t: number) => {
-  const d = new Date(t)
-  d.setHours(0, 0, 0, 0)
-  d.setDate(d.getDate() - ((d.getDay() + 6) % 7))
-  return d.getTime()
-}
-
 function Kpi({ value, label, sub, tone }: { value: string | number; label: string; sub?: string; tone?: 'ok' | 'warn' }) {
   return (
     <div className={`kpi${tone ? ` ${tone}` : ''}`}>
@@ -43,6 +36,7 @@ export function OfferStats({ offers }: { offers: Offer[] }) {
   const now = Date.now()
   const sent = offers.filter((o) => SENT.has(o.status ?? 'todo'))
   const sentAt = (o: Offer) => appliedAt(o) ?? o.statusAt?.interview ?? o.statusAt?.rejected ?? o.createdAt
+  const isSent = (o: Offer) => SENT.has(o.status ?? 'todo')
   // un entretien passé compte, même si la candidature a été refusée ou est restée sans réponse ensuite
   const hadInterview = (o: Offer) => o.status === 'interview' || o.status === 'offer' || !!o.statusAt?.interview || !!o.interviews?.length
   // « Sans réponse » n'est pas une réponse, sauf s'il y a eu entretien avant
@@ -62,10 +56,6 @@ export function OfferStats({ offers }: { offers: Offer[] }) {
     .filter((x): x is number => x !== undefined)
   const delay = delays.length ? Math.round(delays.reduce((a, b) => a + b, 0) / delays.length) : undefined
 
-  // candidatures par semaine, sur 10 semaines
-  const weeks = Array.from({ length: 10 }, (_, i) => weekStart(now) - (9 - i) * 7 * DAY)
-  const perWeek = weeks.map((w) => sent.filter((o) => sentAt(o) >= w && sentAt(o) < w + 7 * DAY).length)
-  const maxWeek = Math.max(1, ...perWeek)
 
   // efficacité par site
   const bySite = new Map<string, { sent: number; answers: number; interviews: number }>()
@@ -105,21 +95,9 @@ export function OfferStats({ offers }: { offers: Offer[] }) {
       </div>
 
       <div className="stats-grid">
-        <section className="stats-card">
-          <h4>Candidatures par semaine</h4>
-          <div className="week-bars">
-            {perWeek.map((n, i) => (
-              <div key={weeks[i]} className="week-bar" title={`Semaine du ${new Date(weeks[i]).toLocaleDateString('fr-FR')} : ${n}`}>
-                <span className="bar" style={{ height: `${(n / maxWeek) * 100}%` }}>
-                  {n > 0 && <b>{n}</b>}
-                </span>
-                <em>{new Date(weeks[i]).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}</em>
-              </div>
-            ))}
-          </div>
-        </section>
+        <WeeklyReport offers={offers} sentAt={sentAt} isSent={isSent} />
 
-        <section className="stats-card">
+        <section className="stats-card wide">
           <h4>Entonnoir</h4>
           <div className="funnel">
             {funnel.map((f) => (

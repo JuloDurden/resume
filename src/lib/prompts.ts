@@ -91,7 +91,7 @@ Il n'y a pas d'annonce : ne parle jamais d'« offre » ni d'« annonce ». Pars 
 - 220 à 320 mots, 4 ou 5 paragraphes courts, phrases courtes, langage courant.
 - Ouverture : pas de formule convenue (« Je me permets… », « Votre offre a retenu toute mon attention », « Fort de… »). Pars d'une chose vécue dans mon parcours qui fait écho au poste, en une ou deux phrases concrètes, puis relie-la à l'offre.
 - Raconte plutôt qu'énumérer : une ou deux situations réelles tirées du CV, avec un détail concret (l'outil, le contexte, ce que j'ai fait, ce que ça a changé pour les équipes). Ne recopie pas le CV et n'aligne pas ses chiffres, ses outils et ses compétences.
-- Honnêteté : si un écart existe entre mon parcours et l'offre (secteur, diplôme, poste jamais occupé), dis-le simplement et dis ce que j'ai fait pour le combler.
+- Mets en avant ce que j'apporte, pas ce qui me manque. Un écart avec l'offre (secteur, diplôme, outil, poste jamais occupé) ne s'aborde que s'il est central pour le poste, une seule fois et en une phrase, tournée vers l'avant : d'abord ce que j'ai déjà fait d'équivalent, puis ce que j'apprendrai ou ce que j'ai engagé pour aller plus loin (sur ce modèle : « Le secteur de l'énergie sera nouveau pour moi : j'y apporte … et j'apprendrai … avec l'équipe »). Jamais de liste de manques, jamais de phrase qui commence par un manque ou une négation (« Je dois être clair sur ce qui me manque », « Je n'ai jamais… », « Je ne connais pas… », « Mon diplôme est un Bac+2, pas un Bac+3 »). Ne compare pas mon diplôme à celui demandé : le CV le montre. Un outil ou un logiciel précis que je ne connais pas (un CRM, un ERP) ne se mentionne pas.
 - Une phrase qui dit ce que je sais faire, avec des mots simples, en lien avec les missions de l'offre.
 - Fin courte : la demande d'entretien en une phrase, sans surenchère.
 - Pas de jargon RH, pas de mots-clés en série, pas de superlatifs. Dans la lettre, pas de [X] : si un chiffre manque, formule sans chiffre.
@@ -101,7 +101,7 @@ ${cvBlock(doc)}${jobBlock(job)}
 Réponds uniquement avec un bloc \`\`\`json de la forme :
 {"subject": "Candidature au poste de ...", "salutation": "Madame, Monsieur,", "body": "paragraphe 1\\n\\nparagraphe 2\\n\\nparagraphe 3", "closing": "formule de politesse", "recipient": {"name": "", "title": "", "company": "", "address": ""}}`
     case 'improve-letter':
-      return `Relis et améliore ma lettre de motivation : clarté, concision, orthographe. Garde ma voix, mes faits et ma façon de raconter ; ne la rends pas plus formelle, ne remplace pas les situations concrètes par des listes de compétences.
+      return `Relis et améliore ma lettre de motivation : clarté, concision, orthographe. Garde ma voix, mes faits et ma façon de raconter ; ne la rends pas plus formelle, ne remplace pas les situations concrètes par des listes de compétences. Si une phrase met en avant un manque ou commence par une négation (« Je n'ai jamais… », « ce qui me manque »), reformule-la vers ce que j'apporte et ce que j'apprendrai, ou supprime-la si l'écart n'est pas central pour le poste.
 ${KNOW_ME}
 ${RULES}
 

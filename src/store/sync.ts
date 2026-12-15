@@ -65,6 +65,8 @@ function kickWatch(cfg: SyncConfig, run: () => void) {
     })
 }
 
+let conflicts = 0
+
 export const useSync = create<SyncStore>((set, get) => ({
   status: loadConfig() ? 'idle' : 'off',
   lastSync: lastSyncTime(),
@@ -90,6 +92,7 @@ export const useSync = create<SyncStore>((set, get) => ({
         mergeIn(remote)
         // des modifications locales sont arrivées pendant l'envoi : on les enverra au passage suivant
         if (differs(remote, snapshot())) again = true
+        conflicts = 0
         set({ status: 'idle', message: undefined, lastSync: Date.now() })
         kickWatch(cfg, () => get().run())
         // nouvelle version de Resume : la tâche de veille du dépôt est mise à jour (permission Workflows requise)
@@ -97,6 +100,14 @@ export const useSync = create<SyncStore>((set, get) => ({
           /* permission absente : bouton « Mettre à jour » dans Alertes et veille */
         })
       } catch (e) {
+        // conflit d'écriture persistant (la veille écrit au même moment) : rien n'est perdu, nouvel essai
+        // discret dans 20 s ; le message n'apparaît qu'après trois échecs de suite
+        if (e instanceof GitHubError && (e.status === 422 || e.status === 409) && ++conflicts < 3) {
+          set({ status: 'idle', message: undefined })
+          setTimeout(() => get().run(), 20000)
+          return
+        }
+        conflicts = 0
         const msg =
           e instanceof GitHubError
             ? e.status === 401

@@ -17,7 +17,9 @@ const device = (n: 'A' | 'B') => (current = stores[n])
 /* ---- faux GitHub (API Git en mémoire) ---- */
 const blobs = new Map<string, string>() // sha -> contenu utf8
 const trees = new Map<string, Record<string, string>>() // sha -> path -> blob sha
-const commits = new Map<string, { tree: string }>()
+const commits = new Map<string, { tree: string; parent?: string }>()
+/** écriture « de la veille » glissée juste avant le prochain PATCH (simule une course) */
+let foreign: null | (() => void) = null
 let head = ''
 let n = 0
 const id = () => `x${++n}`
@@ -26,7 +28,7 @@ const gitSha = (c: string) => {
   return createHash('sha1').update(Buffer.concat([Buffer.from(`blob ${b.length}\0`), b])).digest('hex')
 }
 function reset() {
-  blobs.clear(); trees.clear(); commits.clear()
+  blobs.clear(); trees.clear(); commits.clear(); foreign = null
   const t = id(); trees.set(t, {})
   head = id(); commits.set(head, { tree: t })
   stores.A.clear(); stores.B.clear()
@@ -52,8 +54,19 @@ vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
     for (const e of body.tree) { if (e.sha === null) delete t[e.path]; else t[e.path] = e.sha }
     const sha = id(); trees.set(sha, t); return json({ sha })
   }
-  if (m === 'POST' && p === '/git/commits') { const sha = id(); commits.set(sha, { tree: body.tree }); return json({ sha }) }
-  if (m === 'PATCH' && p === '/git/refs/heads/main') { head = body.sha; return json({}) }
+  if (m === 'POST' && p === '/git/commits') { const sha = id(); commits.set(sha, { tree: body.tree, parent: body.parents?.[0] }); return json({ sha }) }
+  if (m === 'GET' && p.startsWith('/compare/')) {
+    const [a, b] = p.slice(9).split('...')
+    const ta = trees.get(commits.get(a)!.tree)!, tb = trees.get(commits.get(b)!.tree)!
+    const files = [...new Set([...Object.keys(ta), ...Object.keys(tb)])].filter((f) => ta[f] !== tb[f]).map((filename) => ({ filename }))
+    return json({ files })
+  }
+  if (m === 'PATCH' && p === '/git/refs/heads/main') {
+    if (foreign) { const f = foreign; foreign = null; f() }
+    // comme GitHub : refusé si le commit ne part pas de la tête actuelle
+    if (commits.get(body.sha)?.parent !== head) return json({ message: 'Update is not a fast forward' }, 422)
+    head = body.sha; return json({})
+  }
   return json({ message: `non simulé : ${m} ${p}` }, 500)
 })
 
@@ -185,5 +198,20 @@ describe('veille', () => {
     const b: WatchState = { alerts: [], alertsAt: 1, marks: { j: { s: 'hidden', at: 9 } } }
     expect(mergeWatch(a, b)!.marks.j.s).toBe('hidden')
     expect(mergeWatch(b, a)!.marks.j.s).toBe('hidden')
+  })
+
+  it('la veille écrit pendant l’envoi : le commit est reposé sur le sien, sans erreur ni perte', async () => {
+    const d1 = newResume('epure', true, 'CV 1')
+    foreign = () => {
+      const c = 'feed'
+      const sha = gitSha(c); blobs.set(sha, c)
+      const t = { ...trees.get(commits.get(head)!.tree)!, 'data/feed.json': sha }
+      const ts = id(); trees.set(ts, t)
+      const cs = id(); commits.set(cs, { tree: ts, parent: head }); head = cs
+    }
+    const r = await sync(cfg, local([d1]))
+    expect(r.pushed).toBeGreaterThan(0)
+    expect(remotePaths()).toContain('data/feed.json')
+    expect(remotePaths()).toContain(`data/documents/${d1.id}.json`)
   })
 })

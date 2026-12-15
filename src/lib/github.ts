@@ -289,20 +289,46 @@ export async function sync(c: SyncConfig, local: LocalData, attempt = 0): Promis
         return { path: ch.path, mode: '100644', type: 'blob', sha: blob.sha }
       }),
     )
-    const newTree = await gh<{ sha: string }>(c.token, `${base}/git/trees`, { method: 'POST', body: JSON.stringify({ base_tree: commit.tree.sha, tree: entries }) })
-    const newCommit = await gh<{ sha: string }>(c.token, `${base}/git/commits`, {
-      method: 'POST',
-      body: JSON.stringify({ message: `Synchronisation Resume (${changes.length} fichier${changes.length > 1 ? 's' : ''})`, tree: newTree.sha, parents: [headSha] }),
-    })
-    try {
-      await gh(c.token, `${base}/git/refs/heads/${c.branch}`, { method: 'PATCH', body: JSON.stringify({ sha: newCommit.sha }) })
-    } catch (e) {
-      // un autre appareil a écrit entre-temps : on recommence une fois avec l'état à jour
-      if (e instanceof GitHubError && (e.status === 422 || e.status === 409) && attempt < 4) {
-        await wait(1000 + attempt * 1500)
-        return sync(c, local, attempt + 1)
+    const message = `Synchronisation Resume (${changes.length} fichier${changes.length > 1 ? 's' : ''})`
+    const ours = new Set(changes.map((ch) => ch.path))
+    /** commit de nos fichiers par-dessus `parent` (les blobs sont déjà envoyés) */
+    const commitOn = async (parent: string, parentTree: string) => {
+      const newTree = await gh<{ sha: string }>(c.token, `${base}/git/trees`, { method: 'POST', body: JSON.stringify({ base_tree: parentTree, tree: entries }) })
+      return gh<{ sha: string }>(c.token, `${base}/git/commits`, { method: 'POST', body: JSON.stringify({ message, tree: newTree.sha, parents: [parent] }) })
+    }
+    let parent = headSha
+    let newCommit = await commitOn(parent, commit.tree.sha)
+    for (let rebase = 0; ; rebase++) {
+      try {
+        await gh(c.token, `${base}/git/refs/heads/${c.branch}`, { method: 'PATCH', body: JSON.stringify({ sha: newCommit.sha }) })
+        break
+      } catch (e) {
+        if (!(e instanceof GitHubError && (e.status === 422 || e.status === 409))) throw e
+        // la veille (ou un autre appareil) a écrit entre-temps. Si ses fichiers ne touchent pas les nôtres
+        // (cas courant : data/feed.json), on repose simplement notre commit sur le sien, sans tout relire.
+        await wait(400 + rebase * 600 + Math.random() * 400)
+        const head = (await gh<{ object: { sha: string } }>(c.token, `${base}/git/ref/heads/${c.branch}`)).object.sha
+        let clash = rebase >= 6
+        if (!clash && head !== parent) {
+          try {
+            const cmp = await gh<{ files?: { filename: string }[] }>(c.token, `${base}/compare/${parent}...${head}`)
+            clash = (cmp.files ?? []).some((f) => ours.has(f.filename))
+          } catch {
+            clash = true
+          }
+        }
+        if (clash) {
+          // mêmes fichiers modifiés des deux côtés : on refait une synchronisation complète (fusion)
+          if (attempt < 3) {
+            await wait(1000 + attempt * 1500)
+            return sync(c, local, attempt + 1)
+          }
+          throw e
+        }
+        const headCommit = await gh<{ tree: { sha: string } }>(c.token, `${base}/git/commits/${head}`)
+        parent = head
+        newCommit = await commitOn(parent, headCommit.tree.sha)
       }
-      throw e
     }
   }
 

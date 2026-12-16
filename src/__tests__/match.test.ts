@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FeedItem } from '../types'
-import { contractsOf, experienceOf, levelScore, matchBest, matchItem, payOf, pickCommune, placeName, applyLearning, lacksOf, resolveProfile } from '../lib/match'
+import { contractsOf, experienceOf, levelScore, matchBest, matchItem, payOf, pickCommune, placeName, applyLearning, lacksOf, resolveProfile, setGeoForTest } from '../lib/match'
 import { trackYears } from '../lib/tracks'
 import type { RomeIndex } from '../lib/rome'
 import type { RomeNear } from '../lib/romeNear'
@@ -391,5 +391,14 @@ describe('Mes compétences (page Mes métiers)', () => {
     const r = resolveProfile({ tracks: [{ id: 't', name: 'T', targets: ['Manager'], skills: [] }], skillProfile: { have: ['Relation client', 'Ecouter les besoins des clients'], done: [] } } as never, [], [])
     expect(r.tracks?.[0].skills).toContain('Relation client')
     expect(r.tracks?.[0].romeSkills).toContain('Ecouter les besoins des clients')
+  })
+})
+
+describe('poste itinérant lointain', () => {
+  it('le « télétravail » d’un commercial itinérant n’annule pas la distance du secteur', () => {
+    const it = item({ title: 'Technico-commercial itinérant H/F - Hauts-de-France', location: 'Arras', worktime: 'Télétravail', fullText: 'Rattaché au Responsable commercial France, en home office, vous suivez un portefeuille clients sur votre secteur. '.repeat(10) })
+    setGeoForTest('arras', { lat: 50.29, lon: 2.78 })
+    const m = matchItem(it, { ...p, home: { lat: 43.53, lon: 3.86 }, maxKm: 50 })
+    expect(m.out).toMatch(/itinérant/)
   })
 })

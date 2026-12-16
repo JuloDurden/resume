@@ -188,6 +188,8 @@ try {
 } catch {
   geoCache = {}
 }
+/** pour les tests : position connue d'un lieu */
+export const setGeoForTest = (name: string, g: GeoPoint) => void (geoCache[strip(name)] = g)
 const pending = new Map<string, Promise<void>>()
 /** lieux introuvables pendant cette session (réseau) : pas de nouvel essai avant rechargement */
 const failed = new Set<string>()
@@ -657,15 +659,20 @@ export function matchItem(i: FeedItem, p: ProfileData, pref: LevelPref = 'any'):
   let out: string | undefined
   const remote = remoteOf(i, text)
   const where = locationOf(i)
-  if (/distance|t[ée]l[ée]travail|remote/i.test(`${i.location ?? ''} ${i.worktime ?? ''}`) && !where.fromText) place = { v: 0.85, label: 'Télétravail' }
+  // poste itinérant (secteur, tournées, terrain) : le « télétravail » affiché désigne le domicile du commercial,
+  // le lieu de l'annonce reste celui du secteur à couvrir
+  const roving = ITINERANT.test(strip(`${i.title}\n${text}`))
+  if (/distance|t[ée]l[ée]travail|remote/i.test(`${i.location ?? ''} ${i.worktime ?? ''}`) && !where.fromText && !roving) place = { v: 0.85, label: 'Télétravail' }
   else if (p.home) {
-    const g = geoOf(where.loc)
+    // lieu introuvable : département indiqué dans l'intitulé (« Technico-commercial (92) »)
+    const g = geoOf(where.loc) ?? (deptOf(i.title) ? geoOf(`(${deptOf(i.title)})`) : undefined)
     if (g) {
       const d = Math.round(km(p.home, g))
       const max = p.maxKm ?? 50
       place = { v: d <= 15 ? 1 : d <= 30 ? 0.85 : d <= max ? 0.6 : remote === 'full' ? 0.75 : remote === 'partial' ? 0.3 : 0, label: `${d} km${d > max && remote ? remote === 'full' ? ', télétravail complet' : ', télétravail partiel' : ''}` }
       if (where.fromText) place.label += ` (${where.loc}, lu dans l'annonce)`
-      if (d > max && !remote) out = `À ${d} km${where.fromText ? ` (${where.loc}, lieu lu dans le texte)` : ''}, au-delà de votre périmètre de ${max} km, sans télétravail mentionné`
+      if (d > max && roving) out = `Poste itinérant sur un secteur à ${d} km (${where.loc}), au-delà de votre périmètre de ${max} km`
+      else if (d > max && !remote) out = `À ${d} km${where.fromText ? ` (${where.loc}, lieu lu dans le texte)` : ''}, au-delà de votre périmètre de ${max} km, sans télétravail mentionné`
       // hybride très loin : quelques jours sur site par semaine restent intenables
       else if (d > max * 2 && remote === 'partial') out = `À ${d} km, en hybride : trop loin pour les jours sur site`
     }
@@ -740,6 +747,9 @@ const FULL_REMOTE = /full.?remote|100\s*%\s*(t[ée]l[ée]travail|remote|[àa] di
 const PART_REMOTE = /t[ée]l[ée]travail|remote|hybride|hybrid|[àa] distance|home.?office|jours? (de )?tt\b/i
 
 /** Télétravail possible : complet, partiel, ou non mentionné (undefined). */
+/** Poste itinérant : secteur à couvrir, tournées, déplacements quotidiens chez les clients. */
+const ITINERANT = /\b(itinerant\w*|secteur (commercial|geographique)|gerez un secteur|plusieurs departements|tournees?|sur (la )?route|deplacements (quotidiens|frequents) (chez|aupres))\b/
+
 export function remoteOf(i: FeedItem, text: string): 'full' | 'partial' | undefined {
   const t = `${i.location ?? ''} ${i.worktime ?? ''} ${i.title}\n${text}`
   if (/^\s*(à distance|a distance|remote|télétravail)\s*$/i.test(i.worktime ?? '') || /\((à distance|remote)\)/i.test(i.location ?? '') || FULL_REMOTE.test(`${i.location ?? ''} ${i.title}`)) return 'full'

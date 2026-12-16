@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { strip } from '../../lib/ats'
 import { loadRomeIndex } from '../../lib/rome'
 import { buildRomeNear, type RomeNear } from '../../lib/romeNear'
-import { Pencil, Bookmark, CalendarCheck2, CalendarX2, ClipboardPaste, Inbox, Folder, List, Square, SquareCheck, SquareMinus, Rows3, ListFilter, Link2, Plus, Pin, ShieldBan, Flag, Wand2, BellRing, BookOpen, CalendarClock, Ban, Trash2, X, Target, Sparkles, Check, AlertTriangle, ArrowDownWideNarrow, Briefcase, ChevronDown, ChevronUp, Clock, Euro, ExternalLink, Eye, EyeOff, MapPin, MoreVertical, Send, RefreshCw, Search, Settings2, Star } from 'lucide-react'
+import { Merge, Pencil, Bookmark, CalendarCheck2, CalendarX2, FileInput, Inbox, Folder, List, Square, SquareCheck, SquareMinus, Rows3, ListFilter, Link2, Plus, Pin, ShieldBan, Flag, Wand2, BellRing, BookOpen, CalendarClock, Ban, Trash2, X, Target, Sparkles, Check, AlertTriangle, ArrowDownWideNarrow, Briefcase, ChevronDown, ChevronUp, Clock, Euro, ExternalLink, Eye, EyeOff, MapPin, MoreVertical, Send, RefreshCw, Search, Settings2, Star } from 'lucide-react'
 import type { FeedItem, JobReview, JobStatus, MarkState, Offer, ResumeDoc } from '../../types'
 import { useNavigate } from 'react-router-dom'
 import { uid } from '../../lib/ids'
@@ -12,7 +12,7 @@ import { companyKey, groupJobs, titleKey } from '../../lib/dedupe'
 import { JOB_STATUS } from '../../lib/jobs'
 import { benchFor, compareSalary, fmtK, fmtSalary, salaryBenchmarks, salaryOf, type Salary, type SalaryBench } from '../../lib/salary'
 import { redFlags, type RedFlag } from '../../lib/redflags'
-import { applyLearning, titleSimilarity, locationOf, placeName, regionOf, REGIONS, prefFor, bestReference, learnFromMarks, geocode, matchBest, resolveProfile, scoreClass, type MatchResult } from '../../lib/match'
+import { applyLearning, deptOf, titleSimilarity, locationOf, placeName, regionOf, REGIONS, prefFor, bestReference, learnFromMarks, geocode, matchBest, resolveProfile, scoreClass, type MatchResult } from '../../lib/match'
 import { ClaudeRankModal } from './MatchTools'
 import { AddJobModal } from './AddJobModal'
 import { useDocs } from '../../store/documents'
@@ -198,6 +198,92 @@ function MarkPicker({ mark, expired, onFav, onHide, onExpire }: { mark: string; 
         )}
       </Morph>
     </div>
+  )
+}
+
+/** Fusionner des annonces en double : une seule est gardée, avec pour chaque information la version choisie. */
+function MergeJobsModal({ items, onClose, onMerge }: { items: FeedItem[]; onClose: () => void; onMerge: (base: FeedItem, e: { title?: string; company?: string; location?: string; url?: string; salary?: string }, text: string) => void }) {
+  const textOf = (i: FeedItem) => (i.fullText || i.description || '').trim()
+  // annonce de base : celle qui a le texte le plus complet (son identifiant est conservé)
+  const best = [...items].sort((a, b) => textOf(b).length - textOf(a).length)[0]
+  const FIELDS = [
+    ['title', 'Intitulé', (i: FeedItem) => i.title],
+    ['company', 'Entreprise', (i: FeedItem) => i.company ?? ''],
+    ['location', 'Lieu', (i: FeedItem) => (/^https?:/.test(i.location ?? '') ? '' : (i.location ?? ''))],
+    ['salary', 'Salaire', (i: FeedItem) => i.salary ?? ''],
+    ['url', "Lien de l'annonce", (i: FeedItem) => i.url ?? ''],
+    ['text', "Texte de l'annonce", textOf],
+  ] as const
+  type Key = (typeof FIELDS)[number][0]
+  // valeurs distinctes par information ; par défaut, celle de l'annonce de base, sinon la première non vide
+  const options = Object.fromEntries(
+    FIELDS.map(([k, , get]) => {
+      const vals: { v: string; from: string[] }[] = []
+      for (const i of items) {
+        const v = get(i).trim()
+        if (!v) continue
+        const same = vals.find((x) => x.v.toLowerCase() === v.toLowerCase())
+        if (same) same.from.push(i.id)
+        else vals.push({ v, from: [i.id] })
+      }
+      return [k, vals]
+    }),
+  ) as Record<Key, { v: string; from: string[] }[]>
+  const [pick, setPick] = useState<Record<Key, number>>(() => Object.fromEntries(FIELDS.map(([k]) => [k, Math.max(0, options[k].findIndex((o) => o.from.includes(best.id)))])) as Record<Key, number>)
+  const val = (k: Key) => options[k][pick[k]]?.v ?? ''
+  const site = (id: string) => {
+    const i = items.find((x) => x.id === id)
+    try {
+      return i?.url ? new URL(i.url).hostname.replace(/^www\./, '') : 'ajout manuel'
+    } catch {
+      return 'ajout manuel'
+    }
+  }
+  const differs = FIELDS.filter(([k]) => options[k].length > 1)
+  const same = FIELDS.filter(([k]) => options[k].length === 1)
+  // l'annonce gardée est celle d'où vient le texte choisi (son identifiant, ses alertes et son historique)
+  const base = items.find((i) => options.text[pick.text]?.from.includes(i.id)) ?? best
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={`Fusionner ${items.length} annonces`}
+      footer={
+        <>
+          <button className="btn ghost" onClick={onClose}>
+            Annuler
+          </button>
+          <button className="btn primary" onClick={() => onMerge(base, { title: val('title'), company: val('company'), location: val('location'), url: val('url'), salary: val('salary') || undefined }, val('text'))}>
+            <Merge size={14} /> Fusionner
+          </button>
+        </>
+      }
+    >
+      <div className="merge">
+        <p className="muted small">Une seule annonce est gardée ; les autres sont supprimées et ne reviendront pas avec la veille. Pour chaque information qui diffère, choisissez la version à conserver.</p>
+        {differs.length === 0 && <p className="merge-same">Ces annonces sont identiques : la fusion garde simplement la plus complète.</p>}
+        {differs.map(([k, label]) => (
+          <fieldset key={k} className="merge-field">
+            <legend>{label}</legend>
+            {options[k].map((o, n) => (
+              <label key={n} className={`merge-opt${pick[k] === n ? ' on' : ''}`}>
+                <input type="radio" name={`merge-${k}`} checked={pick[k] === n} onChange={() => setPick((p) => ({ ...p, [k]: n }))} />
+                <span className="merge-v">{k === 'text' ? `${o.v.slice(0, 180)}${o.v.length > 180 ? '…' : ''}` : o.v}</span>
+                <em className="merge-from">
+                  {k === 'text' ? `${o.v.length} caractères · ` : ''}
+                  {o.from.map(site).join(', ')}
+                </em>
+              </label>
+            ))}
+          </fieldset>
+        ))}
+        {same.length > 0 && (
+          <p className="merge-same">
+            Identique partout : {same.map(([, l]) => l.toLowerCase()).join(', ')}.
+          </p>
+        )}
+      </div>
+    </Modal>
   )
 }
 
@@ -1657,7 +1743,7 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
     // corrections faites à la main (intitulé, entreprise, lieu, lien), puis texte collé
     const fix = (i: FeedItem): FeedItem => {
       const e = edits[i.id]
-      return e ? { ...i, title: e.title || i.title, company: e.company ?? i.company, location: e.location ?? i.location, url: e.url || i.url } : i
+      return e ? { ...i, title: e.title || i.title, company: e.company ?? i.company, location: e.location ?? i.location, url: e.url || i.url, salary: e.salary ?? i.salary } : i
     }
     return [...(watch.manual ?? []).filter((m) => !ids.has(m.id)), ...fromFeed]
       .filter((i) => watch.marks[i.id]?.s !== 'deleted')
@@ -1698,7 +1784,7 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
     }
   }, [watch.profile])
   const profile = useMemo(() => ({ ...resolveProfile(watch.profile, cvs, watch.alerts), rome: romeNear }), [watch.profile, cvs, watch.alerts, geoTick, romeNear]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => geocode([...items.map((i) => locationOf(i).loc), ...(feed?.salaryLog ?? []).map((e) => e.location), watch.alerts[0]?.commune], () => setGeoTick((t) => t + 1), profile.home), [items, watch.alerts, feed, geoTick, profile.home])
+  useEffect(() => geocode([...items.map((i) => locationOf(i).loc), ...items.map((i) => (deptOf(i.title) ? `(${deptOf(i.title)})` : undefined)), ...(feed?.salaryLog ?? []).map((e) => e.location), watch.alerts[0]?.commune], () => setGeoTick((t) => t + 1), profile.home), [items, watch.alerts, feed, geoTick, profile.home])
   const learned = useMemo(() => {
     const titles = new Map((feed?.items ?? []).map((i) => [i.id, i.title]))
     return learnFromMarks(Object.fromEntries(Object.entries(watch.marks).map(([id, m]) => [id, m.t ? m : { ...m, t: titles.get(id) }])))
@@ -1921,6 +2007,7 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
   const [jobFolder, setJobFolder] = useState<{ id: string; el: HTMLElement } | null>(null)
   const [jobDetail, setJobDetail] = useState<string | null>(null)
   const [editFor, setEditFor] = useState<string | null>(null)
+  const [mergeIds, setMergeIds] = useState<string[] | null>(null)
   const setEdit = useDocs((s) => s.setEdit)
   const asOffer = (i: FeedItem): Offer =>
     ({ id: i.id, title: i.title, company: i.company, location: locationOf(i).loc, salary: i.salary, description: i.fullText ?? i.description, url: i.url, contract: i.contract ? CONTRACT_LABEL[i.contract] ?? i.contract : undefined, createdAt: 0, updatedAt: 0 }) as unknown as Offer
@@ -2117,6 +2204,9 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
                 <CalendarX2 size={16} />
               </button>
             )}
+            <button className="icon-btn" disabled={sel.length < 2} onClick={() => setMergeIds(sel)} title={sel.length < 2 ? 'Fusionner : sélectionnez au moins deux annonces en double' : `Fusionner ces ${sel.length} annonces en une seule (vous choisissez les informations à garder)`} aria-label="Fusionner">
+              <Merge size={16} />
+            </button>
             <button className="icon-btn danger" disabled={!sel.length} onClick={() => removeAll(sel)} title="Supprimer définitivement" aria-label="Supprimer">
               <Trash2 size={16} />
             </button>
@@ -2310,7 +2400,7 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
                   <Pencil size={17} />
                 </button>
                 <button className="fo-ic" onClick={() => setPasteFor(it.id)} title="Coller le texte de l'annonce (quand le site ne le fournit pas en entier) : la note est recalculée" aria-label="Coller le texte de l'annonce">
-                  <ClipboardPaste size={17} />
+                  <FileInput size={17} />
                 </button>
                 <button
                   className="fo-ic danger"
@@ -2358,6 +2448,28 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
           <textarea className="input" rows={12} style={{ minHeight: 280, width: "100%", resize: "vertical" }} value={pasteText} onChange={(e) => setPasteText(e.target.value)} placeholder="Texte complet de l'annonce" autoFocus />
         </Modal>
       )}
+      {mergeIds && (() => {
+        const list = [...new Set(mergeIds.flatMap((id) => (groupOf.get(id)?.members ?? []).map((m) => m.id).concat(id)))]
+          .map((id) => all.find((x) => x.id === id))
+          .filter((x): x is FeedItem => !!x)
+        return list.length > 1 ? (
+          <MergeJobsModal
+            items={list}
+            onClose={() => setMergeIds(null)}
+            onMerge={(base, e, text) => {
+              setEdit(base.id, e)
+              if (text.trim() && text.trim() !== (base.fullText ?? '').trim()) setItemText(base.id, text)
+              const others = list.filter((x) => x.id !== base.id)
+              if (watch.marks[base.id]?.s !== 'fav' && others.some((x) => watch.marks[x.id]?.s === 'fav')) markMany([base.id], 'fav', { [base.id]: base.title })
+              // marquage annonce par annonce (pas par groupe de doublons, qui contient aussi l'annonce gardée)
+              markMany(others.map((x) => x.id), 'deleted', Object.fromEntries(others.map((x) => [x.id, x.title])))
+              setMergeIds(null)
+              endPick()
+              toast.ok(`${list.length} annonces fusionnées en une seule`)
+            }}
+          />
+        ) : null
+      })()}
       {editFor && (() => {
         const i = all.find((x) => x.id === editFor)
         return i ? (

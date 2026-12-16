@@ -628,6 +628,7 @@ export interface JobEdit {
   company?: string
   location?: string
   url?: string
+  salary?: string
   at: number
 }
 

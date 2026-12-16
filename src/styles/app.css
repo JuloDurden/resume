@@ -9236,3 +9236,6 @@ svg.filled { animation: star-pop var(--bounce-ms) var(--bounce); }
 @keyframes mo-out { to { opacity: 0; transform: translateX(-16px); } }
 @media (prefers-reduced-motion: reduce) { .mo *, .mo-t, .mo-q { animation: none !important; transition: none !important; } }
 @media (max-width: 900px) { .mo { grid-template-columns: 1fr; } .mo-side { border-left: 0; border-top: 1px solid var(--line); border-radius: 0 0 10px 10px; } }
+.mo-new { margin-top: 16px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.mo-not { justify-self: start; margin-top: 4px; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 11.5px; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.mo-not:hover { color: var(--ink); }

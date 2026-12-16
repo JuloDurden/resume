@@ -428,3 +428,11 @@ describe('type de contrat dans un texte collé', () => {
     expect(contractsOf(item({ title: 'Responsable support', fullText: 'Poste en CDI, possibilité de télétravail.' }))).toEqual(['CDI'])
   })
 })
+
+describe('diplôme exigé bloquant', () => {
+  it('« Bac+5 obligatoire » ramène au rang D', () => {
+    const m = matchItem(item({ title: 'Chef de projet', fullText: 'Diplôme Bac+5 obligatoire (école d’ingénieur). '.repeat(15) }), { ...p, degree: 2 })
+    expect(m.degree?.strict).toBe(true)
+    expect(m.score).toBeLessThan(30)
+  })
+})

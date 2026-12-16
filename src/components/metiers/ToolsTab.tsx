@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronRight, Plus } from 'lucide-react'
 import { useDocs } from '../../store/documents'
 import { useFeed } from '../../store/feed'
-import { FAMILIES, LEVELS, familyOf, toolOf, toolsIn, type ToolEntry, type ToolLevel } from '../../lib/tools'
+import { FAMILIES, LEVELS, candidatesIn, familyOf, toolOf, toolsIn, type ToolEntry, type ToolLevel } from '../../lib/tools'
 import { toast } from '../ui'
 
 const ORDER: ToolLevel[] = [3, 2, 1, 0]
@@ -49,6 +49,23 @@ export function ToolsTab() {
     for (const i of items) for (const t of toolsIn(i.title, texts[i.id] ?? i.fullText ?? i.description ?? '', custom)) n[t.name] = (n[t.name] ?? 0) + 1
     return n
   }, [feed, watch.manual, watch.marks, watch.texts, tools])
+
+  // noms d'outils hors référentiel repérés dans les annonces (à confirmer : « ce n'est pas un outil » les écarte)
+  const ignored = useMemo(() => new Set((profile?.toolsIgnored ?? []).map((x) => x.toLowerCase())), [profile?.toolsIgnored])
+  const found = useMemo(() => {
+    const items = [...(feed?.items ?? []), ...(watch.manual ?? [])].filter((i) => watch.marks[i.id]?.s !== 'deleted')
+    const texts = watch.texts ?? {}
+    const n: Record<string, number> = {}
+    for (const i of items) for (const c of candidatesIn(i.title, texts[i.id] ?? i.fullText ?? '', i.company)) n[c] = (n[c] ?? 0) + 1
+    return Object.entries(n)
+      .filter(([c]) => !tools[c] && !ignored.has(c.toLowerCase()))
+      .sort((a, b) => b[1] - a[1])
+  }, [feed, watch.manual, watch.marks, watch.texts, tools, ignored])
+  const adopt = (name: string, level: ToolLevel | null) => {
+    if (!profile) return
+    if (level === null) setProfile({ ...profile, toolsIgnored: [...(profile.toolsIgnored ?? []), name] })
+    else setProfile({ ...profile, tools: { ...tools, [name]: { level, family: familyOf(name)?.family ?? DIVERS, custom: true, at: Date.now() } } })
+  }
 
   // familles : référentiel, puis familles perso, puis Divers
   const families = useMemo(() => {
@@ -294,6 +311,54 @@ export function ToolsTab() {
           <button type="button" className="mo-pill mo-more" onClick={() => setMore((v) => !v)}>
             {more ? 'Moins' : `Voir les ${Math.min(todo.length, 12) - 3} suivants`}
           </button>
+        )}
+        {found.length > 0 && (
+          <div className="mo-new">
+            <div className="mo-head">
+              <h3>Nouveaux outils repérés</h3>
+              <span className="mo-cnt">{found.length}</span>
+            </div>
+            <p className="muted small">Noms absents du référentiel, cités dans tes annonces près de « outils », « logiciels », « maîtrise de »... À confirmer.</p>
+            {found.slice(0, 4).map(([c, k], j) => (
+              <div key={c} className={`mo-q${gone === c ? ' gone' : ''}`} style={{ animationDelay: `${j * 50}ms` }}>
+                <b>{c}</b>
+                <em>
+                  {k} annonce{k > 1 ? 's' : ''} · {familyOf(c)?.family ?? DIVERS}
+                </em>
+                <div className="mo-qlv">
+                  {ORDER.map((lv) => (
+                    <button
+                      key={lv}
+                      type="button"
+                      data-v={lv}
+                      onClick={() => {
+                        setGone(c)
+                        setTimeout(() => {
+                          adopt(c, lv)
+                          setGone(null)
+                        }, 300)
+                      }}
+                    >
+                      {LEVELS[lv]}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  className="mo-not"
+                  onClick={() => {
+                    setGone(c)
+                    setTimeout(() => {
+                      adopt(c, null)
+                      setGone(null)
+                    }, 300)
+                  }}
+                >
+                  Ce n'est pas un outil
+                </button>
+              </div>
+            ))}
+          </div>
         )}
         <p className="muted small mo-note">Chaque niveau recalcule la « Technicité » des annonces : Expert compte 100 %, Intermédiaire 75 %, Débutant 40 %, Non 0. Une annonce qui exige surtout des outils que tu ne pratiques pas passe en Hors critères.</p>
       </aside>

@@ -716,6 +716,8 @@ export function matchItem(i: FeedItem, p: ProfileData, pref: LevelPref = 'any'):
   const tech = techOf(i, text, p.tools)
   if (tech?.out && !out) out = `trop technique : ${Math.round(tech.coverage * 100)} % des outils demandés couverts (${tech.tools.filter((t) => t.required && !t.level).map((t) => t.name).slice(0, 4).join(', ')}...)`
   let score = out ? 0 : Math.round(100 * base2 * (degree?.factor ?? 1) * levelFactor * (pay?.factor ?? 1) * (lacks?.factor ?? 1) * (tech?.factor ?? 1))
+  // diplôme exigé (« Bac+5 obligatoire ») au-dessus de ce que l'expérience compense : candidature impossible, rang D
+  if (!out && degree?.strict) score = Math.min(score, 25)
   // sans le texte complet, ni l'expérience ni le diplôme demandés ne sont connus : la note est provisoire (affichée comme telle)
   const provisional = (i.fullText?.length ?? 0) <= 600 || !!i.facts?.summaryOnly
   return { score, title, skills, level, place, degree, out, provisional: provisional || undefined, rome: romeRes, pay, lacks, tech }

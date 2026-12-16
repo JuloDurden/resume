@@ -20,13 +20,13 @@ export interface ToolEntry {
 /** [nom affiché, variantes d'écriture] par famille ; les noms trop ambigus (Go, R, C, Word, Teams...) sont écartés */
 export const FAMILIES: [string, [string, string[]?][]][] = [
   ['Gestion de projet & agilité', [['Jira'], ['Confluence'], ['Trello'], ['Notion'], ['Asana'], ['Monday', ['monday.com']], ['ClickUp'], ['MS Project', ['microsoft project']], ['Wrike'], ['Azure DevOps', ['azure boards']], ['Miro'], ['Klaxoon']]],
-  ['Supervision & ITSM', [['GLPI'], ['Zabbix'], ['Centreon'], ['Nagios'], ['ServiceNow'], ['Zendesk'], ['Jira Service Management', ['jira service desk']], ['EasyVista'], ['Freshdesk', ['freshservice']], ['OTRS'], ['Grafana'], ['Prometheus'], ['Datadog'], ['PRTG'], ['Splunk'], ['ITIL'], ['Ivanti'], ['SCCM', ['mecm', 'configuration manager']], ['Intune']]],
-  ['Systèmes & virtualisation', [['Windows Server'], ['Windows 10', ['windows 11']], ['Active Directory', ['ad ds', 'azure ad', 'entra id']], ['GPO', ['stratégies de groupe', 'group policy']], ['Linux'], ['Ubuntu'], ['Debian'], ['Red Hat', ['rhel', 'centos']], ['macOS', ['mac os']], ['VMware', ['vsphere', 'esxi', 'vcenter']], ['Hyper-V'], ['Proxmox'], ['Citrix'], ['Veeam'], ['Exchange'], ['PowerShell'], ['DNS'], ['DHCP'], ['WSUS'], ['Nutanix']]],
+  ['Supervision & ITSM', [['GLPI'], ['Nexthink'], ['ControlUp'], ['1E', ['1e tachyon']], ['Lakeside SysTrack', ['systrack']], ['Jamf'], ['Workspace ONE', ['airwatch']], ['TeamViewer'], ['AnyDesk'], ['Lansweeper'], ['PDQ'], ['Zabbix'], ['Centreon'], ['Nagios'], ['ServiceNow'], ['Zendesk'], ['Jira Service Management', ['jira service desk']], ['EasyVista'], ['Freshdesk', ['freshservice']], ['OTRS'], ['Grafana'], ['Prometheus'], ['Datadog'], ['PRTG'], ['Splunk'], ['ITIL'], ['Ivanti'], ['SCCM', ['mecm', 'configuration manager']], ['Intune']]],
+  ['Systèmes & virtualisation', [['Windows Server'], ['Windows', ['windows 10', 'windows 11', 'windows 7']], ['Android'], ['iOS'], ['Active Directory', ['ad ds', 'azure ad', 'entra id']], ['GPO', ['stratégies de groupe', 'group policy']], ['Linux'], ['Ubuntu'], ['Debian'], ['Red Hat', ['rhel', 'centos']], ['macOS', ['mac os']], ['VMware', ['vsphere', 'esxi', 'vcenter']], ['Hyper-V'], ['Proxmox'], ['Citrix'], ['Veeam'], ['Exchange'], ['PowerShell'], ['DNS'], ['DHCP'], ['WSUS'], ['Nutanix']]],
   ['Réseau & sécurité', [['Cisco'], ['Fortinet', ['fortigate']], ['Stormshield'], ['Palo Alto'], ['pfSense'], ['VPN'], ['VLAN'], ['TCP/IP', ['tcp ip']], ['Wi-Fi', ['wifi']], ['Firewall', ['pare-feu']], ['SIEM'], ['EDR'], ['Wireshark'], ['ISO 27001'], ['Aruba'], ['Meraki']]],
   ['Cloud & DevOps', [['Kubernetes', ['k8s']], ['Docker'], ['Ansible'], ['Terraform'], ['AWS', ['amazon web services']], ['Azure'], ['Google Cloud', ['gcp']], ['OpenShift'], ['Helm'], ['Jenkins'], ['GitLab CI', ['gitlab-ci', 'gitlab']], ['GitHub Actions'], ['ArgoCD', ['argo cd']], ['Puppet'], ['Vault'], ['Nginx'], ['Apache']]],
   ['Développement', [['HTML / CSS', ['html', 'css', 'html5', 'css3']], ['JavaScript', ['js']], ['TypeScript'], ['React', ['react.js', 'reactjs']], ['Angular'], ['Vue.js', ['vuejs']], ['Node.js', ['nodejs']], ['PHP'], ['Symfony'], ['Laravel'], ['Python'], ['Django'], ['Java'], ['Spring'], ['C#', ['c sharp']], ['.NET', ['dotnet', 'asp.net']], ['C++'], ['Bash', ['shell script', 'scripts shell']], ['Perl'], ['Ruby'], ['Kotlin'], ['Swift UI', ['swiftui']], ['Git', ['github']], ['API REST', ['api rest', 'api restful', 'restful']], ['Postman'], ['Selenium'], ['Cypress'], ['JUnit']]],
-  ['Données & BI', [['SQL'], ['MySQL'], ['PostgreSQL', ['postgres']], ['Oracle'], ['SQL Server'], ['MongoDB'], ['Power BI', ['powerbi']], ['Tableau'], ['Qlik', ['qlikview', 'qlik sense']], ['Looker'], ['Excel avancé', ['excel', 'tableaux croisés dynamiques', 'vba']], ['Power Query'], ['Talend'], ['Snowflake'], ['BigQuery'], ['Databricks'], ['Spark'], ['ETL']]],
-  ['Bureautique & collaboratif', [['Microsoft 365', ['office 365', 'o365', 'pack office', 'suite office', 'microsoft office']], ['Google Workspace', ['g suite', 'gsuite']], ['SharePoint'], ['Outlook'], ['WordPress'], ['Slack'], ['Zoom'], ['Canva']]],
+  ['Données & BI', [['SQL'], ['MySQL'], ['PostgreSQL', ['postgres']], ['Oracle'], ['SQL Server'], ['MongoDB'], ['Power BI', ['powerbi']], ['Tableau'], ['Qlik', ['qlikview', 'qlik sense']], ['Business Objects', ['bo', 'sap bo']], ['Looker'], ['Excel avancé', ['excel', 'tableaux croisés dynamiques', 'vba']], ['Power Query'], ['Talend'], ['Snowflake'], ['BigQuery'], ['Databricks'], ['Spark'], ['ETL']]],
+  ['Bureautique & collaboratif', [['Microsoft 365', ['office 365', 'o365', 'pack office', 'suite office', 'microsoft office', 'powerpoint', 'microsoft teams', 'microsoft word']], ['Google Workspace', ['g suite', 'gsuite']], ['SharePoint'], ['Outlook'], ['WordPress'], ['Slack'], ['Zoom'], ['Canva']]],
   ['Création graphique & vidéo', [['Photoshop'], ['Illustrator'], ['InDesign'], ['Affinity', ['affinity photo', 'affinity designer']], ['Figma'], ['Adobe XD'], ['Premiere Pro', ['adobe premiere']], ['After Effects'], ['DaVinci Resolve'], ['Final Cut', ['final cut pro']], ['Blender'], ['Cinema 4D'], ['Unreal Engine', ['ue5', 'unreal']], ['Unity'], ['Lightroom'], ['GIMP'], ['Suite Adobe', ['adobe creative suite', 'creative cloud']]]],
   ['IA générative', [['ChatGPT', ['openai']], ['Claude'], ['Gemini'], ['Mistral'], ['Copilot', ['microsoft copilot', 'github copilot']], ['Midjourney'], ['Stable Diffusion'], ['ComfyUI', ['comfy ui']], ['Prompt engineering'], ['LangChain']]],
   ['Gestion & logiciels métier', [['SAP'], ['Salesforce'], ['HubSpot'], ['Microsoft Dynamics', ['dynamics 365']], ['Odoo'], ['Sage'], ['Cegid'], ['Divalto'], ['AS400', ['as/400', 'ibm i']], ['Gold', ['gold symphonia']], ['ERP'], ['CRM'], ['WMS'], ['SIRH'], ['Workday'], ['ADP']]],
@@ -105,6 +105,34 @@ export function toolsIn(title: string, text: string, extra: { name: string; fami
     }
   }
   // « Azure DevOps » ne compte pas aussi comme « Azure », ni « Jira Service Management » comme « Jira »
-  for (const [a, b] of [['Azure DevOps', 'Azure'], ['Jira Service Management', 'Jira'], ['Windows Server', 'Windows 10'], ['SQL Server', 'SQL']]) if (out.has(a)) out.delete(b)
+  for (const [a, b] of [['Azure DevOps', 'Azure'], ['Jira Service Management', 'Jira'], ['Windows Server', 'Windows'], ['SQL Server', 'SQL']]) if (out.has(a)) out.delete(b)
   return [...out.values()]
+}
+
+
+/* ---------- Découverte : noms d'outils absents du référentiel ----------
+   Dans une annonce, un nom propre cité près de « outils », « logiciels », « maîtrise de », « environnement technique »...
+   ou un nom de l'intitulé repris dans le texte (« Chef de projet Nexthink ») est proposé comme outil, à confirmer. */
+const STOP = new Set(
+  `word ticketing wind espagnol espagnole italien italienne allemand allemande neerlandais portugais chinois arabe vous nous votre notre vos nos le la les un une des du de et ou en au aux pour par sur avec dans ce cette ces il elle ils elles si chef projet projets responsable manager ingenieur technicien technicienne experimente experimentee senior junior confirme confirmee montpellier france paris lyon marseille toulouse bordeaux nantes lille bac cdi cdd interim hf fh groupe societe entreprise client clients mission missions profil poste description competences qualites avantages experience experiences formation rejoignez rejoindre equipe equipes service services support gestion mise suivi etre afin ainsi tous toutes tout chaque plus tres bonne bon excellent excellente maitrise connaissance connaissances outils outil logiciels logiciel anglais francais english the and of to for with in on our you we your europe region occitanie sud nord est ouest lundi mardi mercredi jeudi vendredi samedi dimanche janvier fevrier mars avril mai juin juillet aout septembre octobre novembre decembre microsoft google adobe apple amazon ia ai digital digitale numerique informatique solution solutions plateforme plateformes environnement technique techniques technologies stack pack suite office expert experte cette votre leur leurs travail niveau minimum idealement souhaite apprecie atout plus maitriser connaitre utiliser utilisation methode methodes agile scrum kanban itil iso rgpd api web cloud saas data dsi pme eti kpi sla erp crm sirh rh`.split(' '),
+)
+const CONTEXT = /(outils?|logiciels?|solutions?|plateformes?|environnement technique|technologies|stack|ma[iî]trise (?:de|d'|des|du)|connaissances? (?:de|d'|des|du)|exp[ée]rience (?:sur|avec|de)|expertise (?:sur|de|en)|utilisation (?:de|d'|des))/gi
+const NAME = /^(?![A-Z]\d{4}$)(?:[A-Z][a-z0-9]+[A-Z][A-Za-z0-9]*|[A-Z][a-z0-9]{2,}|[A-Z][A-Z0-9]{3,7}|V\d+)$/
+
+export function candidatesIn(title: string, text: string, company = ''): string[] {
+  const out = new Set<string>()
+  const skip = new Set(norm(company).split(' '))
+  const word = (w: string) => NAME.test(w) && !STOP.has(norm(w)) && !skip.has(norm(w))
+  for (const m of text.matchAll(CONTEXT)) {
+    const win = text.slice(m.index! + m[0].length, m.index! + m[0].length + 160).split(/[.!?\n]/)[0]
+    // une liste (« Nexthink, ServiceNow et Intune ») : chaque élément d'un à trois mots, tous des noms propres
+    for (const part of win.split(/,|;|\s+et\s+|\s+ou\s+|\/|\(|\)|:|·|•/)) {
+      const ws = part.trim().split(/\s+/).filter(Boolean)
+      if (!ws.length || ws.length > 3 || !ws.every(word)) continue
+      const name = ws.join(' ')
+      if (!toolOf(name) && !ws.some((w) => toolOf(w))) out.add(name)
+    }
+  }
+  void title
+  return [...out]
 }

@@ -584,6 +584,8 @@ export interface MatchProfile {
   skillProfile?: { have: string[]; done: string[] }
   /** Mes outils : niveau de maîtrise par outil technique (nom affiché), familles perso comprises */
   tools?: Record<string, ToolEntry>
+  /** noms repérés dans les annonces mais écartés (« ce n'est pas un outil ») */
+  toolsIgnored?: string[]
   /** métiers (visés et suggérés) dont la veille cherche les entreprises qui recrutent (La Bonne Boîte) */
   lbbRomes?: { code: string; label: string }[]
   /** métier ROME choisi pour un métier visé écrit librement (clé : titleKey de l'intitulé), prioritaire sur ROMEO */

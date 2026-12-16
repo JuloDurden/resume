@@ -824,7 +824,7 @@ function MatchChips({ m, active, onFocus, textLoc, limit }: { m: MatchResult; ac
       prio: 1,
       el: (
         <span key="degree" className="no" title={m.degree.quote ? "Cliquez pour surligner le passage dans l'annonce" : undefined} {...focus('degree', [m.degree.quote])}>
-          <AlertTriangle size={12} /> Bac+{m.degree.required} {m.degree.strict ? 'exigé' : 'demandé'}
+          <AlertTriangle size={12} /> Bac+{m.degree.required} {m.degree.strict ? (compact ? 'exigé · rang D' : 'exigé : candidature impossible, rang D') : 'demandé'}
         </span>
       ),
     })

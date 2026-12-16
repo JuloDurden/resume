@@ -196,17 +196,20 @@ export function ToolsTab() {
                     ))}
                   </span>
                   <span className="mo-bulk" onClick={(e) => e.stopPropagation()}>
-                    <span>tout :</span>
+                    <span>{list.some((n) => tools[n]?.level !== undefined) && list.some((n) => tools[n]?.level === undefined) ? 'les autres :' : 'tout :'}</span>
                     {ORDER.map((k) => (
                       <button
                         key={k}
                         type="button"
                         style={{ background: COLOR[k] }}
-                        title={`Toute la famille : ${LEVELS[k]}`}
+                        title={list.some((n) => tools[n]?.level !== undefined) && list.some((n) => tools[n]?.level === undefined) ? `Les outils non notés : ${LEVELS[k]}` : `Toute la famille : ${LEVELS[k]}`}
                         aria-label={`Toute la famille ${f} : ${LEVELS[k]}`}
                         onClick={() => {
-                          setLevel(list, k)
-                          toast.ok(`${f} : ${L} outil${L > 1 ? 's' : ''} en « ${LEVELS[k]} »`)
+                          // déjà des outils notés dans la famille : seuls les autres prennent ce niveau
+                          const rest = list.filter((n) => tools[n]?.level === undefined)
+                          const target = rest.length && rest.length < L ? rest : list
+                          setLevel(target, k)
+                          toast.ok(target.length < L ? `${f} : les ${target.length} outil${target.length > 1 ? 's' : ''} non notés passent en « ${LEVELS[k]} »` : `${f} : ${L} outil${L > 1 ? 's' : ''} en « ${LEVELS[k]} »`)
                         }}
                       />
                     ))}

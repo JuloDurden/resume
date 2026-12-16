@@ -420,3 +420,11 @@ describe('technicité (Mes outils)', () => {
     expect(b.out).toBeUndefined()
   })
 })
+
+describe('type de contrat dans un texte collé', () => {
+  it('« CDD de 6 mois » et l’en-tête « Hybride · CDD » sont reconnus', () => {
+    expect(contractsOf(item({ title: 'Responsable support', fullText: 'Nous recrutons un responsable en CDD de 6 mois pour un remplacement.' }))).toEqual(['CDD'])
+    expect(contractsOf(item({ title: 'Responsable support', fullText: 'Montpellier\nHybride · CDD\nÀ propos de l’offre' }))).toEqual(['CDD'])
+    expect(contractsOf(item({ title: 'Responsable support', fullText: 'Poste en CDI, possibilité de télétravail.' }))).toEqual(['CDI'])
+  })
+})

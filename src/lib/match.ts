@@ -173,6 +173,14 @@ export function contractsOf(i: FeedItem): string[] {
     const m = /(?:type de contrat|nature du contrat|contrat propose|contrat)\s*:\s*([^\n.;]{0,60})/.exec(strip(i.fullText ?? ''))
     if (m) for (const k of kinds(m[1])) found.add(k)
   }
+  if (!found.size) {
+    // texte collé : « CDD de 6 mois », « poste en CDD », ligne d'en-tête « Hybride · CDD » (LinkedIn, Indeed...)
+    const t = strip(i.fullText ?? '')
+    const head = t.split('\n').slice(0, 25).filter((l) => l.length < 60 && /\b(cdi|cdd|interim|stage|alternance|freelance)\b/.test(l))
+    for (const l of head) for (const k of kinds(l)) found.add(k)
+    const m = /\b(?:en|un|d.un) (cdi|cdd)\b|\b(cdi|cdd) (?:de|d.une duree de|d.environ) \d+ mois|contrat a duree (in)?determinee/.exec(t)
+    if (!found.size && m) found.add(/indetermin|cdi/.test(m[0]) ? 'CDI' : 'CDD')
+  }
   return [...found]
 }
 

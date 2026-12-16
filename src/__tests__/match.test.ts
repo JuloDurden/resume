@@ -402,3 +402,21 @@ describe('poste itinérant lointain', () => {
     expect(m.out).toMatch(/itinérant/)
   })
 })
+
+describe('technicité (Mes outils)', () => {
+  const txt = 'Vous maîtrisez Kubernetes, Ansible, Docker et Terraform. Scripts Python, Bash et Perl au quotidien. Linux en production. '.repeat(5)
+  it('une offre très technique non couverte passe hors critères', () => {
+    const tools = Object.fromEntries(['Kubernetes', 'Ansible', 'Docker', 'Perl'].map((n) => [n, { level: 0 as const, at: 1 }]))
+    const m = matchItem(item({ title: 'Ingénieur DevOps', fullText: txt }), { ...p, tools })
+    expect(m.tech?.out).toBe(true)
+    expect(m.out).toMatch(/trop technique/)
+  })
+  it('sans outil classé, aucun effet ; outils maîtrisés, pas de pénalité', () => {
+    const a = matchItem(item({ title: 'Ingénieur DevOps', fullText: txt }), { ...p, tools: {} })
+    expect(a.tech?.factor).toBe(1)
+    const all = Object.fromEntries(['Kubernetes', 'Ansible', 'Docker', 'Terraform', 'Python', 'Bash', 'Perl', 'Linux'].map((n) => [n, { level: 3 as const, at: 1 }]))
+    const b = matchItem(item({ title: 'Ingénieur DevOps', fullText: txt }), { ...p, tools: all })
+    expect(b.tech?.factor).toBe(1)
+    expect(b.out).toBeUndefined()
+  })
+})

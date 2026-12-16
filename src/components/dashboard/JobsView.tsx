@@ -1,10 +1,11 @@
+import { LEVELS } from '../../lib/tools'
 import { docNameFor } from '../../lib/filename'
 import { GradeBadge } from './Grade'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { strip } from '../../lib/ats'
 import { loadRomeIndex } from '../../lib/rome'
 import { buildRomeNear, type RomeNear } from '../../lib/romeNear'
-import { Merge, Pencil, Bookmark, CalendarCheck2, CalendarX2, FileInput, Inbox, Folder, List, Square, SquareCheck, SquareMinus, Rows3, ListFilter, Link2, Plus, Pin, ShieldBan, Flag, Wand2, BellRing, BookOpen, CalendarClock, Ban, Trash2, X, Target, Sparkles, Check, AlertTriangle, ArrowDownWideNarrow, Briefcase, ChevronDown, ChevronUp, Clock, Euro, ExternalLink, Eye, EyeOff, MapPin, MoreVertical, Send, RefreshCw, Search, Settings2, Star } from 'lucide-react'
+import { Wrench, Merge, Pencil, Bookmark, CalendarCheck2, CalendarX2, FileInput, Inbox, Folder, List, Square, SquareCheck, SquareMinus, Rows3, ListFilter, Link2, Plus, Pin, ShieldBan, Flag, Wand2, BellRing, BookOpen, CalendarClock, Ban, Trash2, X, Target, Sparkles, Check, AlertTriangle, ArrowDownWideNarrow, Briefcase, ChevronDown, ChevronUp, Clock, Euro, ExternalLink, Eye, EyeOff, MapPin, MoreVertical, Send, RefreshCw, Search, Settings2, Star } from 'lucide-react'
 import type { FeedItem, JobReview, JobStatus, MarkState, Offer, ResumeDoc } from '../../types'
 import { useNavigate } from 'react-router-dom'
 import { uid } from '../../lib/ids'
@@ -791,6 +792,21 @@ function MatchChips({ m, active, onFocus, textLoc, limit }: { m: MatchResult; ac
         </span>
       ),
     })
+  if (m.tech) {
+    const pc = Math.round(m.tech.coverage * 100)
+    const miss = m.tech.tools.filter((t) => t.required && (t.level === undefined || t.level === 0)).map((t) => t.name)
+    const todo = m.tech.tools.filter((t) => t.level === undefined).length
+    chips.push({
+      key: 'tech',
+      prio: m.tech.out || pc < 50 ? 1 : 3,
+      el: (
+        <span key="tech" className={m.tech.out || pc < 34 ? 'no' : pc < 60 ? 'mid' : 'ok'} title={`Outils demandés (Mes outils, page Métiers) :\n${m.tech.tools.map((t) => `${t.name} : ${t.level === undefined ? 'à classer' : LEVELS[t.level]}${t.required ? '' : ' (apprécié)'}`).join('\n')}${todo ? `\n${todo} outil${todo > 1 ? 's' : ''} encore à classer` : ''}`}>
+          <Wrench size={12} /> {m.tech.out ? `Trop technique · ${pc} %` : compact ? `Outils ${pc} %` : `Technicité : ${pc} % des outils couverts`}
+          {!compact && miss.length > 0 && <em> · {miss.slice(0, 3).join(', ')}{miss.length > 3 ? '…' : ''}</em>}
+        </span>
+      ),
+    })
+  }
   const km = Number(/(\d+)\s*km/.exec(m.place.label)?.[1] ?? NaN)
   chips.push({
     key: 'place',

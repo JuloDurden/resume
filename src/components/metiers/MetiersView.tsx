@@ -1,4 +1,5 @@
 // Page Métiers : radar des métiers proches par les compétences, profil de compétences tiré des CV, métiers visés.
+import { ToolsTab } from './ToolsTab'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronDown, ChevronRight, ChevronUp, Crosshair, Plus, Search, Star, X } from 'lucide-react'
 import type { MatchProfile, ResumeDoc } from '../../types'
@@ -28,7 +29,7 @@ import {
 import { openSettings } from '../SettingsModal'
 import { Menu, MenuItem, toast } from '../ui'
 
-type Tab = 'radar' | 'jobs' | 'skills'
+type Tab = 'radar' | 'jobs' | 'skills' | 'tools'
 
 /** Intitulé court pour le radar : masculin, « des systèmes d'information » → « SI ». */
 export function shortTitle(t: string) {
@@ -112,7 +113,7 @@ export function MetiersView() {
   chosenMap = useDocs((s) => s.watch.profile?.targetRome) ?? {}
   const [tab, setTab] = useState<Tab>(() => {
     const v = localStorage.getItem('resume-metiers-tab')
-    return v === 'jobs' || v === 'skills' ? v : v === 'targets' ? 'jobs' : 'radar'
+    return v === 'jobs' || v === 'skills' || v === 'tools' ? v : v === 'targets' ? 'jobs' : 'radar'
   })
   useEffect(() => localStorage.setItem('resume-metiers-tab', tab), [tab])
   const { sk, ix, err } = useRomeData()
@@ -130,8 +131,13 @@ export function MetiersView() {
         <button className={tab === 'skills' ? 'on' : ''} onClick={() => setTab('skills')}>
           Mes compétences {pending.length > 0 && <em className="badge-new">{pending.length}</em>}
         </button>
+        <button className={tab === 'tools' ? 'on' : ''} onClick={() => setTab('tools')}>
+          Mes outils
+        </button>
       </div>
-      {err ? (
+      {tab === 'tools' ? (
+        <ToolsTab />
+      ) : err ? (
         <p className="notice warn">{err}</p>
       ) : !sk || !ix ? (
         <div className="loading">Chargement du référentiel des métiers...</div>

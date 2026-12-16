@@ -1,3 +1,4 @@
+import type { ToolEntry } from './lib/tools'
 export type SectionType =
   | 'summary'
   | 'experience'
@@ -581,6 +582,8 @@ export interface MatchProfile {
   experiences?: Record<string, ExperienceLink>
   /** profil de compétences (libellés ROME) : validées, et puces des CV déjà traitées (validées ou écartées) */
   skillProfile?: { have: string[]; done: string[] }
+  /** Mes outils : niveau de maîtrise par outil technique (nom affiché), familles perso comprises */
+  tools?: Record<string, ToolEntry>
   /** métiers (visés et suggérés) dont la veille cherche les entreprises qui recrutent (La Bonne Boîte) */
   lbbRomes?: { code: string; label: string }[]
   /** métier ROME choisi pour un métier visé écrit librement (clé : titleKey de l'intitulé), prioritaire sur ROMEO */

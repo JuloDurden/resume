@@ -1,3 +1,4 @@
+import { LEVEL_WEIGHT, toolsIn, type FoundTool, type ToolEntry, type ToolLevel } from './tools'
 // Indice de correspondance entre une annonce et le profil (CV de référence + métiers visés).
 // Calcul local, sans service externe : intitulé, compétences, niveau du poste, distance, diplôme demandé.
 import type { Alert, FeedItem, MatchProfile, ResumeDoc } from '../types'
@@ -86,6 +87,8 @@ export interface ProfileData {
   salary?: { min?: number }
   /** exigences jamais pratiquées dans ce profil (B2B, prospection...) */
   lacks?: string[]
+  /** Mes outils : niveau par outil technique */
+  tools?: Record<string, ToolEntry>
 }
 
 export interface TrackData {
@@ -360,6 +363,8 @@ export interface MatchResult {
   learned?: number
   /** exigences de l'annonce que vous n'avez jamais pratiquées */
   lacks?: { found: string[]; strong: string[]; inLevel: string[]; factor: number }
+  /** technicité : outils demandés par l'annonce et part couverte par Mes outils */
+  tech?: { tools: (FoundTool & { level?: ToolLevel })[]; coverage: number; factor: number; out?: boolean }
   /** salaire de l'annonce comparé à vos prétentions */
   pay?: { tone: 'below' | 'ok'; label: string; factor: number }
   /** métier ROME probable de l'annonce et sa proximité avec vos profils */
@@ -700,10 +705,38 @@ export function matchItem(i: FeedItem, p: ProfileData, pref: LevelPref = 'any'):
   // l'expérience exigée porte elle-même sur ce que vous n'avez pas pratiqué (« 8 ans en commercial itinérant B2B »)
   if (lacks?.inLevel.length && level.v > 0.6) level = { ...level, v: 0.6, label: `${level.label}, hors de votre pratique (${lacks.inLevel.join(', ')})` }
   const base2 = lacks?.inLevel.length ? (title.v * wT + (skills ? skills.v : 0.45) * 25 + level.v * 20 + place.v * 20) / (wT + 65) : base
-  let score = out ? 0 : Math.round(100 * base2 * (degree?.factor ?? 1) * levelFactor * (pay?.factor ?? 1) * (lacks?.factor ?? 1))
+  const tech = techOf(i, text, p.tools)
+  if (tech?.out && !out) out = `trop technique : ${Math.round(tech.coverage * 100)} % des outils demandés couverts (${tech.tools.filter((t) => t.required && !t.level).map((t) => t.name).slice(0, 4).join(', ')}...)`
+  let score = out ? 0 : Math.round(100 * base2 * (degree?.factor ?? 1) * levelFactor * (pay?.factor ?? 1) * (lacks?.factor ?? 1) * (tech?.factor ?? 1))
   // sans le texte complet, ni l'expérience ni le diplôme demandés ne sont connus : la note est provisoire (affichée comme telle)
   const provisional = (i.fullText?.length ?? 0) <= 600 || !!i.facts?.summaryOnly
-  return { score, title, skills, level, place, degree, out, provisional: provisional || undefined, rome: romeRes, pay, lacks }
+  return { score, title, skills, level, place, degree, out, provisional: provisional || undefined, rome: romeRes, pay, lacks, tech }
+}
+
+/**
+ * Technicité : part des outils demandés que couvre « Mes outils » (Expert 100 %, Intermédiaire 75 %, Débutant 40 %, Non 0),
+ * un outil exigé comptant double d'un outil apprécié ; un outil pas encore classé compte à moitié.
+ * Moins de 3 outils cités : aucun effet. Au moins 4 outils, dont 3 classés, et moins d'un tiers couvert : hors critères.
+ */
+export function techOf(i: FeedItem, text: string, tools?: Record<string, ToolEntry>): MatchResult['tech'] {
+  if (!tools) return undefined
+  const custom = Object.entries(tools)
+    .filter(([, t]) => t.custom && t.family)
+    .map(([name, t]) => ({ name, family: t.family! }))
+  const found = toolsIn(i.title, text || i.description || '', custom)
+  if (found.length < 3) return undefined
+  const lv = (n: string) => tools[n]?.level
+  const list = found.map((t) => ({ ...t, level: lv(t.name) }))
+  const wt = (t: { required: boolean }) => (t.required ? 1 : 0.5)
+  const total = list.reduce((a, t) => a + wt(t), 0)
+  const got = list.reduce((a, t) => a + wt(t) * (t.level === undefined ? 0.5 : LEVEL_WEIGHT[t.level]), 0)
+  const coverage = total ? got / total : 1
+  const known = list.filter((t) => t.level !== undefined).length
+  // hors critères : au moins 4 outils cités, dont 3 déjà classés, et moins d'un tiers couvert
+  const out = list.length >= 4 && known >= 3 && coverage < 0.34
+  // aucun outil de l'annonce classé : pas d'information, pas d'effet sur la note
+  const any = list.some((t) => t.level !== undefined)
+  return { tools: list, coverage, factor: any ? 0.55 + 0.45 * coverage : 1, out: out || undefined }
 }
 
 /** Exigences connues et les tournures qui les désignent dans une annonce (texte sans accents, en minuscules). */
@@ -806,6 +839,7 @@ export function resolveProfile(saved: MatchProfile | undefined, docs: ResumeDoc[
     maxKm: saved?.maxKm ?? 50,
     contracts: saved?.contracts,
     salary: saved?.salary,
+    tools: saved?.tools,
     tracks,
   }
 }

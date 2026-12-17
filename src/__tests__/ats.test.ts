@@ -71,3 +71,13 @@ Mutuelle, RTT, prime annuelle, 45K bruts/an primes incluses.`
     expect(isThemed('Piloté la refonte')).toBe(false)
   })
 })
+
+describe('annonce très courte', () => {
+  it('une liste de compétences et deux phrases de missions donnent des mots-clés', () => {
+    const t = "Salaire : 37 377€ brut par an\nCDI - Temps plein\n\nVos qualifications pour ce poste\nSupervision d'équipe\nSuivi du chiffre d'affaires\nHygiène alimentaire\n\nPiloter l'activité du secteur Frais Traditionnel. Encadrer et animer les équipes. Suivre la marge, les stocks et la démarque."
+    const labels = extractKeywords(t).map((k) => k.label.toLowerCase())
+    expect(labels.some((l) => l.includes('chiffre'))).toBe(true)
+    expect(labels).toContain('hygiène alimentaire')
+    expect(labels.some((l) => l.includes('démarque'))).toBe(true)
+  })
+})

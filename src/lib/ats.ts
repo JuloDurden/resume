@@ -73,6 +73,8 @@ export function tokenize(text: string): Tok[] {
       afterBreak = true
       continue
     }
+    // « commerciaux. Encadrer » : le point colle au mot mais termine la phrase
+    const ends = /\.$/.test(raw) && !/\.\w/.test(raw.slice(0, -1))
     raw = raw.replace(/[.'’-]+$/, '')
     // élisions françaises : l'équipe, d'outils
     const el = /^(?:[ldjmnstc]|qu|jusqu|lorsqu)['’](.+)$/i.exec(raw)
@@ -80,8 +82,8 @@ export function tokenize(text: string): Tok[] {
     if (!raw) continue
     const norm = strip(raw)
     out.push({ raw, norm, stem: canon(stem(norm)), sentenceStart, afterBreak })
-    sentenceStart = false
-    afterBreak = false
+    sentenceStart = ends
+    afterBreak = ends
   }
   return out
 }
@@ -112,7 +114,7 @@ type Zone = 'job' | 'company' | 'perks'
 const ZONE_WEIGHT: Record<Zone, number> = { job: 1, company: 0.35, perks: 0 }
 const HEAD_COMPANY = /^(qui sommes[- ]nous|l'?entreprise|notre (societe|groupe|entreprise|client|structure|histoire)|a propos|about|presentation|le groupe|votre (futur )?employeur|nous sommes|le contexte|contexte)\b/
 const HEAD_PERKS = /^(avantages|nous (vous )?offrons|ce que nous (vous )?(offrons|proposons)|remuneration|salaire|conditions|pourquoi nous rejoindre|package|informations? complementaires?|processus de recrutement|deroulement|modalites|infos? pratiques)\b/
-const HEAD_JOB = /^(vos? missions?|missions?|le poste|description du poste|descriptif|responsabilites|activites|votre profil|profil|competences|vous etes|vous avez|qualifications|prerequis|requis|savoir|ce que vous ferez|votre role|role)\b/
+const HEAD_JOB = /^(vos (qualifications|competences|atouts)|vos? missions?|missions?|le poste|description du poste|descriptif|responsabilites|activites|votre profil|profil|competences|vous etes|vous avez|qualifications|prerequis|requis|savoir|ce que vous ferez|votre role|role)\b/
 const META_LINE = /^(salaire|remuneration|duree du travail|horaires?|type de contrat|contrat|lieu( de travail)?|avantages?|deplacements?|experience|formation|qualification|secteur d'activite|taille|statut|date|publie|reference|nature d'offre|travail en|langues?|permis)\s*:/
 
 /** Découpe l'annonce en zones grâce à ses intertitres. */
@@ -121,7 +123,8 @@ function zonesOf(text: string): { text: string; zone: Zone }[] {
   let zone: Zone = 'job'
   for (const line of text.split(/\n/)) {
     const l = strip(line.replace(/[*#_•·-]+/g, ' ').trim())
-    if (l.length && l.length <= 60) {
+    // « Salaire : 37 377 € » est une ligne d'information, pas un intertitre : la zone ne change pas
+    if (l.length && l.length <= 60 && !META_LINE.test(l)) {
       if (HEAD_COMPANY.test(l)) zone = 'company'
       else if (HEAD_PERKS.test(l)) zone = 'perks'
       else if (HEAD_JOB.test(l)) zone = 'job'
@@ -246,13 +249,16 @@ export function extractKeywords(jobText: string, max = 40, ctx: KeywordContext =
     }
   }
 
+  // annonce très courte (une liste de compétences, deux phrases de missions) : un mot ou une expression cités une fois comptent
+  const jobToks = toks.filter((t) => t.zw === 1).length
+  const minW = jobToks < 220 ? 1 : 2
   const out: Keyword[] = []
   for (const [s, e] of uni) {
     const known = KNOWN.has(s)
     if (WEAK_UNI.has(s)) continue
     // présent uniquement dans la présentation de l'entreprise et peu répété : contexte, pas compétence
     if (!e.jobW && !known && !e.tech && e.w < 1) continue
-    if (e.w < 2 && !e.tech && !known) continue
+    if (e.w < minW && !e.tech && !known) continue
     let label = [...e.forms.entries()].sort((a, b) => b[1] - a[1])[0][0]
     // verbe ou participe isolé (« encadrez », « publiée ») : gardé seulement s'il désigne une action, affiché en nom
     if (!e.tech && isConjugated(label)) {
@@ -263,14 +269,17 @@ export function extractKeywords(jobText: string, max = 40, ctx: KeywordContext =
   }
   for (const [k, e] of grams) {
     const known = e.stems.every((s) => KNOWN.has(s))
-    if (e.w < 2 && !e.tech && !known) continue
+    if (e.w < minW && !e.tech && !known) continue
     out.push({ key: k, label: e.label, stems: e.stems, freq: e.freq, weight: e.w * 1.8 * (e.tech ? 1.5 : 1) * (known ? 1.3 : 1) })
   }
   // un mot isolé n'apparaissant que dans une expression retenue fait doublon
   const kept = out
     .sort((a, b) => b.weight - a.weight)
     .filter((k, _i, arr) => {
-      if (k.stems.length > 1) return true
+      // un mot ou une expression contenus dans une expression plus longue, aussi fréquente, font doublon
+      // (« Suivi du chiffre » dans « Suivi du chiffre d'affaires »)
+      const sub = (g: Keyword) => g.stems.length > k.stems.length && g.stems.join(' ').includes(k.stems.join(' '))
+      if (k.stems.length > 1) return !arr.some((g) => sub(g) && g.freq >= k.freq)
       const inGram = arr.filter((g) => g.stems.length > 1 && g.stems.includes(k.stems[0]))
       return !inGram.some((g) => g.freq >= k.freq)
     })

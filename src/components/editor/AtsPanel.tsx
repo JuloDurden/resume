@@ -335,7 +335,13 @@ export function AtsPanel({ doc, pages, onLink, onDeep, onImportLink }: Props) {
                 title={job.title ?? offer?.title ?? ''}
                 code={offer?.romeCode}
                 have={new Set([...match.keywords.map((k) => k.key), ...extras.map((e) => cvStems(e).join(' '))])}
-                onAdd={(ks) => setJob({ extra: [...extras, ...ks.filter((k) => !extras.includes(k))] })}
+                onAdd={(ks, codes) =>
+                  setJob({
+                    extra: [...extras, ...ks.filter((k) => !extras.includes(k))],
+                    romeExtra: [...new Set([...(job.romeExtra ?? []), ...ks])],
+                    romeCodes: [...new Set([...(job.romeCodes ?? []), ...codes])],
+                  })
+                }
               />
             )}
             {match.auto.length > 0 && (
@@ -491,7 +497,7 @@ function romeHitsFor(ix: RomeIndex, title: string, code?: string): { hits: RomeH
  * Annonce trop courte pour un ATS : mots-clés proposés d'après une ou plusieurs fiches métier ROME
  * (leurs savoirs, sans les diplômes), à ajouter un par un ou tous ensemble aux mots-clés suivis.
  */
-function RomeKeywords({ title, code, have, onAdd }: { title: string; code?: string; have: Set<string>; onAdd: (k: string[]) => void }) {
+function RomeKeywords({ title, code, have, onAdd }: { title: string; code?: string; have: Set<string>; onAdd: (k: string[], codes: string[]) => void }) {
   const [open, setOpen] = useState(false)
   const [ix, setIx] = useState<RomeIndex | null>(null)
   const [hits, setHits] = useState<RomeHit[]>([])
@@ -531,9 +537,9 @@ function RomeKeywords({ title, code, have, onAdd }: { title: string; code?: stri
   const toggle = (c: string) => setPicks((p) => (p.includes(c) ? p.filter((x) => x !== c) : [...p, c]))
   const ready = picks.every((c) => fiches[c])
   // savoirs communs à plusieurs fiches choisies d'abord
-  const count = new Map<string, { label: string; n: number }>()
-  for (const c of picks) for (const k of fiches[c] ?? []) count.set(k.key, { label: count.get(k.key)?.label ?? k.label, n: (count.get(k.key)?.n ?? 0) + 1 })
-  const left = [...count].filter(([k]) => !have.has(k)).sort((a, b) => b[1].n - a[1].n).map(([key, v]) => ({ key, label: v.label, n: v.n }))
+  const count = new Map<string, { label: string; codes: string[] }>()
+  for (const c of picks) for (const k of fiches[c] ?? []) count.set(k.key, { label: count.get(k.key)?.label ?? k.label, codes: [...(count.get(k.key)?.codes ?? []), c] })
+  const left = [...count].filter(([k]) => !have.has(k)).sort((a, b) => b[1].codes.length - a[1].codes.length).map(([key, v]) => ({ key, label: v.label, n: v.codes.length, codes: v.codes }))
   return (
     <div className={`ats-rome${open ? ' open' : ''}`}>
       <button type="button" className="ats-rome-head" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
@@ -572,11 +578,11 @@ function RomeKeywords({ title, code, have, onAdd }: { title: string; code?: stri
               <p className="muted small">Savoirs du métier absents de la liste : cliquez pour les suivre.</p>
               <div className="kw-list">
                 {left.map((k) => (
-                  <button key={k.key} type="button" className="kw ats-rome-add" onClick={() => onAdd([k.label])} title={k.n > 1 ? `Commun à ${k.n} fiches` : undefined}>
+                  <button key={k.key} type="button" className="kw ats-rome-add" onClick={() => onAdd([k.label], k.codes)} title={k.n > 1 ? `Commun à ${k.n} fiches` : undefined}>
                     <Plus size={11} /> {k.label}
                   </button>
                 ))}
-                <button type="button" className="kw ats-rome-all" onClick={() => onAdd(left.map((k) => k.label))}>
+                <button type="button" className="kw ats-rome-all" onClick={() => onAdd(left.map((k) => k.label), picks)}>
                   Tout ajouter ({left.length})
                 </button>
               </div>

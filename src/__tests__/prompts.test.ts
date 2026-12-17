@@ -119,3 +119,21 @@ describe('lettre : exemple de ton', () => {
     expect(letterStyleExample([l('c', body, 1000, 2000)])).toBeUndefined()
   })
 })
+
+describe('fiche métier ROME dans les prompts', () => {
+  const job = { title: 'Chef de secteur PFT', description: 'Annonce courte', extra: ['Merchandising', 'Chaîne du froid'], romeExtra: ['Merchandising', 'Chaîne du froid', 'Retiré'], romeCodes: ['D1509', 'D1513'] }
+  it('ajoute le bloc fiche_metier aux prompts ATS et adapter', () => {
+    const doc = { ...newResume('cv'), job }
+    for (const a of ['ats', 'tailor'] as const) {
+      const p = buildPrompt(a, doc, { keywords: ['Merchandising'] })
+      expect(p).toContain('<fiche_metier>')
+      expect(p).toContain('(D1509, D1513)')
+      expect(p).toContain('- Chaîne du froid')
+      expect(p).not.toContain('- Retiré')
+    }
+    expect(buildPrompt('ats', doc, { keywords: ['Merchandising'] })).toContain("d'après l'analyse automatique")
+  })
+  it("rien sans savoirs de fiche", () => {
+    expect(buildPrompt('tailor', { ...newResume('cv'), job: { ...job, romeExtra: [] } })).not.toContain('fiche_metier')
+  })
+})

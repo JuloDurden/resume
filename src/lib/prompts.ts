@@ -40,6 +40,14 @@ const jobBlock = (job?: JobTarget) =>
     ? `\n<offre_d_emploi>\n${job.title ? `Intitulé : ${job.title}\n` : ''}${job.company ? `Entreprise : ${job.company}\n` : ''}${job.description.trim()}\n</offre_d_emploi>\n`
     : ''
 
+/** Annonce courte complétée par des savoirs de fiches métier ROME (panneau ATS) : à traiter comme des attentes implicites du métier, pas de l'offre. */
+const romeBlock = (job?: JobTarget) => {
+  const kept = (job?.romeExtra ?? []).filter((k) => (job?.extra ?? []).includes(k))
+  return kept.length
+    ? `\n<fiche_metier>\nL'annonce est courte : j'ai complété ses attentes avec des savoirs de la fiche métier ROME${job?.romeCodes?.length ? ` (${job.romeCodes.join(', ')})` : ''}. Ce sont les attentes habituelles du métier, pas des exigences écrites dans l'offre : elles pèsent moins que le texte de l'annonce.\n${kept.map((k) => `- ${k}`).join('\n')}\n</fiche_metier>\n`
+    : ''
+}
+
 const cvBlock = (doc: ResumeDoc) => `\n<cv format="json">\n${JSON.stringify(resumeContentJson(doc), null, 2)}\n</cv>\n`
 
 const JSON_SCHEMA = `Réponds uniquement avec un bloc \`\`\`json contenant un objet de même structure que le CV fourni :
@@ -75,9 +83,9 @@ Le CV sera filtré par un logiciel, mais c'est un recruteur humain qui décidera
 - Compétences : 8 à 12, courtes (2 à 4 mots), celles demandées par l'offre en tête, sans reprendre mot pour mot les réalisations. Une compétence peut porter des précisions entre parenthèses, par exemple « Microsoft 365 (Teams, SharePoint, Intune) » : garde ce format, ne garde que les précisions utiles pour l'offre (au plus 4), place en premier celles que l'offre cite, n'en invente aucune ; les précisions ne comptent pas dans les 8 à 12.
 - Réalisations : 3 à 5 faits concrets et vérifiables, avec un chiffre quand il existe dans le CV.
 - Formations, projets, langues et centres d'intérêt : garde le contenu, adapte seulement l'ordre si utile.
-- Vise une page : en cas de doute, raccourcis plutôt que d'ajouter.${opts.keywords?.length ? `\n- Mots-clés absents de mon CV d'après l'analyse : ${opts.keywords.join(', ')}. Intègre-les uniquement s'ils correspondent à une compétence réelle déjà visible dans le CV.` : ''}
+- Vise une page : en cas de doute, raccourcis plutôt que d'ajouter.${opts.keywords?.length ? `\n- Mots-clés absents de mon CV d'après l'analyse : ${opts.keywords.join(', ')}. Intègre-les uniquement s'ils correspondent à une compétence réelle déjà visible dans le CV.` : ''}${romeBlock(job) ? `\n- Savoirs de la fiche métier (bloc <fiche_metier>) : utilise-les pour choisir le vocabulaire du métier quand l'offre est muette, toujours après les mots de l'offre, et seulement s'ils décrivent ce que j'ai réellement fait.` : ''}
 ${RULES}
-${cvBlock(doc)}${jobBlock(job)}
+${cvBlock(doc)}${jobBlock(job)}${romeBlock(job)}
 ${JSON_SCHEMA}
 Après le bloc JSON, liste en 5 lignes maximum les changements faits et les points que je dois vérifier.`
     case 'translate':
@@ -121,10 +129,10 @@ Réponds uniquement avec un bloc \`\`\`json de la forme {"subject", "salutation"
    - l'action : remplacer une puce (cite-la mot pour mot), en ajouter une (dis après laquelle) ou en supprimer une ;
    - puis le texte proposé, prêt à coller.
    Ne propose jamais une « puce sur tel sujet » sans dire précisément où elle va.
-5. Points de vigilance de lecture par un ATS.
+5. Points de vigilance de lecture par un ATS.${romeBlock(job) ? `\nL'annonce étant courte, le bloc <fiche_metier> donne les attentes habituelles du métier : en 2 et 3, distingue ce qui vient de l'offre de ce qui vient de la fiche métier, et compte la fiche pour moins dans le score.` : ''}${opts.keywords?.length ? `\nMots-clés absents de mon CV d'après l'analyse automatique de l'application : ${opts.keywords.join(', ')}.` : ''}
 Présente le résultat de façon structurée, avec des indicateurs visuels, et sois direct.
 ${RULES}
-${cvBlock(doc)}${jobBlock(job)}`
+${cvBlock(doc)}${jobBlock(job)}${romeBlock(job)}`
     case 'interview':
       return `Prépare-moi à l'entretien pour l'offre ci-dessous :
 1. Les 10 questions les plus probables (techniques, comportementales, motivation).

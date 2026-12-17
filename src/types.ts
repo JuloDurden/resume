@@ -178,6 +178,10 @@ export interface JobTarget {
   description?: string
   ignored?: string[]
   extra?: string[]
+  /** parmi les mots-clés ajoutés, ceux tirés de la fiche métier ROME (annonce courte) */
+  romeExtra?: string[]
+  /** fiches ROME dont ils viennent */
+  romeCodes?: string[]
   /** mots-clés réaffichés alors qu'ils étaient masqués automatiquement */
   kept?: string[]
 }

@@ -4,7 +4,7 @@
 // L'application rattache chaque réponse à sa candidature et propose le changement de statut.
 
 /** Change à chaque évolution du classement : les réponses déjà lues sont alors reclassées. */
-export const REPLIES_VERSION = 3
+export const REPLIES_VERSION = 4
 
 /** Dossier Gmail par défaut (filtre « candidature » dans l'objet). */
 export const DEFAULT_LABEL = 'Emploi/Candidatures Emploi'
@@ -81,6 +81,10 @@ const REFUS = [
   /correspond\w* davantage a (ce|ce poste|nos)/,
   /mettre fin a (votre|ta) (processus|candidature|parcours)/,
   /(mis|mettons) fin a (votre|ta) (processus|candidature)/,
+  // « nous ne pouvons lui donner une suite favorable », « votre expérience n'est pas en adéquation avec notre recherche »
+  /ne (pouvons|pourrons|sommes pas en mesure de) (pas )?(lui |y )?(donner|reserver|apporter) (une )?suite (favorable|positive)/,
+  /(experience|profil|parcours|candidature) n'est pas en adequation/,
+  /pas en adequation avec (notre|nos|le poste|ce poste|les attentes|nos attentes)/,
 ]
 const CONVOC = /\b(entretien|rendez-vous|rdv|echange telephonique|echanger (avec vous )?par telephone|appel telephonique|vous rencontrer|rencontrons-nous|convocation|convie|disponibilites|creneaux?|visioconference|teams\.microsoft|meet\.google|zoom\.us|calendly|test technique|cas pratique|jury)\b/g
 const CONDITIONAL = /\b(si|s'il|s'ils|lorsque|des que|au cas ou|dans le cas ou|le cas echeant|eventuel(le)?|eventuellement|pourrait|pourrions|prochaine etape sera|sans (retour|reponse|nouvelles?)|considere[rz]?|faute de|cas contraire|n'aura)\b/

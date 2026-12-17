@@ -81,14 +81,21 @@ interface Prepared {
   label: string
   code: string
   toks: string[]
+  /** forme masculine seule (« Chef / Cheffe de secteur » → « chef de secteur ») : longueur et inclusion */
+  len: number
+  normM: string
   norm: string
 }
 
 let prepared: Prepared[] | null = null
+function prep(label: string, code: string): Prepared {
+  const m = genderForm(label, 'm')
+  return { label, code, toks: tokens(label), norm: normalize(label), len: tokens(m).length, normM: normalize(m) }
+}
 function prepare(ix: RomeIndex): Prepared[] {
   prepared ??= [
-    ...ix.appellations.map(([label, code]) => ({ label, code, toks: tokens(label), norm: normalize(label) })),
-    ...Object.entries(ix.metiers).map(([code, label]) => ({ label, code, toks: tokens(label), norm: normalize(label) })),
+    ...ix.appellations.map(([label, code]) => prep(label, code)),
+    ...Object.entries(ix.metiers).map(([code, label]) => prep(label, code)),
   ]
   return prepared
 }
@@ -129,7 +136,9 @@ export function searchRome(ix: RomeIndex, query: string, limit = 12): RomeHit[] 
     for (const t of q) m += Math.max(0, ...p.toks.map((w) => wordMatch(t, w)))
     const ratio = m / q.length
     if (ratio < need) continue
-    const score = ratio * 10 + (p.norm.includes(nq) ? 4 : 0) + (p.norm.startsWith(nq) ? 1 : 0) - Math.max(0, p.toks.length - q.length) * 0.4
+    const score = ratio * 10 + (p.norm.includes(nq) || p.normM.includes(nq) ? 4 : 0) + (p.norm.startsWith(nq) || p.normM.startsWith(nq) ? 1 : 0) - Math.max(0, p.len - q.length) * 0.4
+      // à égalité, l'intitulé même du métier l'emporte sur une appellation voisine
+      + (p.label === ix.metiers[p.code] ? 0.25 : 0)
     const cur = byCode.get(p.code) ?? { code: p.code, intitule: ix.metiers[p.code] ?? p.code, score: 0, matches: [], n: 0 }
     cur.score = Math.max(cur.score, score)
     cur.n++

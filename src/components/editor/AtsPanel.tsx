@@ -6,6 +6,7 @@ import { useCompanyDomain } from '../../lib/companyDomain'
 import { useDocs, useOffer } from '../../store/documents'
 import { OfferFields } from '../OfferFields'
 import { matchKeywords, overallScore, parseScore, runChecks, cvStems, type CheckStatus } from '../../lib/ats'
+import { isRomeCode, loadFiche, loadRomeIndex, searchRome, type RomeHit, type RomeIndex } from '../../lib/rome'
 import { resumeToText } from '../../lib/export'
 import { Modal, TextInput } from '../ui'
 import { useCountUp } from '../../lib/useCountUp'
@@ -329,6 +330,14 @@ export function AtsPanel({ doc, pages, onLink, onDeep, onImportLink }: Props) {
                 <Plus size={14} />
               </button>
             </div>
+            {(job.description ?? '').length < 1500 && (
+              <RomeKeywords
+                title={job.title ?? offer?.title ?? ''}
+                code={offer?.romeCode}
+                have={new Set([...match.keywords.map((k) => k.key), ...extras.map((e) => cvStems(e).join(' '))])}
+                onAdd={(ks) => setJob({ extra: [...extras, ...ks.filter((k) => !extras.includes(k))] })}
+              />
+            )}
             {match.auto.length > 0 && (
               <p className="muted small kw-auto">
                 Masqués d'office, car vous les avez masqués dans d'autres candidatures :{' '}
@@ -435,6 +444,148 @@ export function AtsPanel({ doc, pages, onLink, onDeep, onImportLink }: Props) {
           <pre className="ats-text">{cvText}</pre>
         </Modal>
       )}
+    </div>
+  )
+}
+
+
+/**
+ * Annonce trop courte pour un ATS : mots-clés proposés d'après la fiche métier ROME (savoir-faire et savoirs),
+ * à ajouter un par un aux mots-clés suivis.
+ */
+// sigles courants des intitulés de la distribution, développés pour la recherche ROME
+const ACRONYMS: Record<string, string> = {
+  PFT: 'produits frais traditionnels',
+  PGC: 'produits de grande consommation',
+  DPH: 'droguerie parfumerie hygiène',
+  FL: 'fruits et légumes',
+  'F&L': 'fruits et légumes',
+  LS: 'libre service',
+  PLS: 'produits libre service',
+  BOF: 'beurre oeufs fromages',
+}
+
+/** Métiers ROME proches de l'intitulé : intitulé nettoyé, sigles développés, puis sans les sigles. */
+function romeHitsFor(ix: RomeIndex, title: string, code?: string): { hits: RomeHit[]; picks: string[] } {
+  const clean = title.replace(/\b[HF]\s*\/\s*[HF]\b/gi, '').replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim()
+  const acr = /\b[A-Z&]{2,4}\b/g
+  const expanded = clean.replace(acr, (a) => ACRONYMS[a] ?? a)
+  const stripped = clean.replace(acr, (a) => (ACRONYMS[a] ? ' ' : a)).replace(/\s+/g, ' ').trim()
+  const out: RomeHit[] = []
+  const picks: string[] = []
+  const add = (hs: RomeHit[]) => hs.forEach((h) => !out.some((o) => o.code === h.code) && out.push(h))
+  // le métier de base (intitulé sans sigle), puis la spécialité (sigles développés)
+  add(searchRome(ix, stripped, 2))
+  if (out[0]) picks.push(out[0].code)
+  if (expanded !== clean) {
+    const e = searchRome(ix, expanded, 3)
+    if (e[0] && !picks.includes(e[0].code)) picks.push(e[0].code)
+    add(e)
+  }
+  // code joint à l'annonce par la veille : proposé, sans être choisi d'office (il peut être approximatif)
+  if (isRomeCode(code) && ix.metiers[code!] && !out.some((o) => o.code === code)) out.push({ code: code!, intitule: ix.metiers[code!], score: 0, matches: [] })
+  return { hits: out.slice(0, 6), picks }
+}
+
+/**
+ * Annonce trop courte pour un ATS : mots-clés proposés d'après une ou plusieurs fiches métier ROME
+ * (leurs savoirs, sans les diplômes), à ajouter un par un ou tous ensemble aux mots-clés suivis.
+ */
+function RomeKeywords({ title, code, have, onAdd }: { title: string; code?: string; have: Set<string>; onAdd: (k: string[]) => void }) {
+  const [open, setOpen] = useState(false)
+  const [ix, setIx] = useState<RomeIndex | null>(null)
+  const [hits, setHits] = useState<RomeHit[]>([])
+  const [picks, setPicks] = useState<string[]>([])
+  const [typed, setTyped] = useState('')
+  const [fiches, setFiches] = useState<Record<string, { key: string; label: string }[]>>({})
+  useEffect(() => {
+    if (!open || ix) return
+    loadRomeIndex()
+      .then((x) => {
+        setIx(x)
+        const r = romeHitsFor(x, title, code)
+        setHits(r.hits)
+        setPicks((p) => (p.length ? p : r.picks))
+      })
+      .catch(() => setHits([]))
+  }, [open, ix, title, code])
+  useEffect(() => {
+    for (const c of picks)
+      if (!fiches[c])
+        loadFiche(c)
+          .then((f) => {
+            const seen = new Set<string>()
+            const out: { key: string; label: string }[] = []
+            for (const g of f.savoirs) {
+              if (/certification|diplom/i.test(g.g)) continue
+              for (const i of g.items) {
+                const label = i.l.split(' / ')[0].replace(/\s*\(.*?\)\s*/g, ' ').trim()
+                const key = cvStems(label).join(' ')
+                if (key && !seen.has(key)) seen.add(key), out.push({ key, label })
+              }
+            }
+            setFiches((m) => ({ ...m, [c]: out }))
+          })
+          .catch(() => setFiches((m) => ({ ...m, [c]: [] })))
+  }, [picks, fiches])
+  const toggle = (c: string) => setPicks((p) => (p.includes(c) ? p.filter((x) => x !== c) : [...p, c]))
+  const ready = picks.every((c) => fiches[c])
+  // savoirs communs à plusieurs fiches choisies d'abord
+  const count = new Map<string, { label: string; n: number }>()
+  for (const c of picks) for (const k of fiches[c] ?? []) count.set(k.key, { label: count.get(k.key)?.label ?? k.label, n: (count.get(k.key)?.n ?? 0) + 1 })
+  const left = [...count].filter(([k]) => !have.has(k)).sort((a, b) => b[1].n - a[1].n).map(([key, v]) => ({ key, label: v.label, n: v.n }))
+  return (
+    <div className={`ats-rome${open ? ' open' : ''}`}>
+      <button type="button" className="ats-rome-head" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+        <Info size={14} /> Annonce courte : compléter avec la fiche métier
+        <ChevronDown size={14} className="ats-rome-chev" />
+      </button>
+      <div className="ats-rome-fold">
+        <div>
+          <p className="muted small">Métiers proches de l'intitulé : choisissez-en un ou plusieurs.</p>
+          <div className="ats-rome-codes">
+            {hits.map((h) => (
+              <button key={h.code} type="button" className={`ats-rome-pick${picks.includes(h.code) ? ' on' : ''}`} onClick={() => toggle(h.code)} aria-pressed={picks.includes(h.code)}>
+                {picks.includes(h.code) && <Check size={12} />}
+                <b>{h.code}</b> {h.intitule}
+              </button>
+            ))}
+            <input
+              className="input ats-rome-code"
+              value={typed}
+              placeholder="Autre code ROME"
+              onChange={(e) => {
+                const v = e.target.value.toUpperCase().trim()
+                setTyped(v)
+                if (isRomeCode(v) && ix?.metiers[v]) {
+                  if (!hits.some((h) => h.code === v)) setHits((hs) => [...hs, { code: v, intitule: ix.metiers[v], score: 0, matches: [] }])
+                  setPicks((p) => (p.includes(v) ? p : [...p, v]))
+                  setTyped('')
+                }
+              }}
+            />
+          </div>
+          {!picks.length ? null : !ready ? (
+            <p className="muted small">Lecture de la fiche…</p>
+          ) : left.length ? (
+            <>
+              <p className="muted small">Savoirs du métier absents de la liste : cliquez pour les suivre.</p>
+              <div className="kw-list">
+                {left.map((k) => (
+                  <button key={k.key} type="button" className="kw ats-rome-add" onClick={() => onAdd([k.label])} title={k.n > 1 ? `Commun à ${k.n} fiches` : undefined}>
+                    <Plus size={11} /> {k.label}
+                  </button>
+                ))}
+                <button type="button" className="kw ats-rome-all" onClick={() => onAdd(left.map((k) => k.label))}>
+                  Tout ajouter ({left.length})
+                </button>
+              </div>
+            </>
+          ) : (
+            <p className="muted small">Tous les savoirs de ces fiches sont déjà suivis.</p>
+          )}
+        </div>
+      </div>
     </div>
   )
 }

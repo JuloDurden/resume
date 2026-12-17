@@ -9239,3 +9239,22 @@ svg.filled { animation: star-pop var(--bounce-ms) var(--bounce); }
 .mo-new { margin-top: 16px; padding-top: 12px; border-top: 1px dashed var(--line); }
 .mo-not { justify-self: start; margin-top: 4px; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 11.5px; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .mo-not:hover { color: var(--ink); }
+/* ATS : annonce courte, mots-clés proposés d'après la fiche métier ROME */
+.ats-rome { flex-shrink: 0; margin: 10px 0; border: 1px dashed var(--line); border-radius: 10px; }
+.ats-rome-head { display: flex; align-items: center; gap: 6px; width: 100%; padding: 8px 10px; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 12.5px; font-weight: 600; text-align: left; cursor: pointer; }
+.ats-rome-chev { margin-left: auto; color: var(--muted); transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
+.ats-rome.open .ats-rome-chev { transform: rotate(180deg); }
+.ats-rome-fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.4s cubic-bezier(0.22, 1, 0.36, 1); }
+.ats-rome-fold > * { overflow: hidden; min-height: 0; padding: 0 10px; }
+.ats-rome.open .ats-rome-fold { grid-template-rows: 1fr; }
+.ats-rome.open .ats-rome-fold > * { padding-bottom: 10px; }
+.ats-rome-codes { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 6px; }
+.ats-rome-code { width: 150px; padding: 4px 8px; font-size: 12px; }
+.ats-rome .muted.small { margin: 0 0 6px; }
+.ats-rome-pick { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 4px 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--ink); font: inherit; font-size: 12px; text-align: left; cursor: pointer; transition: background 0.2s, border-color 0.2s, color 0.2s; }
+.ats-rome-pick b { font-weight: 700; font-variant-numeric: tabular-nums; }
+.ats-rome-pick:hover { border-color: var(--accent); }
+.ats-rome-pick.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--ink); }
+.kw.ats-rome-add { text-align: left; border-style: dashed; border-color: var(--line); background: transparent; color: var(--ink); }
+.kw.ats-rome-add:hover, .kw.ats-rome-all:hover { text-decoration: none; border-color: var(--accent); }
+.kw.ats-rome-all { border-color: var(--accent); color: var(--accent); background: transparent; font-weight: 600; }

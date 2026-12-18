@@ -35,3 +35,11 @@ describe('salaire tapé librement', () => {
     expect(payOf(o({}))).toBeUndefined()
   })
 })
+
+import { parseSalary as parseSalary2 } from '../lib/salary'
+it('salaire en anglais, virgule des milliers, EUR', () => {
+  expect(parseSalary2('The expected cash compensation ranges for this position are:\n\n118,500 EUR – 205,400 EUR for Level 4; and 150,000 EUR – 260,000 EUR for Level 5.')).toEqual({ min: 118500, max: 205400 })
+  expect(parseSalary2('Rémunération : 36 000,00€ à 42 000,00€ par an')).toEqual({ min: 36000, max: 42000 })
+  expect(parseSalary2('Salaire 3,5 k€ brut mensuel')).toEqual({ min: 42000, max: 42000 })
+  expect(parseSalary2('36 k EUR - 42 k EUR (estimation)')).toEqual({ min: 36000, max: 42000 })
+})

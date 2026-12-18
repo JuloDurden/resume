@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Check, ChevronDown, ChevronUp, ClipboardCopy, ExternalLink, MapPin, Plus, Search, Sparkles, Trash2, X } from 'lucide-react'
+import { Ban, Check, ChevronDown, ChevronUp, ClipboardCopy, ExternalLink, MapPin, Plus, Search, Sparkles, Trash2, X } from 'lucide-react'
 import type { ExperienceLink, FeedItem, JobReview, MatchProfile, MatchTrack, ResumeDoc } from '../../types'
 import { experiencePool, fmtYears, trackRomeSkills, trackYears, type PoolExperience } from '../../lib/tracks'
 import { loadFiche, loadRomeIndex, mainTitle, metierscopeUrl, searchRome, type RomeFiche, type RomeIndex } from '../../lib/rome'
 import { uid } from '../../lib/ids'
 import { useDocs } from '../../store/documents'
 import { findCommunes, type Commune } from '../../lib/watch'
-import { CONTRACT_TYPES, cvSkills, resolveProfile } from '../../lib/match'
+import { CONTRACT_TYPES, SECTORS, cvSkills, resolveProfile } from '../../lib/match'
 import { resumeToText } from '../../lib/export'
 import { SECTOR_NAMES } from '../../lib/sectors'
 import { suggestSectors } from '../../lib/sectorSeed'
@@ -142,7 +142,7 @@ export function MatchProfileModal({ open, onClose, embedded = false }: { open: b
   const init = (): MatchProfile => {
     const saved = useDocs.getState().watch.profile
     const r = resolveProfile(saved, cvs, useDocs.getState().watch.alerts)
-    const base: MatchProfile = { cvId: r.cv?.id, targets: r.targets, degree: r.degree, home: r.home, maxKm: r.maxKm, contracts: saved?.contracts, salary: saved?.salary, tracks: saved?.tracks, experiences: saved?.experiences }
+    const base: MatchProfile = { cvId: r.cv?.id, targets: r.targets, degree: r.degree, home: r.home, maxKm: r.maxKm, contracts: saved?.contracts, sectorsOut: saved?.sectorsOut ?? SECTORS.map((x) => x.id), salary: saved?.salary, tracks: saved?.tracks, experiences: saved?.experiences }
     if (!base.tracks?.length) base.tracks = defaultTracks(r.targets, cvs, r.cv?.id)
     const links = { ...defaultLinks(pool, base.tracks), ...(base.experiences ?? {}) }
     return { ...base, experiences: links }
@@ -226,6 +226,18 @@ export function MatchProfileModal({ open, onClose, embedded = false }: { open: b
                     return (
                       <button key={c} type="button" className={`track-toggle${on ? ' on' : ''}`} onClick={() => setDraft({ ...draft, contracts: on ? draft.contracts!.filter((x) => x !== c) : [...(draft.contracts ?? []), c] })}>
                         {on ? <Check size={12} /> : null} {c}
+                      </button>
+                    )
+                  })}
+                </div>
+              </Field>
+              <Field label="Secteurs écartés" hint="Une annonce dont l'intitulé relève d'un secteur coché passe dans « Hors critères », sauf si l'un de vos métiers visés en fait partie. Pour les soins, les postes de bureau (secrétariat, administratif, informatique) restent proposés.">
+                <div className="exp-tracks">
+                  {SECTORS.map((x) => {
+                    const on = !!draft.sectorsOut?.includes(x.id)
+                    return (
+                      <button key={x.id} type="button" className={`track-toggle${on ? ' on' : ''}`} title={x.hint} onClick={() => setDraft({ ...draft, sectorsOut: on ? (draft.sectorsOut ?? []).filter((k) => k !== x.id) : [...(draft.sectorsOut ?? []), x.id] })}>
+                        {on ? <Ban size={12} /> : null} {x.label}
                       </button>
                     )
                   })}

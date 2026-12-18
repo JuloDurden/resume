@@ -727,7 +727,7 @@ function MatchChips({ m, active, onFocus, textLoc, limit }: { m: MatchResult; ac
       prio: 0,
       el: (
         <span key="out" className="no" title={m.out}>
-          <AlertTriangle size={12} /> {/contrat/.test(m.out) ? `${m.out.split(' : ')[0]} non recherché` : /métier éloigné/.test(m.out) ? 'Métier éloigné' : 'Hors périmètre'}
+          <AlertTriangle size={12} /> {/contrat/.test(m.out) ? `${m.out.split(' : ')[0]} non recherché` : /métier éloigné/.test(m.out) ? 'Métier éloigné' : /secteur écarté/.test(m.out) ? 'Secteur écarté' : /cuisine/.test(m.out) ? 'Cuisine et restauration' : /technique/.test(m.out) ? 'Trop technique' : 'Hors périmètre'}
         </span>
       ),
     })
@@ -2119,7 +2119,7 @@ export function JobsView({ onShowOffers }: { onShowOffers: () => void }) {
             { value: 'applied', icon: Send, label: 'Postulées', title: `Postulées (${counts.applied})` },
             { value: 'hidden', icon: EyeOff, label: 'Masquées', title: `Masquées (${counts.hidden})` },
             { value: 'expired', icon: CalendarX2, label: 'Expirées', title: `Expirées (${counts.expired}) : retirées du site, signalées par vous, ou publiées il y a plus de ${EXPIRE_DAYS} jours sans vérification récente du lien` },
-            { value: 'out', icon: Ban, label: 'Hors critères', title: `Hors critères (${counts.out}) : offres en présentiel au-delà de votre périmètre, dont le type de contrat n'est pas recherché, ou dont le métier est sans rapport avec vos profils` },
+            { value: 'out', icon: Ban, label: 'Hors critères', title: `Hors critères (${counts.out}) : offres en présentiel au-delà de votre périmètre, dont le type de contrat n'est pas recherché, d'un secteur écarté, ou dont le métier est sans rapport avec vos profils` },
           ]}
         />
         <div className="bar-group">

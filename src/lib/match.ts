@@ -89,6 +89,8 @@ export interface ProfileData {
   lacks?: string[]
   /** Mes outils : niveau par outil technique */
   tools?: Record<string, ToolEntry>
+  /** secteurs écartés (cuisine, logistique, BTP, soins) : une annonce de ces métiers passe en « Hors critères » */
+  sectorsOut?: string[]
 }
 
 export interface TrackData {
@@ -507,7 +509,7 @@ function degreeOf(text: string, mine: number, years = 0): MatchResult['degree'] 
   let strict = false
   let quote = ''
   // plusieurs diplômes au choix (« selon ta situation : Bac+3/4 avec 2 ans d'expérience, Bac+5 avec ou sans ») : le plus accessible compte
-  const found: { n: number; quote: string; strict: boolean }[] = []
+  const found: { n: number; quote: string; strict: boolean; upTo?: number }[] = []
   let choice = false
   // annonces en anglais : « Master's degree », « Bachelor's degree », « PhD », « MSc »
   const LEVEL: Record<string, number> = { doctorat: 8, phd: 8, doctorate: 8, bachelor: 3, licence: 3, bsc: 3 }
@@ -522,8 +524,16 @@ function degreeOf(text: string, mine: number, years = 0): MatchResult['degree'] 
     if (!/exig|requis|obligatoire|minimum|imperati|indispensable|formation|diplom|titulaire|niveau|issu|cursus|vous avez|vous etes|profil|de type|souhait|il (te|vous) faudra|pour candidater|selon (ta|votre) situation|avec \d+ ans|degree|required|requirement|qualification|education|background|graduate|diploma|you hold|you have|must|preferred/.test(ctx)) continue
     // « Bac+5 souhaité ou bac+2/3 validé avec expérience » : deux voies d'accès, la plus accessible compte
     if (/selon (ta|votre) situation|au choix|avec ou sans|soit (un|une|bac)|\bou (un |une |d'un |le )?(bac|master|licence|diplome|titre)/.test(ctx)) choice = true
-    found.push({ n, quote: m[0], strict: /exig|requis|obligatoire|imperati|indispensable|minimum|required|mandatory|must/.test(ctx) && !/ou equivalent|ou experience|equivalence|or equivalent|or related|equivalent experience|preferred/.test(ctx) })
+    // Bac+5 demandé (« De formation Bac +5 en informatique ou équivalent ») : exigé, même sans le mot « obligatoire »,
+    // sauf s'il est seulement souhaité ou si une expérience peut le remplacer
+    const soft = /souhait|apprecie|idealement|un plus|serait un atout|de preference|preferred|nice to have|is a plus|bonus/.test(ctx)
+    const alt = /ou (une |d'une )?experience|equivalent experience|or (equivalent|meaningful|relevant|related) (experience|work)|ou equivalence|\bvae\b/.test(ctx)
+    const said = /exig|requis|obligatoire|imperati|indispensable|minimum|required|mandatory|must/.test(ctx) && !/ou equivalent|ou experience|equivalence|or equivalent|or related|equivalent experience|preferred/.test(ctx)
+    found.push({ n, quote: m[0], strict: said || (n >= 5 && !soft && !alt), upTo: m[2] ? Number(m[2]) : undefined })
   }
+  // « Bac+3 à Bac+5 (licence, master) » : le master cité fait partie de la fourchette, le niveau demandé reste Bac+3
+  const ranges = found.filter((f) => f.upTo)
+  if (ranges.length) for (let k = found.length - 1; k >= 0; k--) if (!found[k].upTo && ranges.some((r) => found[k].n > r.n && found[k].n <= r.upTo!)) found.splice(k, 1)
   if (found.length) {
     const pick = found.reduce((a, b) => (choice ? (b.n < a.n ? b : a) : b.n > a.n ? b : a))
     req = pick.n
@@ -848,6 +858,7 @@ export function resolveProfile(saved: MatchProfile | undefined, docs: ResumeDoc[
     home,
     maxKm: saved?.maxKm ?? 50,
     contracts: saved?.contracts,
+    sectorsOut: saved?.sectorsOut ?? SECTORS.map((x) => x.id),
     salary: saved?.salary,
     tools: saved?.tools,
     tracks,
@@ -891,8 +902,55 @@ const trackNatures = (t: TrackData) => NATURES.filter((n) => n.when.test(strip(`
  * Le profil est choisi d'après la nature du poste (intitulé, missions décrites, compétences), pas d'après la meilleure note :
  * un poste de Product Owner exigeant 5 ans reste un poste IT / Produit, même s'il serait mieux noté ailleurs.
  */
+/* ---------- secteurs écartés ---------- */
+
+// mots d'un poste de bureau : un secrétariat médical ou la DSI d'une clinique restent des emplois de bureau
+const OFFICE = /\b(secretaire|assistante? (administrati|de direction|de gestion|rh|comptable)|administrati\w*|accueil|comptab\w*|informati\w*|systemes? d.information|dsi|ressources humaines|\brh\b|gestionnaire|charge\w* de|chef de projet|qualite|facturation|codage|achats?|acheteu\w*|juriste|controleu\w* de gestion|commercial\w*|marketing|communication|data|developpeu\w*|product|support)\b/
+
+export const SECTORS: { id: string; label: string; hint: string; title: RegExp; office?: boolean; unless?: RegExp }[] = [
+  {
+    id: 'restauration',
+    label: 'Cuisine et restauration',
+    hint: 'cuisinier, sous-chef, commis, serveur, plonge...',
+    title: /\b(cuisin\w*|chef de partie|second de cuisine|sous chef(?! de (rayon|secteur|magasin|projet|service|agence|equipe|caisses?|groupe|atelier|chantier|departement|produit))|commis|plongeu\w*|serveur|serveuse|barman|barmaid|maitre d.hotel|chef de rang|pizzaiolo|patissi\w*|restauration collective|employee? (polyvalente? )?de restauration|equipiere? (polyvalente? )?(de )?restaurant|chef gerant|traiteur)\b/,
+    // « Administrateur serveurs » : l'informatique, pas la salle
+    unless: /\b(informati\w*|administrat\w*|systemes?|reseaux?|infra\w*|linux|windows|cloud|devops|technicien|ingenieur|web|applicati\w*)\b/,
+  },
+  {
+    id: 'logistique',
+    label: 'Logistique et transport',
+    hint: 'entrepôt, préparation de commandes, cariste, chauffeur, supply chain...',
+    title: /\b(logisti\w*|supply chain|entrepots?|preparat\w* de commandes?|cariste|magasinier\w*|manutention\w*|manutentionnaire|chauffeu\w*|livreu\w*|conducteu\w* (routier|poids lourds?|spl|pl|de bus|d.engins?)|transport\w*|affret\w*|agent de quai|quai)\b/,
+  },
+  {
+    id: 'btp',
+    label: 'Bâtiment et travaux publics',
+    hint: 'chantier, conducteur de travaux, gros œuvre, génie civil...',
+    title: /\b(btp|batiment|chantiers?|travaux|gros oeuvre|second oeuvre|genie civil|macon\w*|coffreu\w*|charpent\w*|couvreu\w*|plombi\w*|electricien\w*|carreleu\w*|peintre en batiment|plaquiste|menuisi\w*|terrassi\w*|terrassement|vrd|geometre|economiste de la construction|metreu\w*|grutier|etancheite|construction|immobilier neuf|promotion immobiliere)\b/,
+  },
+  {
+    id: 'soins',
+    label: 'Soins et médical (hors postes de bureau)',
+    hint: 'infirmier, aide-soignant, médecin, pharmacie, auxiliaire de vie...',
+    office: true,
+    title: /\b(infirmi\w*|aides? soignan\w*|soignan\w*|medecin\w*|kinesitherap\w*|ergotherap\w*|orthophon\w*|psychomotric\w*|sages? femmes?|pharmac\w*|manipulat\w* (radio|en electroradiologie)|radiolog\w*|ambulanci\w*|auxiliaire de (vie|puericulture)|aide medico|agent de service hospitalier|\bash\b|dentaire|dentiste|opticien\w*|audioprothesiste|podolog\w*|osteopathe|dieteticien\w*|educat\w* specialise\w*|cadre de sante|chirurg\w*|anesthesi\w*|veterinaire|brancardi\w*|accompagnant educatif|aide a domicile|psychologue)\b/,
+  },
+]
+
+/** Secteur écarté auquel appartient l'intitulé de l'annonce (les postes de bureau du médical n'en font pas partie). */
+export function sectorOf(i: FeedItem, ids?: string[]): (typeof SECTORS)[number] | undefined {
+  const t = ` ${strip(i.title).replace(/[-–'’/(),.:]/g, ' ').replace(/\s+/g, ' ')} `
+  return SECTORS.find((s) => (!ids || ids.includes(s.id)) && s.title.test(t) && !(s.office && OFFICE.test(t)) && !s.unless?.test(t))
+}
+
 export function matchBest(i: FeedItem, p: ProfileData, alertPref: LevelPref = 'any', forced?: string): MatchResult {
-  if (!p.tracks?.length) return matchItem(i, p, alertPref)
+  // secteur écarté (cuisine, logistique, BTP, soins), sauf si l'un de vos métiers visés en fait partie
+  const sector = !forced && p.sectorsOut?.length ? sectorOf(i, p.sectorsOut) : undefined
+  const sectorOut = sector && ![...p.targets, ...(p.tracks ?? []).flatMap((t) => t.targets)].some((t) => sector.title.test(` ${strip(t).replace(/[-–'’/(),.:]/g, ' ')} `))
+  if (!p.tracks?.length) {
+    const r = matchItem(i, p, alertPref)
+    return sectorOut && !r.out ? { ...r, score: 0, out: `${sector!.label.toLowerCase()} : secteur écarté` } : r
+  }
   const nat = natureOf(i)
   const results = p.tracks.map((t) => {
     const r = matchItem(i, { ...p, targets: t.targets, skills: t.skills, romeSkills: t.romeSkills, years: t.years, expertise: t.expertise, lacks: t.lacks, romeClose: p.rome?.tracks[t.id] }, t.level ?? alertPref)
@@ -907,6 +965,7 @@ export function matchBest(i: FeedItem, p: ProfileData, alertPref: LevelPref = 'a
   // métier sans rapport (« Médecin du travail ») : aucun profil ne s'en rapproche, ni par l'intitulé, ni par le ROME,
   // ni par les missions (une ou deux mentions au plus), ni par les compétences
   // cuisine et restauration (chef, second de cuisine, commis…) quand aucun profil ne vise ce domaine : hors critères
+  if (sectorOut && !chosen.r.out) return { ...chosen.r, score: 0, out: `${sector!.label.toLowerCase()} : secteur écarté`, track }
   if (!forced && !chosen.r.out && results.every((x) => x.r.title.other === 'restauration')) return { ...chosen.r, score: 0, out: 'cuisine et restauration : hors de vos métiers', track }
   if (!forced && !chosen.r.out && total <= 2 && results.every((x) => x.r.rome?.far && (x.r.skills?.matched.length ?? 0) <= 1)) {
     const r = chosen.r.rome!

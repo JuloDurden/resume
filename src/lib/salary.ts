@@ -7,7 +7,9 @@ export interface Salary {
 }
 
 const num = (s: string, k?: string) => {
-  const n = Number(s.replace(/[\s  ]/g, '').replace(',', '.'))
+  const x = s.replace(/[\s  ]/g, '')
+  // « 118,500 EUR » (annonces en anglais) : la virgule sépare les milliers
+  const n = Number(!k && /^\d{1,3}(,\d{3})+(\.\d+)?$/.test(x) ? x.replace(/,/g, '') : x.replace(',', '.'))
   return k ? n * 1000 : n
 }
 
@@ -15,8 +17,8 @@ const num = (s: string, k?: string) => {
 export function parseSalary(text?: string): Salary | undefined {
   if (!text) return undefined
   const t = text.replace(/ | /g, ' ')
-  const re = /(\d+(?:[ .]\d{3})*(?:[.,]\d+)?)\s*(k)?\s*(?:€|euros?|eur)?\s*(?:-|à|a|et|–)\s*(\d+(?:[ .]\d{3})*(?:[.,]\d+)?)\s*(k)?\s*(?:€|euros?|eur)|(\d{1,3}(?:[ .]\d{3})*(?:[.,]\d+)?)\s*(k)\s*€?|(\d{1,3}(?:[ .]\d{3})+|\d{4,6})\s*(?:€|euros?)/gi
-  const ctxOk = (i: number) => /salaire|r[ée]mun[ée]ration|brut|€|euro|k€|package|annuel|mensuel|estimation|fixe/i.test(t.slice(Math.max(0, i - 60), i + 80))
+  const re = /(\d+(?:[ .,]\d{3})*(?:[.,]\d+)?)\s*(k)?\s*(?:€|euros?|eur)?\s*(?:-|à|a|et|–|to)\s*(\d+(?:[ .,]\d{3})*(?:[.,]\d+)?)\s*(k)?\s*(?:€|euros?|eur)|(\d{1,3}(?:[ .]\d{3})*(?:[.,]\d+)?)\s*(k)\s*€?|(\d{1,3}(?:[ .,]\d{3})+|\d{4,6})\s*(?:€|euros?|eur\b)/gi
+  const ctxOk = (i: number) => /salaire|r[ée]mun[ée]ration|brut|€|euro|\beur\b|k€|package|annuel|mensuel|estimation|fixe|salary|compensation/i.test(t.slice(Math.max(0, i - 60), i + 80))
   // tous les montants plausibles, puis le plus probable : une fourchette annoncée comme salaire plutôt qu'une prime
   let best: { r: Salary; score: number } | undefined
   for (const m of t.matchAll(re)) {
@@ -31,7 +33,7 @@ export function parseSalary(text?: string): Salary | undefined {
       b = num(m[3], m[4])
       a = num(m[1], m[2] ?? m[4])
     } else if (m[5]) a = b = num(m[5], m[6])
-    else a = b = num(m[7].replace(/[ .]/g, ''))
+    else a = b = num(m[7].replace(/[ .,]/g, ''))
     a = Math.round(a)
     b = Math.round(b)
     if (!a || !b || b < a) continue
@@ -43,13 +45,18 @@ export function parseSalary(text?: string): Salary | undefined {
     const r = { min: a * f, max: b * f }
     if (r.max < 12000 || r.min > 300000) continue
     const near = t.slice(Math.max(0, at - 60), at + 80)
-    const score = (/salaire|r[ée]mun[ée]ration|package|r[ée]tribution/i.test(near) ? 3 : 0) + (/annuel|mensuel|brut|par an|\/\s*an/i.test(near) ? 1 : 0) + (a !== b ? 2 : 0) + (monthly && !said ? -2 : 0)
+    const score = (/salaire|r[ée]mun[ée]ration|package|r[ée]tribution|salary|compensation/i.test(near) ? 3 : 0) + (/annuel|mensuel|brut|par an|\/\s*an/i.test(near) ? 1 : 0) + (a !== b ? 2 : 0) + (monthly && !said ? -2 : 0)
     if (!best || score > best.score) best = { r, score }
   }
   return best?.r
 }
 
-export const salaryOf = (i: FeedItem) => parseSalary(i.salary) ?? parseSalary(i.fullText) ?? parseSalary(i.description)
+/** Salaire de l'annonce ; une estimation du site (Glassdoor) cède la place au salaire écrit dans le texte de l'annonce. */
+export const salaryOf = (i: FeedItem) => {
+  const said = parseSalary(i.salary)
+  if (said && !/estimation/i.test(i.salary ?? '')) return said
+  return parseSalary(i.fullText) ?? said ?? parseSalary(i.description)
+}
 
 export const fmtK = (n: number) => `${Math.round(n / 1000)} k€`
 export const fmtSalary = (s: Salary) => (s.min === s.max ? fmtK(s.min) : `${fmtK(s.min)} à ${fmtK(s.max)}`)

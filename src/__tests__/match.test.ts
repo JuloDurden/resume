@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FeedItem } from '../types'
-import { contractsOf, experienceOf, levelScore, matchBest, matchItem, payOf, pickCommune, placeName, applyLearning, lacksOf, resolveProfile, setGeoForTest } from '../lib/match'
+import { contractsOf, sectorOf, experienceOf, levelScore, matchBest, matchItem, payOf, pickCommune, placeName, applyLearning, lacksOf, resolveProfile, setGeoForTest } from '../lib/match'
 import { trackYears } from '../lib/tracks'
 import type { RomeIndex } from '../lib/rome'
 import type { RomeNear } from '../lib/romeNear'
@@ -434,5 +434,41 @@ describe('diplôme exigé bloquant', () => {
     const m = matchItem(item({ title: 'Chef de projet', fullText: 'Diplôme Bac+5 obligatoire (école d’ingénieur). '.repeat(15) }), { ...p, degree: 2 })
     expect(m.degree?.strict).toBe(true)
     expect(m.score).toBeLessThan(30)
+  })
+})
+
+describe('Bac+5 demandé : rang D', () => {
+  const txt = (s: string) => `Missions de pilotage du parc et des indicateurs. ${s} `.repeat(8)
+  it('« De formation Bac +5 ou équivalent » suffit, sans « obligatoire »', () => {
+    const m = matchItem(item({ title: 'Chef de projet Nexthink', fullText: txt('De formation Bac +5 en informatique ou équivalent, vous disposez de 3 à 5 ans d’expérience.') }), p)
+    expect(m.degree?.strict).toBe(true)
+    expect(m.score).toBeLessThanOrEqual(25)
+  })
+  it('souhaité, remplaçable par l’expérience ou dans une fourchette : pas bloquant', () => {
+    expect(matchItem(item({ title: 'Chef de projet', fullText: txt('Bac+5 souhaité.') }), p).degree?.strict).toBeFalsy()
+    expect(matchItem(item({ title: 'Chef de projet', fullText: txt('Master’s degree or equivalent experience required.') }), p).degree?.strict).toBeFalsy()
+    expect(matchItem(item({ title: 'Chef de projet', fullText: txt('Formation Bac+3 à Bac+5 (licence, master) en gestion.') }), p).degree?.required).toBeUndefined()
+  })
+})
+
+describe('secteurs écartés', () => {
+  const s = (t: string) => sectorOf(item({ title: t }))?.id
+  it('reconnaît les métiers de ces secteurs', () => {
+    expect(s('Sous-Chef Junior H/F – Under The Sea Montpellier')).toBe('restauration')
+    expect(s('Serveur / Serveuse H/F')).toBe('restauration')
+    expect(s('Responsable logistique')).toBe('logistique')
+    expect(s('Responsable Commercial Transport (H/F)')).toBe('logistique')
+    expect(s('Chef de groupe travaux')).toBe('btp')
+    expect(s('Conducteur de travaux TCE')).toBe('btp')
+    expect(s('Infirmier de bloc opératoire')).toBe('soins')
+    expect(s('Aide-soignant(e) de nuit')).toBe('soins')
+  })
+  it('épargne les autres métiers et les postes de bureau du médical', () => {
+    for (const t of ['Administrateur systèmes et serveurs', 'Secrétaire médicale', 'Assistante administrative en clinique', 'Sous-chef de rayon fruits et légumes', 'Product Owner', 'Chef de projet transformation digitale', "Responsable d'exploitation", 'Chef de projet SI pharmacie', 'Technicien informatique - Clinique']) expect(s(t)).toBeUndefined()
+  })
+  it('passe l’annonce en hors critères, sauf si un métier visé en fait partie', () => {
+    expect(matchBest(item({ title: 'Chef de groupe travaux' }), { ...p, sectorsOut: ['btp'] }).out).toMatch(/secteur écarté/)
+    expect(matchBest(item({ title: 'Chef de groupe travaux' }), { ...p, sectorsOut: [] }).out).toBeUndefined()
+    expect(matchBest(item({ title: 'Responsable logistique' }), { ...p, targets: [...p.targets, 'Responsable logistique'], sectorsOut: ['logistique'] }).out).toBeUndefined()
   })
 })

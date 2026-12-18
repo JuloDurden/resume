@@ -12,7 +12,7 @@ const NEWSLETTER = [
 ]
 
 /** Change à chaque évolution de la lecture : les annonces des emails sont alors relues. */
-export const PARSER_VERSION = 8
+export const PARSER_VERSION = 9
 
 /** Expéditeurs d'alertes emploi. */
 export const SENDERS = [
@@ -220,10 +220,19 @@ function readCard(site, L, mailDate) {
     const av = L.map((l) => /^avatar$/i.test(l)).lastIndexOf(true)
     if (av >= 0) L = L.slice(av + 1)
     const rest = L.filter((l) => !/^candidature facile$/i.test(l))
-    r.company = rest[0]?.replace(/\s+\d[.,]\d\s*★$/, '')
-    r.title = rest[1]
-    r.location = rest[2] && !/€|^\d+\s*[jh]$/i.test(rest[2]) ? rest[2] : undefined
-    r.salary = rest.find((l) => /€/.test(l))?.replace(/\s*\(Estimation de (l'employeur|Glassdoor)\)/i, ' (estimation)')
+    const money = (l) => /€|\bEUR\b/.test(l ?? '')
+    // email à une seule offre : intitulé, puis « Entreprise - Ville », puis le salaire (pas de ligne de lieu)
+    const one = money(rest[2]) && /^(.+?)\s+-\s+([^-]+)$/.exec(rest[1] ?? '')
+    if (one) {
+      r.title = rest[0]
+      r.company = one[1].replace(/\s+\d[.,]\d\s*★$/, '')
+      r.location = one[2]
+    } else {
+      r.company = rest[0]?.replace(/\s+\d[.,]\d\s*★$/, '')
+      r.title = rest[1]
+      r.location = rest[2] && !money(rest[2]) && !/^\d+\s*[jh]$/i.test(rest[2]) ? rest[2] : undefined
+    }
+    r.salary = rest.find(money)?.replace(/\bEUR\b/g, '€').replace(/\s*\(Estimation de (l'employeur|Glassdoor)\)/i, ' (estimation)')
     const age = rest.map((l) => AGE.exec(l)).find(Boolean)
     const t = new Date(mailDate).getTime()
     if (age && !Number.isNaN(t)) r.date = new Date(t - Number(age[1]) * (age[2].startsWith('h') ? 3600000 : 86400000)).toISOString()

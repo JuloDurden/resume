@@ -580,6 +580,8 @@ export interface MatchProfile {
   mailLabel?: string
   /** types de contrat recherchés (vide : tous) ; une annonce qui ne propose aucun d'eux passe en « Hors critères » */
   contracts?: string[]
+  /** secteurs écartés (ids de SECTORS : restauration, logistique, btp, soins) ; absent : tous */
+  sectorsOut?: string[]
   /** profils de recherche (IT junior, management confirmé...) : chaque annonce est notée face à chacun, la meilleure note l'emporte */
   tracks?: MatchTrack[]
   /** parcours : chaque expérience des CV (clé entreprise|année de début) rattachée à un métier ROME, ses compétences et ses profils */

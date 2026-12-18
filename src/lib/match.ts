@@ -904,10 +904,11 @@ const trackNatures = (t: TrackData) => NATURES.filter((n) => n.when.test(strip(`
  */
 /* ---------- secteurs écartés ---------- */
 
-// mots d'un poste de bureau : un secrétariat médical ou la DSI d'une clinique restent des emplois de bureau
-const OFFICE = /\b(secretaire|assistante? (administrati|de direction|de gestion|rh|comptable)|administrati\w*|accueil|comptab\w*|informati\w*|systemes? d.information|dsi|ressources humaines|\brh\b|gestionnaire|charge\w* de|chef de projet|qualite|facturation|codage|achats?|acheteu\w*|juriste|controleu\w* de gestion|commercial\w*|marketing|communication|data|developpeu\w*|product|support)\b/
+// mots d'un vrai poste de bureau : le secrétariat d'un chantier, l'administratif d'un entrepôt ou la DSI d'une clinique
+// ne sont pas des métiers du secteur (un poste commercial ou de chef de projet du secteur, si)
+const OFFICE = /\b(secretaire|assistante? (administrati|de direction|de gestion|rh|comptable)|administrati\w*|accueil|comptab\w*|informati\w*|systemes? d.information|\bsi\b|dsi|ressources humaines|\brh\b|gestionnaire|facturation|codage|achats?|acheteu\w*|juriste|controleu\w* de gestion|paie|marketing|communication|data|developpeu\w*|product owner|support)\b/
 
-export const SECTORS: { id: string; label: string; hint: string; title: RegExp; office?: boolean; unless?: RegExp }[] = [
+export const SECTORS: { id: string; label: string; hint: string; title: RegExp; unless?: RegExp }[] = [
   {
     id: 'restauration',
     label: 'Cuisine et restauration',
@@ -930,17 +931,16 @@ export const SECTORS: { id: string; label: string; hint: string; title: RegExp; 
   },
   {
     id: 'soins',
-    label: 'Soins et médical (hors postes de bureau)',
+    label: 'Soins et médical',
     hint: 'infirmier, aide-soignant, médecin, pharmacie, auxiliaire de vie...',
-    office: true,
     title: /\b(infirmi\w*|aides? soignan\w*|soignan\w*|medecin\w*|kinesitherap\w*|ergotherap\w*|orthophon\w*|psychomotric\w*|sages? femmes?|pharmac\w*|manipulat\w* (radio|en electroradiologie)|radiolog\w*|ambulanci\w*|auxiliaire de (vie|puericulture)|aide medico|agent de service hospitalier|\bash\b|dentaire|dentiste|opticien\w*|audioprothesiste|podolog\w*|osteopathe|dieteticien\w*|educat\w* specialise\w*|cadre de sante|chirurg\w*|anesthesi\w*|veterinaire|brancardi\w*|accompagnant educatif|aide a domicile|psychologue)\b/,
   },
 ]
 
-/** Secteur écarté auquel appartient l'intitulé de l'annonce (les postes de bureau du médical n'en font pas partie). */
+/** Secteur écarté auquel appartient l'intitulé de l'annonce ; les vrais postes de bureau, quel que soit le secteur, n'en font pas partie. */
 export function sectorOf(i: FeedItem, ids?: string[]): (typeof SECTORS)[number] | undefined {
   const t = ` ${strip(i.title).replace(/[-–'’/(),.:]/g, ' ').replace(/\s+/g, ' ')} `
-  return SECTORS.find((s) => (!ids || ids.includes(s.id)) && s.title.test(t) && !(s.office && OFFICE.test(t)) && !s.unless?.test(t))
+  return SECTORS.find((s) => (!ids || ids.includes(s.id)) && s.title.test(t) && !OFFICE.test(t) && !s.unless?.test(t))
 }
 
 export function matchBest(i: FeedItem, p: ProfileData, alertPref: LevelPref = 'any', forced?: string): MatchResult {

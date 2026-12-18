@@ -459,12 +459,13 @@ describe('secteurs écartés', () => {
     expect(s('Responsable logistique')).toBe('logistique')
     expect(s('Responsable Commercial Transport (H/F)')).toBe('logistique')
     expect(s('Chef de groupe travaux')).toBe('btp')
+    expect(s('Responsable développement Commercial–Secteur de la Construction')).toBe('btp')
     expect(s('Conducteur de travaux TCE')).toBe('btp')
     expect(s('Infirmier de bloc opératoire')).toBe('soins')
     expect(s('Aide-soignant(e) de nuit')).toBe('soins')
   })
   it('épargne les autres métiers et les postes de bureau du médical', () => {
-    for (const t of ['Administrateur systèmes et serveurs', 'Secrétaire médicale', 'Assistante administrative en clinique', 'Sous-chef de rayon fruits et légumes', 'Product Owner', 'Chef de projet transformation digitale', "Responsable d'exploitation", 'Chef de projet SI pharmacie', 'Technicien informatique - Clinique']) expect(s(t)).toBeUndefined()
+    for (const t of ['Administrateur systèmes et serveurs', 'Secrétaire médicale', 'Assistante administrative en clinique', 'Sous-chef de rayon fruits et légumes', 'Product Owner', 'Chef de projet transformation digitale', "Responsable d'exploitation", 'Chef de projet SI pharmacie', 'Technicien informatique - Clinique', 'Assistante administrative BTP', 'Comptable – entreprise de transport', 'Gestionnaire ADV logistique']) expect(s(t)).toBeUndefined()
   })
   it('passe l’annonce en hors critères, sauf si un métier visé en fait partie', () => {
     expect(matchBest(item({ title: 'Chef de groupe travaux' }), { ...p, sectorsOut: ['btp'] }).out).toMatch(/secteur écarté/)

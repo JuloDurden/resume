@@ -231,7 +231,7 @@ export function MatchProfileModal({ open, onClose, embedded = false }: { open: b
                   })}
                 </div>
               </Field>
-              <Field label="Secteurs écartés" hint="Une annonce dont l'intitulé relève d'un secteur coché passe dans « Hors critères », sauf si l'un de vos métiers visés en fait partie. Pour les soins, les postes de bureau (secrétariat, administratif, informatique) restent proposés.">
+              <Field label="Secteurs écartés" hint="Une annonce dont l'intitulé relève d'un secteur coché passe dans « Hors critères », sauf si l'un de vos métiers visés en fait partie. Les vrais postes de bureau de ces secteurs (secrétariat, administratif, comptabilité, informatique) restent proposés.">
                 <div className="exp-tracks">
                   {SECTORS.map((x) => {
                     const on = !!draft.sectorsOut?.includes(x.id)

@@ -399,7 +399,7 @@ describe('poste itinérant lointain', () => {
     const it = item({ title: 'Technico-commercial itinérant H/F - Hauts-de-France', location: 'Arras', worktime: 'Télétravail', fullText: 'Rattaché au Responsable commercial France, en home office, vous suivez un portefeuille clients sur votre secteur. '.repeat(10) })
     setGeoForTest('arras', { lat: 50.29, lon: 2.78 })
     const m = matchItem(it, { ...p, home: { lat: 43.53, lon: 3.86 }, maxKm: 50 })
-    expect(m.out).toMatch(/itinérant/)
+    expect(m.out).toMatch(/itinérant|Secteur à couvrir : Hauts-de-France/)
   })
 })
 
@@ -471,5 +471,28 @@ describe('secteurs écartés', () => {
     expect(matchBest(item({ title: 'Chef de groupe travaux' }), { ...p, sectorsOut: ['btp'] }).out).toMatch(/secteur écarté/)
     expect(matchBest(item({ title: 'Chef de groupe travaux' }), { ...p, sectorsOut: [] }).out).toBeUndefined()
     expect(matchBest(item({ title: 'Responsable logistique' }), { ...p, targets: [...p.targets, 'Responsable logistique'], sectorsOut: ['logistique'] }).out).toBeUndefined()
+  })
+})
+
+describe('secteur à couvrir et faux télétravail', () => {
+  const home = { lat: 43.53, lon: 3.86, nom: 'Villeneuve-lès-Maguelone' }
+  const pp = { ...p, targets: [...p.targets, 'Technico-commercial'], home, maxKm: 50 }
+  const long = (s: string) => `${s}\n${'Vous développez le portefeuille clients et assurez le suivi des offres. '.repeat(14)}`
+  const li = (o: Partial<FeedItem>) => item({ location: 'France', worktime: 'À distance', ...o })
+  it('un secteur lointain écarte un poste de terrain, même « à distance »', () => {
+    expect(matchItem(li({ title: 'Technico commercial', fullText: long('Basé au cœur de votre secteur géographique (Normandie, Hauts de France, Ile de France), vous serez autonome.') }), pp).out).toMatch(/Secteur à couvrir : .*Normandie/)
+    expect(matchItem(li({ title: 'Ingénieur Technico-Commercial H/F', fullText: long("Vous prenez en charge le développement d'un secteur couvrant les départements 75, 92, 93, 95 .") }), pp).out).toMatch(/départements 75, 92, 93, 95/)
+    expect(matchItem(li({ title: 'Technico commercial Service Nord-Est France H/F', fullText: long('Vous avez la charge de la commercialisation de solutions de service sur la région Hauts-de-France + Champagne-Ardenne.') }), pp).out).toMatch(/Hauts-de-France/)
+    expect(matchItem(li({ title: 'INGENIEUR TECHNICO-COMMERCIAL(E) H/F SECTEUR Région PACA et Corse', fullText: long('Poste basé en home office, idéalement à Marseille. Friday Afternoon : Remote Team Meeting.') }), pp).out).toMatch(/Provence/)
+    expect(matchItem(li({ title: 'Technico Commercial Itinérant H/F', fullText: long('Secteurs : 62/59/80/60/02/95') }), pp).out).toMatch(/départements 62, 59/)
+  })
+  it('un secteur proche ou absent ne gêne pas', () => {
+    expect(matchItem(li({ title: 'Technico commercial', fullText: long('Vous couvrez la région Occitanie depuis votre domicile.') }), pp).out).toBeUndefined()
+    expect(matchItem(li({ title: 'Technico commercial Service', fullText: long('Identify new business opportunities across the Montpellier region. Remote work arrangement.') }), pp).out).toBeUndefined()
+  })
+  it('« À distance » démenti par le texte : agence à Lyon, télétravail après 6 mois', () => {
+    setGeoForTest('Lyon', { lat: 45.76, lon: 4.84 })
+    const m = matchItem(li({ title: 'Technico-Commercial H/F', location: 'Lyon', fullText: long("Télétravail après 6 mois d'ancienneté / Poste à pouvoir sur notre agence de Lyon centre.") }), pp)
+    expect(m.out).toMatch(/au-delà de votre périmètre/)
   })
 })

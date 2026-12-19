@@ -1,3 +1,4 @@
+import { territoryKm, territoryOf } from './territory'
 import { LEVEL_WEIGHT, toolsIn, type FoundTool, type ToolEntry, type ToolLevel } from './tools'
 // Indice de correspondance entre une annonce et le profil (CV de référence + métiers visés).
 // Calcul local, sans service externe : intitulé, compétences, niveau du poste, distance, diplôme demandé.
@@ -685,7 +686,7 @@ export function matchItem(i: FeedItem, p: ProfileData, pref: LevelPref = 'any'):
   // poste itinérant (secteur, tournées, terrain) : le « télétravail » affiché désigne le domicile du commercial,
   // le lieu de l'annonce reste celui du secteur à couvrir
   const roving = ITINERANT.test(strip(`${i.title}\n${text}`))
-  if (/distance|t[ée]l[ée]travail|remote/i.test(`${i.location ?? ''} ${i.worktime ?? ''}`) && !where.fromText && !roving) place = { v: 0.85, label: 'Télétravail' }
+  if (/distance|t[ée]l[ée]travail|remote/i.test(`${i.location ?? ''} ${i.worktime ?? ''}`) && remote === 'full' && !where.fromText && !roving) place = { v: 0.85, label: 'Télétravail' }
   else if (p.home) {
     // lieu introuvable : département indiqué dans l'intitulé (« Technico-commercial (92) »)
     const g = geoOf(where.loc) ?? (deptOf(i.title) ? geoOf(`(${deptOf(i.title)})`) : undefined)
@@ -698,6 +699,19 @@ export function matchItem(i: FeedItem, p: ProfileData, pref: LevelPref = 'any'):
       else if (d > max && !remote) out = `À ${d} km${where.fromText ? ` (${where.loc}, lieu lu dans le texte)` : ''}, au-delà de votre périmètre de ${max} km, sans télétravail mentionné`
       // hybride très loin : quelques jours sur site par semaine restent intenables
       else if (d > max * 2 && remote === 'partial') out = `À ${d} km, en hybride : trop loin pour les jours sur site`
+    }
+  }
+
+  // poste de terrain : le secteur à couvrir (« Normandie, Hauts-de-France », « départements 75, 92 ») décide, même en « télétravail »
+  // il prime sur le lieu de l'annonce (souvent le siège, ou un collègue « basé à Lyon »)
+  if (p.home && (roving || FIELD_JOB.test(strip(i.title)))) {
+    const zone = territoryOf(i.title, text)
+    const dz = zone ? territoryKm(p.home, zone.depts) : undefined
+    const max = p.maxKm ?? 50
+    // un département s'étend autour de son chef-lieu : 30 km de marge
+    if (zone && dz !== undefined) {
+      if (dz > max + 30) out = `Secteur à couvrir : ${zone.label}, à ${dz} km au plus près, au-delà de votre périmètre de ${max} km`
+      else if (out?.startsWith('Poste itinérant') || out?.startsWith('À ')) out = undefined
     }
   }
 
@@ -797,15 +811,25 @@ export function lacksOf(i: FeedItem, lacks?: string[], quote?: string): MatchRes
 
 const NO_REMOTE = /(pas de|sans|aucun)\s+t[ée]l[ée]travail|t[ée]l[ée]travail\s*:\s*(non|aucun|0|pas)|100\s*%\s*(sur site|pr[ée]sentiel)|full on.?site/i
 const FULL_REMOTE = /full.?remote|100\s*%\s*(t[ée]l[ée]travail|remote|[àa] distance)|t[ée]l[ée]travail (complet|total|int[ée]gral)/i
+// indices d'un poste sur site, et télétravail repoussé ou réduit à une réunion
+const ON_SITE_SRC = String.raw`sur site|en pr[ée]sentiel|poste (est )?(à|a) pourvoir (sur|dans|à|au sein de) (notre|l['’]|la |le )\s*(agence|site|si[èe]ge|établissement|etablissement|bureau)|t[ée]l[ée]travail (possible |envisageable )?(apr[èe]s|au bout de|à partir de) \d+ mois|(r[ée]union|team meeting|point)[^.\n]{0,40}(remote|[àa] distance|visio)|(remote|visio) (team )?(meeting|r[ée]union)`
+const ON_SITE = new RegExp(ON_SITE_SRC, 'i')
+const ON_SITE_RE_G = new RegExp(ON_SITE_SRC, 'gi')
 const PART_REMOTE = /t[ée]l[ée]travail|remote|hybride|hybrid|[àa] distance|home.?office|jours? (de )?tt\b/i
 
 /** Télétravail possible : complet, partiel, ou non mentionné (undefined). */
 /** Poste itinérant : secteur à couvrir, tournées, déplacements quotidiens chez les clients. */
+// postes de terrain dont le secteur géographique compte
+const FIELD_JOB = /\b(commercial\w*|technico|secteur|terrain|itinerant\w*|vrp|attache\w* commercial\w*|delegue\w*|representant\w*|business developer|account manager|ingenieur d.affaires|charge\w* d.affaires)\b/
 const ITINERANT = /\b(itinerant\w*|secteur (commercial|geographique)|gerez un secteur|plusieurs departements|tournees?|sur (la )?route|deplacements (quotidiens|frequents) (chez|aupres))\b/
 
 export function remoteOf(i: FeedItem, text: string): 'full' | 'partial' | undefined {
   const t = `${i.location ?? ''} ${i.worktime ?? ''} ${i.title}\n${text}`
-  if (/^\s*(à distance|a distance|remote|télétravail)\s*$/i.test(i.worktime ?? '') || /\((à distance|remote)\)/i.test(i.location ?? '') || FULL_REMOTE.test(`${i.location ?? ''} ${i.title}`)) return 'full'
+  const said = /^\s*(à distance|a distance|remote|télétravail)\s*$/i.test(i.worktime ?? '') || /\((à distance|remote)\)/i.test(i.location ?? '')
+  // « À distance » d'un site d'emploi démenti par le texte complet : poste sur site (« Poste à pouvoir sur notre agence
+  // de Lyon », « Télétravail après 6 mois d'ancienneté »), seule une réunion à distance, etc.
+  if (said && text.length > 800 && !FULL_REMOTE.test(text) && ON_SITE.test(text)) return PART_REMOTE.test(text.replace(ON_SITE_RE_G, ' ')) ? 'partial' : undefined
+  if (said || FULL_REMOTE.test(`${i.location ?? ''} ${i.title}`)) return 'full'
   if (/hybride|hybrid/i.test(i.worktime ?? '')) return 'partial'
   if (NO_REMOTE.test(t) && !/hybride|hybrid/i.test(t)) return undefined
   if (FULL_REMOTE.test(t)) return 'full'

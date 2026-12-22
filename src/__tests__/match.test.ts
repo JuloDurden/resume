@@ -496,3 +496,30 @@ describe('secteur à couvrir et faux télétravail', () => {
     expect(m.out).toMatch(/au-delà de votre périmètre/)
   })
 })
+
+describe('années demandées dans un domaine ou avec une équipe hors de votre parcours', () => {
+  const bg = [
+    { text: "Manager d'équipes & Projets\nCasino\nManagement d'équipes pouvant atteindre 20 personnes\nCoordination IT, déploiement d'outils", months: 228 },
+    { text: 'Technicien Assistance Informatique\nMicro 3000', months: 6 },
+  ]
+  const pp = { ...p, background: bg, targets: ['Sales Manager', 'Directeur Service Delivery', 'Manager'] }
+  const fill = 'Vous développez le chiffre d’affaires et animez votre portefeuille. '.repeat(8)
+  it('repère le domaine des années demandées', () => {
+    expect(experienceOf('Sales Manager', 'Minimum of 10-15 years of sales experience in the flexible packaging industry.').domain).toBe('flexible packaging')
+    expect(experienceOf('Directeur Solutions IA', 'Ingénieur ou équivalent, 10 ans d’expérience ou plus dans la data et l’IA, dont une part à construire des solutions.').domain).toBe("data et l'ia")
+    expect(experienceOf('Responsable', 'Au moins 5 ans d’expérience dans un poste similaire.').domain).toBeUndefined()
+  })
+  it('un domaine absent du parcours fait chuter la note', () => {
+    const m = matchItem(item({ title: 'Regional Sales Manager', fullText: `${fill} You will have a minimum of 7+ years of experience selling in the broadcast industry.` }), pp)
+    expect(m.level.gap).toMatch(/broadcast/)
+    expect(m.score).toBeLessThan(50)
+  })
+  it('un domaine présent dans le parcours ne gêne pas', () => {
+    expect(matchItem(item({ title: 'Manager', fullText: `${fill} 5 ans d’expérience minimum dans le management d’équipes.` }), pp).level.gap).toBeUndefined()
+  })
+  it('une équipe bien plus grande que les vôtres est un écart, pas la taille de l’entreprise', () => {
+    const m = matchItem(item({ title: 'Directeur Service Delivery', fullText: `${fill} Vous justifiez d'une expérience d'au moins 10 ans dans le management et la direction d'organisations opérationnelles de 50 collaborateurs ou plus.` }), pp)
+    expect(m.level.gap).toMatch(/50 personnes/)
+    expect(matchItem(item({ title: 'Manager', fullText: `${fill} Rejoignez notre groupe de 3000 collaborateurs. Vous avez 5 ans d’expérience en management.` }), pp).level.gap).toBeUndefined()
+  })
+})

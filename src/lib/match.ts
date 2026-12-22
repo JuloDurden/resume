@@ -3,7 +3,7 @@ import { LEVEL_WEIGHT, toolsIn, type FoundTool, type ToolEntry, type ToolLevel }
 // Indice de correspondance entre une annonce et le profil (CV de référence + métiers visés).
 // Calcul local, sans service externe : intitulé, compétences, niveau du poste, distance, diplôme demandé.
 import type { Alert, FeedItem, MatchProfile, ResumeDoc } from '../types'
-import { experiencePool, trackRomeSkills, trackYears } from './tracks'
+import { experiencePool, experienceTexts, trackRomeSkills, trackYears } from './tracks'
 import { romeGuess, type RomeNear } from './romeNear'
 import { isRomeCode } from './rome'
 import { stem, strip } from './ats'
@@ -92,6 +92,8 @@ export interface ProfileData {
   tools?: Record<string, ToolEntry>
   /** secteurs écartés (cuisine, logistique, BTP, soins) : une annonce de ces métiers passe en « Hors critères » */
   sectorsOut?: string[]
+  /** votre parcours : texte et durée de chaque expérience, pour les années demandées dans un domaine précis */
+  background?: { text: string; months: number }[]
 }
 
 export interface TrackData {
@@ -362,7 +364,7 @@ export interface MatchResult {
   score: number
   title: { v: number; target?: string; other?: string; /** ajout manuel : l'intitulé ne compte pas (vous avez choisi l'annonce) */ ignored?: boolean }
   skills: { v: number; matched: string[]; total: number; /** phrase de l'annonce où chaque savoir-faire ROME a été retrouvé */ quotes?: Record<string, string> } | null
-  level: { v: number; label: string; kind: 'junior' | 'neutral' | 'mid' | 'senior'; quote?: string; pref: LevelPref }
+  level: { v: number; label: string; kind: 'junior' | 'neutral' | 'mid' | 'senior'; quote?: string; pref: LevelPref; domain?: string; min?: number; gap?: string }
   place: { v: number; label: string }
   degree?: { required: number; strict: boolean; factor: number; quote?: string }
   /** hors critères (note 0) : raison */
@@ -399,6 +401,20 @@ export interface Experience {
   label: string
   /** extrait de l'annonce */
   quote?: string
+  /** domaine où ces années sont demandées (« broadcast », « data et l'ia », « emballage flexible ») */
+  domain?: string
+}
+
+// « 7+ years … in the broadcast industry », « 10 ans d'expérience ou plus dans la data et l'IA », « dans le secteur de l'emballage »
+const DOMAIN_EN = /\b(?:in|within)\s+(?:the\s+)?([a-z][a-z &/-]{2,40}?)\s+(?:industry|industries|sector|market|space|field|domain)\b/
+const DOMAIN_FR = /\b(?:dans|au sein)\s+(?:de\s+)?(?:(?:le|la|les|l')\s*)?(?:(?:secteur|domaine|industrie|filiere|univers|monde)\s+(?:de\s+la\s+|de\s+l'|du\s+|des\s+|de\s+)?)?([a-z][a-z' &/-]{2,60}?)(?=\s*(?:,|\(|\)|;|:|$|\bdont\b|\bincluant\b|\bavec\b|\bainsi\b|\bet (?:vous|une|un)\b|\bpour\b|\bsur\b|\bou (?:plus|equivalent)\b))/
+function domainIn(s: string, from: number): string | undefined {
+  const rest = s.slice(from, from + 220).replace(/[’`]/g, "'")
+  const m = DOMAIN_EN.exec(rest) ?? DOMAIN_FR.exec(rest)
+  const d = m?.[1]?.trim()
+  // « dans un poste similaire », « dans une fonction » : pas un domaine
+  if (!d || /^(un|une|des|ce|cette|votre|vos|nos|notre|poste|fonction|role|position|similar|similaire|equivalent|le meme|la meme)\b/.test(d)) return undefined
+  return d
 }
 
 /**
@@ -408,7 +424,8 @@ export interface Experience {
 export function experienceOf(title: string, text: string, level?: string): Experience {
   const t = strip(title)
   if (/\b(junior|debutant|debutante|jr)\b|premier emploi|jeune diplome|\bstage\b|stagiaire|alternan|apprenti/.test(t)) return { min: 0, max: 2, kind: 'junior', label: 'Poste junior ou débutant' }
-  if (/\b(senior|sr|expert|experte|experimente|experimentee|confirme|confirmee|lead|principal|staff)\b|head of|\bdirect(eur|rice|or)\b/.test(t)) return { min: 5, kind: 'senior', label: 'Poste senior (intitulé)' }
+  // poste senior par l'intitulé : le texte peut encore préciser les années et le domaine (« 10 ans dans la data et l'IA »)
+  const seniorTitle = /\b(senior|sr|expert|experte|experimente|experimentee|confirme|confirmee|lead|principal|staff)\b|head of|\bdirect(eur|rice|or)\b/.test(t)
   // le niveau affiché par le site (« Niveau hiérarchique : Premier emploi » sur LinkedIn) est souvent mal renseigné
   // par le recruteur : il ne sert que si le texte ne dit rien de l'expérience demandée
   const fl = strip(level ?? '')
@@ -431,14 +448,14 @@ export function experienceOf(title: string, text: string, level?: string): Exper
       if (range) {
         const a = toN(range[1])
         const b2 = toN(range[2])
-        if (a < 25 && b2 < 30) keep({ min: a, max: b2, kind: a >= 5 ? 'senior' : a >= 3 ? 'mid' : 'junior', label: `${a} à ${b2} ans d'expérience`, quote: q })
+        if (a < 25 && b2 < 30) keep({ min: a, max: b2, kind: a >= 5 ? 'senior' : a >= 3 ? 'mid' : 'junior', label: `${a} à ${b2} ans d'expérience`, quote: q, domain: domainIn(s, range.index) })
         continue
       }
       // « depuis 20 ans », « plus de 30 ans d'existence » : l'entreprise, pas le candidat
       if (single && !/depuis|existence|cree|fond|histoire|leader|plus de \d+ ans d.experience dans (le|la|les) (secteur|domaine)/.test(s.slice(Math.max(0, single.index - 30), single.index + 40))) {
         const n = toN(single[1])
         if (n < 25) {
-          keep({ min: n, kind: n >= 5 ? 'senior' : n >= 3 ? 'mid' : 'junior', label: `${n}${single[2] ? '+' : ''} an${n > 1 ? 's' : ''} d'expérience minimum`, quote: q })
+          keep({ min: n, kind: n >= 5 ? 'senior' : n >= 3 ? 'mid' : 'junior', label: `${n}${single[2] ? '+' : ''} an${n > 1 ? 's' : ''} d'expérience minimum`, quote: q, domain: domainIn(s, single.index) })
           continue
         }
       }
@@ -466,6 +483,7 @@ export function experienceOf(title: string, text: string, level?: string): Exper
     if (/\bjunior\b|debutants? (accepte|bienvenu)/.test(s)) keep({ min: 0, max: 2, kind: 'junior', label: 'Junior ou débutant accepté', quote: q })
     else if (/\bsenior\b|profil confirme/.test(s)) keep({ min: 5, kind: 'senior', label: 'Profil senior recherché', quote: q })
   }
+  if (seniorTitle) return found && (found.min ?? 0) >= 5 ? found : { min: 5, kind: 'senior', label: 'Poste senior (intitulé)', domain: found?.domain, quote: found?.domain ? found.quote : undefined }
   if (found) return found
   if (/premier emploi|debutant|stage/.test(fl)) return { min: 0, max: 2, kind: 'junior', label: `Niveau indiqué par le site : ${level}` }
   if (/directeur|cadre dirigeant/.test(fl)) return { min: 8, kind: 'senior', label: `Niveau indiqué par le site : ${level}` }
@@ -494,9 +512,43 @@ export function levelScore(e: Experience, pref: LevelPref, years?: number): numb
   return e.kind === 'neutral' ? 0.7 : (min ?? 0) >= 8 ? 0.4 : 0.8
 }
 
+const DOMAIN_STOP = new Set('et and or ou la le les l de du des d the of a au aux en in secteur domaine industrie industry industries sector market filiere univers monde'.split(' '))
+const TEAM_NOUN = String.raw`(?:collaborateurs?|personnes|people|salaries|employees|employes|etp|fte|agents|consultants|techniciens|ingenieurs|membres|conseillers|direct reports|reports)`
+
+/** Plus grande équipe encadrée citée dans votre parcours (« équipes pouvant atteindre 20 personnes »). */
+function teamMaxOf(bg: { text: string }[]): number | undefined {
+  let max = 0
+  for (const e of bg) for (const m of strip(e.text).matchAll(new RegExp(String.raw`\b(\d{1,4})\s*${TEAM_NOUN}\b`, 'g'))) max = Math.max(max, Number(m[1]))
+  return max || undefined
+}
+
+/** Écart entre l'expérience demandée et votre parcours : domaine jamais pratiqué, ou équipe bien plus grande. */
+function gapOf(level: MatchResult['level'], text: string, bg?: { text: string; months: number }[]): string | undefined {
+  if (!bg?.length) return undefined
+  const min = level.min ?? 0
+  if (level.domain && min >= 3) {
+    const kws = level.domain.split(/[^a-z0-9]+/).filter((w) => w.length >= 2 && !DOMAIN_STOP.has(w))
+    if (kws.length) {
+      const need = kws.length <= 2 ? kws.length : Math.ceil(kws.length / 2)
+      const months = bg.filter((e) => { const t = ` ${strip(e.text).replace(/[^a-z0-9]+/g, ' ')} `; return kws.filter((w) => t.includes(` ${w} `) || (w.length >= 5 && t.includes(` ${w.slice(0, -1)}`))).length >= need }).reduce((a, e) => a + e.months, 0)
+      if (months < min * 12 * 0.5) return `${min} ans demandés dans « ${level.domain} », ${months >= 12 ? `${Math.round(months / 12)} an${months >= 24 ? 's' : ''} dans votre parcours` : 'absent de votre parcours'}`
+    }
+  }
+  const mine = teamMaxOf(bg)
+  // une exigence adressée au candidat (« vous justifiez… de 50 collaborateurs ou plus »), pas la taille de l'entreprise
+  let n = 0
+  for (const sen of strip(text).split(/(?<=[.!?;\n])\s+/)) {
+    if (!/manag|encadr|dirig|direction|\blead|team of/.test(sen) || !/\bvous\b|\byou\b|experien|justifi/.test(sen) || /rejoign|rejoindre|\bnotre\b|\bnos\b|\bour\b|\bwe\b|\bnous\b|groupe|comptons|regroupe|emploie/.test(sen)) continue
+    const m = new RegExp(String.raw`\b(\d{2,4})\s*\+?\s*${TEAM_NOUN}`).exec(sen)
+    if (m) n = Math.max(n, Number(m[1]))
+  }
+  if (mine && n >= Math.max(2 * mine, mine + 15)) return `équipes de ${n} personnes ou plus demandées, ${mine} au plus dans votre parcours`
+  return undefined
+}
+
 function levelOf(i: FeedItem, text: string, pref: LevelPref, years?: number): MatchResult['level'] {
   const e = experienceOf(i.title, text, i.facts?.level ?? i.experience)
-  return { v: levelScore(e, pref, years), label: e.label, kind: e.kind, quote: e.quote, pref }
+  return { v: levelScore(e, pref, years), label: e.label, kind: e.kind, quote: e.quote, pref, domain: e.domain, min: e.min }
 }
 
 /**
@@ -676,6 +728,9 @@ export function matchItem(i: FeedItem, p: ProfileData, pref: LevelPref = 'any'):
   }
 
   let level = levelOf(i, text, pref, p.years)
+  // années demandées dans un domaine absent de votre parcours (« 7+ years in the broadcast industry »), ou équipe bien plus grande
+  const gap = gapOf(level, text, p.background)
+  if (gap) level = { ...level, v: 0, gap, label: `${level.label} : ${gap}` }
 
   // distance au domicile ; au-delà du périmètre, une offre en présentiel est hors critères
   // lieu inconnu : valeur presque neutre, pour ne pas pénaliser une annonce mal renseignée comme une annonce lointaine
@@ -724,7 +779,7 @@ export function matchItem(i: FeedItem, p: ProfileData, pref: LevelPref = 'any'):
   const base = (title.v * wT + (skills ? skills.v : 0.45) * 25 + level.v * 20 + place.v * 20) / (wT + 65)
   // niveau incompatible avec celui visé (5 ans demandés pour une recherche junior, poste junior pour une recherche
   // confirmée) : la note baisse nettement, comme pour un diplôme exigé trop élevé
-  const levelFactor = level.v <= 0.15 ? 0.6 : level.v <= 0.35 ? 0.8 : 1
+  const levelFactor = level.gap ? 0.5 : level.v <= 0.15 ? 0.6 : level.v <= 0.35 ? 0.8 : 1
   // type de contrat non recherché
   if (p.contracts?.length) {
     const c = contractsOf(i)
@@ -883,6 +938,7 @@ export function resolveProfile(saved: MatchProfile | undefined, docs: ResumeDoc[
     maxKm: saved?.maxKm ?? 50,
     contracts: saved?.contracts,
     sectorsOut: saved?.sectorsOut ?? SECTORS.map((x) => x.id),
+    background: experienceTexts(docs),
     salary: saved?.salary,
     tools: saved?.tools,
     tracks,

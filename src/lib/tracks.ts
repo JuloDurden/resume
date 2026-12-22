@@ -38,6 +38,25 @@ function span(start?: DateValue, end?: DateValue, current?: boolean): [number, n
   return b > a ? [a, b] : undefined
 }
 
+/** Parcours vu par l'annonce : chaque expérience (tous CV confondus) avec tout son texte et sa durée. */
+export function experienceTexts(docs: ResumeDoc[]): { text: string; months: number }[] {
+  const out = new Map<string, { text: string; months: number }>()
+  for (const d of docs)
+    for (const s of d.sections) {
+      if (s.type !== 'experience') continue
+      for (const it of s.items) {
+        if (!it.start?.year) continue
+        const key = expKey(it.subtitle, it.start)
+        const sp = span(it.start, it.end, it.current)
+        const text = [it.title, it.subtitle, (it as { description?: string }).description, ...((it as { bullets?: string[] }).bullets ?? [])].filter(Boolean).join('\n')
+        const cur = out.get(key)
+        if (cur) cur.text += `\n${text}`
+        else out.set(key, { text, months: sp ? sp[1] - sp[0] : 0 })
+      }
+    }
+  return [...out.values()]
+}
+
 /** Expériences professionnelles de tous les CV, sans doublon (le CV le plus récent donne l'intitulé). */
 export function experiencePool(docs: ResumeDoc[]): PoolExperience[] {
   const out = new Map<string, PoolExperience>()

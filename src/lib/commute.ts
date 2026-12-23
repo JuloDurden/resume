@@ -11,6 +11,8 @@ export const FUEL_LABEL: Record<Fuel, string> = { gazole: 'Gazole', sp95: 'SP95'
 
 /** Distance par la route ≈ distance à vol d'oiseau × 1,3. */
 export const ROAD_FACTOR = 1.3
+/** Au-delà, personne ne fait l'aller-retour chaque jour (poste à distance ou à l'autre bout du pays) : pas de coût de trajet. */
+export const MAX_DAILY_KM = 150
 /** Semaines travaillées par an (congés déduits). */
 export const WEEKS = 47
 export const DEFAULT_CONSO = 6.5
@@ -67,12 +69,13 @@ const SPEED: Record<CommuteMode, number> = { car: 36, company: 36, tc: 22, bike:
 
 /**
  * Coût des trajets d'une candidature. Réglages de la candidature (offer.commute), sinon voiture 5 jours sur 5.
- * undefined : pas d'adresse de départ ou lieu inconnu (et pas de distance saisie).
+ * undefined : pas d'adresse de départ, lieu inconnu, ou lieu trop loin pour un trajet quotidien (et rien de saisi).
  */
 export function commuteOf(o: Offer, profile: MatchProfile | undefined, prices: Record<Fuel, number> | undefined): CommuteCost | undefined {
   const c: OfferCommute = o.commute ?? { mode: 'car', days: 5 }
   const km = c.km ?? roadKm(profile?.commuteFrom, o.location)
   if (km === undefined) return undefined
+  if (!o.commute && km > MAX_DAILY_KM) return undefined
   const days = c.days || 5
   const fuel = profile?.fuel ?? 'gazole'
   const price = (prices ?? FALLBACK_PRICES)[fuel]

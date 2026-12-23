@@ -20,7 +20,7 @@ export interface ToolEntry {
 /** [nom affiché, variantes d'écriture] par famille ; les noms trop ambigus (Go, R, C, Word, Teams...) sont écartés */
 export const FAMILIES: [string, [string, string[]?][]][] = [
   ['Gestion de projet & agilité', [['Jira'], ['Confluence'], ['Trello'], ['Notion'], ['Asana'], ['Monday', ['monday.com']], ['ClickUp'], ['MS Project', ['microsoft project']], ['Wrike'], ['Azure DevOps', ['azure boards']], ['Miro'], ['Klaxoon']]],
-  ['Supervision & ITSM', [['GLPI'], ['Nexthink'], ['ControlUp'], ['1E', ['1e tachyon']], ['Lakeside SysTrack', ['systrack']], ['Jamf'], ['Workspace ONE', ['airwatch']], ['TeamViewer'], ['AnyDesk'], ['Lansweeper'], ['PDQ'], ['Zabbix'], ['Centreon'], ['Nagios'], ['ServiceNow'], ['Zendesk'], ['Jira Service Management', ['jira service desk']], ['EasyVista'], ['Freshdesk', ['freshservice']], ['OTRS'], ['Grafana'], ['Prometheus'], ['Datadog'], ['PRTG'], ['Splunk'], ['ITIL'], ['Ivanti'], ['SCCM', ['mecm', 'configuration manager']], ['Intune']]],
+  ['Supervision & ITSM', [['GLPI'], ['Nexthink'], ['DEX', ['digital employee experience']], ['ControlUp'], ['1E', ['1e tachyon']], ['Lakeside SysTrack', ['systrack']], ['Jamf'], ['Workspace ONE', ['airwatch']], ['TeamViewer'], ['AnyDesk'], ['Lansweeper'], ['PDQ'], ['Zabbix'], ['Centreon'], ['Nagios'], ['ServiceNow'], ['Zendesk'], ['Jira Service Management', ['jira service desk']], ['EasyVista'], ['Freshdesk', ['freshservice']], ['OTRS'], ['Grafana'], ['Prometheus'], ['Datadog'], ['PRTG'], ['Splunk'], ['ITIL'], ['Ivanti'], ['SCCM', ['mecm', 'configuration manager']], ['Intune']]],
   ['Systèmes & virtualisation', [['Windows Server'], ['Windows', ['windows 10', 'windows 11', 'windows 7']], ['Android'], ['iOS'], ['Active Directory', ['ad ds', 'azure ad', 'entra id']], ['GPO', ['stratégies de groupe', 'group policy']], ['Linux'], ['Ubuntu'], ['Debian'], ['Red Hat', ['rhel', 'centos']], ['macOS', ['mac os']], ['VMware', ['vsphere', 'esxi', 'vcenter']], ['Hyper-V'], ['Proxmox'], ['Citrix'], ['Veeam'], ['Exchange'], ['PowerShell'], ['DNS'], ['DHCP'], ['WSUS'], ['Nutanix']]],
   ['Réseau & sécurité', [['Cisco'], ['Fortinet', ['fortigate']], ['Stormshield'], ['Palo Alto'], ['pfSense'], ['VPN'], ['VLAN'], ['TCP/IP', ['tcp ip']], ['Wi-Fi', ['wifi']], ['Firewall', ['pare-feu']], ['SIEM'], ['EDR'], ['Wireshark'], ['ISO 27001'], ['Aruba'], ['Meraki']]],
   ['Cloud & DevOps', [['Kubernetes', ['k8s']], ['Docker'], ['Ansible'], ['Terraform'], ['AWS', ['amazon web services']], ['Azure'], ['Google Cloud', ['gcp']], ['OpenShift'], ['Helm'], ['Jenkins'], ['GitLab CI', ['gitlab-ci', 'gitlab']], ['GitHub Actions'], ['ArgoCD', ['argo cd']], ['Puppet'], ['Vault'], ['Nginx'], ['Apache']]],
@@ -28,6 +28,7 @@ export const FAMILIES: [string, [string, string[]?][]][] = [
   ['Données & BI', [['SQL'], ['MySQL'], ['PostgreSQL', ['postgres']], ['Oracle'], ['SQL Server'], ['MongoDB'], ['Power BI', ['powerbi']], ['Tableau'], ['Qlik', ['qlikview', 'qlik sense']], ['Business Objects', ['bo', 'sap bo']], ['Looker'], ['Excel avancé', ['excel', 'tableaux croisés dynamiques', 'vba']], ['Power Query'], ['Talend'], ['Snowflake'], ['BigQuery'], ['Databricks'], ['Spark'], ['ETL']]],
   ['Bureautique & collaboratif', [['Microsoft 365', ['office 365', 'o365', 'pack office', 'suite office', 'microsoft office', 'powerpoint', 'microsoft teams', 'microsoft word']], ['Google Workspace', ['g suite', 'gsuite']], ['SharePoint'], ['Outlook'], ['WordPress'], ['Slack'], ['Zoom'], ['Canva']]],
   ['Création graphique & vidéo', [['Photoshop'], ['Illustrator'], ['InDesign'], ['Affinity', ['affinity photo', 'affinity designer']], ['Figma'], ['Adobe XD'], ['Premiere Pro', ['adobe premiere']], ['After Effects'], ['DaVinci Resolve'], ['Final Cut', ['final cut pro']], ['Blender'], ['Cinema 4D'], ['Unreal Engine', ['ue5', 'unreal']], ['Unity'], ['Lightroom'], ['GIMP'], ['Suite Adobe', ['adobe creative suite', 'creative cloud']]]],
+  ['CAO, DAO & cartographie', [['AutoCAD', ['auto cad', 'autocad lt']], ['Revit'], ['SolidWorks'], ['CATIA'], ['SketchUp'], ['ArchiCAD'], ['Civil 3D'], ['Covadis'], ['Navisworks'], ['Autodesk Inventor'], ['Fusion 360'], ['Rhino 3D', ['rhinoceros 3d']], ['QGIS'], ['ArcGIS']]],
   ['IA générative', [['ChatGPT', ['openai']], ['Claude'], ['Gemini'], ['Mistral'], ['Copilot', ['microsoft copilot', 'github copilot']], ['Midjourney'], ['Stable Diffusion'], ['ComfyUI', ['comfy ui']], ['Prompt engineering'], ['LangChain']]],
   ['Gestion & logiciels métier', [['SAP'], ['Salesforce'], ['HubSpot'], ['Microsoft Dynamics', ['dynamics 365']], ['Odoo'], ['Sage'], ['Cegid'], ['Divalto'], ['AS400', ['as/400', 'ibm i']], ['Gold', ['gold symphonia']], ['ERP'], ['CRM'], ['WMS'], ['SIRH'], ['Workday'], ['ADP']]],
 ]
@@ -52,6 +53,7 @@ export const toolOf = (s: string) => INDEX.get(norm(s))
 const GUESS: [RegExp, string][] = [
   [/\b(windows|macos|ubuntu|debian|linux|fedora|android|ios|server|vmware|hyper.?v|citrix)\b/, 'Systèmes & virtualisation'],
   [/\b(adobe|photo|illustr|figma|sketch|canva|blender|maya|3ds|cinema|render|video|davinci|premiere|after effects|comfy|stable diffusion|krita|procreate)/, 'Création graphique & vidéo'],
+  [/\b(autocad|cad|cao|dao|revit|solidworks|catia|autodesk|bim|qgis|arcgis|sig)\b/, 'CAO, DAO & cartographie'],
   [/\b(gpt|llm|ia |ai |diffusion|copilot|gemini|claude|mistral|midjourney|dall)/, 'IA générative'],
   [/\b(sql|bi\b|data|tableau|qlik|looker|etl|warehouse|dataviz)/, 'Données & BI'],
   [/\b(aws|azure|gcp|cloud|docker|kube|ansible|terraform|ci\/cd|devops|jenkins)/, 'Cloud & DevOps'],
@@ -91,9 +93,16 @@ export interface FoundTool {
   required: boolean
 }
 
+// pied de page d'un site d'emploi : autres offres et recherches similaires (« Emploi Développeur Java »)
+const SITE_FOOTER = /\n\s*(ces offres pourraient aussi vous (correspondre|int[ée]resser)|(offres|recherches|annonces|emplois) similaires|similar jobs)\b[\s\S]*$/i
+export const withoutFooter = (text: string) => {
+  const k = text.search(SITE_FOOTER)
+  return k > 500 ? text.slice(0, k) : text
+}
+
 /** Outils cités dans une annonce (intitulé et texte), avec leur caractère exigé ou apprécié. */
 export function toolsIn(title: string, text: string, extra: { name: string; family: string }[] = []): FoundTool[] {
-  const sentences = norm(`${title}. ${text}`).split(/(?<=[.!?;\n•])\s+|\n+/)
+  const sentences = norm(`${title}. ${withoutFooter(text)}`).split(/(?<=[.!?;\n•])\s+|\n+/)
   const out = new Map<string, FoundTool>()
   const custom = extra.map((x) => ({ ...x, re: new RegExp(`(?:^|[^a-z0-9+#])${esc(norm(x.name))}(?![a-z0-9+#])`) }))
   for (const s of sentences) {
@@ -123,11 +132,13 @@ export function candidatesIn(title: string, text: string, company = ''): string[
   const out = new Set<string>()
   const skip = new Set(norm(company).split(' '))
   const word = (w: string) => NAME.test(w) && !STOP.has(norm(w)) && !skip.has(norm(w))
+  text = withoutFooter(text)
   for (const m of text.matchAll(CONTEXT)) {
     const win = text.slice(m.index! + m[0].length, m.index! + m[0].length + 160).split(/[.!?\n]/)[0]
     // une liste (« Nexthink, ServiceNow et Intune ») : chaque élément d'un à trois mots, tous des noms propres
     for (const part of win.split(/,|;|\s+et\s+|\s+ou\s+|\/|\(|\)|:|·|•/)) {
-      const ws = part.trim().split(/\s+/).filter(Boolean)
+      // « la maîtrise d'AutoCAD est appréciée » : le nom s'arrête au verbe
+      const ws = part.replace(/\s(est|sont|serait|seraient|exigée?s?|requise?s?|souhaitée?s?|appréciée?s?|indispensables?|obligatoires?)(?=\s|$).*/, '').trim().split(/\s+/).filter(Boolean)
       if (!ws.length || ws.length > 3 || !ws.every(word)) continue
       const name = ws.join(' ')
       if (!toolOf(name) && !ws.some((w) => toolOf(w))) out.add(name)

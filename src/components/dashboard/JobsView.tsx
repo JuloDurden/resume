@@ -798,11 +798,11 @@ function MatchChips({ m, active, onFocus, textLoc, limit }: { m: MatchResult; ac
     const todo = m.tech.tools.filter((t) => t.level === undefined).length
     chips.push({
       key: 'tech',
-      prio: m.tech.out || pc < 50 ? 1 : 3,
+      prio: m.tech.few ? (miss.length ? 3 : 4) : m.tech.out || pc < 50 ? 1 : 3,
       el: (
-        <span key="tech" className={m.tech.out || pc < 34 ? 'no' : pc < 60 ? 'mid' : 'ok'} title={`Outils demandés (Mes outils, page Métiers) :\n${m.tech.tools.map((t) => `${t.name} : ${t.level === undefined ? 'à classer' : LEVELS[t.level]}${t.required ? '' : ' (apprécié)'}`).join('\n')}${todo ? `\n${todo} outil${todo > 1 ? 's' : ''} encore à classer` : ''}`}>
-          <Wrench size={12} /> {m.tech.out ? `Trop technique · ${pc} %` : compact ? `Outils ${pc} %` : `Technicité : ${pc} % des outils couverts`}
-          {!compact && miss.length > 0 && <em> · {miss.slice(0, 3).join(', ')}{miss.length > 3 ? '…' : ''}</em>}
+        <span key="tech" className={m.tech.few && !miss.length ? 'ok' : m.tech.few && todo ? 'mid' : m.tech.out || pc < 34 ? 'no' : pc < 60 ? 'mid' : 'ok'} title={`Outils demandés (Mes outils, page Métiers) :\n${m.tech.tools.map((t) => `${t.name} : ${t.level === undefined ? 'à classer' : LEVELS[t.level]}${t.required ? '' : ' (apprécié)'}`).join('\n')}${todo ? `\n${todo} outil${todo > 1 ? 's' : ''} encore à classer` : ''}`}>
+          <Wrench size={12} /> {m.tech.few ? m.tech.tools.map((t) => `${t.name} : ${t.level === undefined ? 'à classer' : LEVELS[t.level].toLowerCase()}`).join(' · ') : m.tech.out ? `Trop technique · ${pc} %` : compact ? `Outils ${pc} %` : `Technicité : ${pc} % des outils couverts`}
+          {!compact && !m.tech.few && miss.length > 0 && <em> · {miss.slice(0, 3).join(', ')}{miss.length > 3 ? '…' : ''}</em>}
         </span>
       ),
     })

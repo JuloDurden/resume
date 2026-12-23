@@ -377,7 +377,7 @@ export interface MatchResult {
   /** exigences de l'annonce que vous n'avez jamais pratiquées */
   lacks?: { found: string[]; strong: string[]; inLevel: string[]; factor: number }
   /** technicité : outils demandés par l'annonce et part couverte par Mes outils */
-  tech?: { tools: (FoundTool & { level?: ToolLevel })[]; coverage: number; factor: number; out?: boolean }
+  tech?: { tools: (FoundTool & { level?: ToolLevel })[]; coverage: number; factor: number; out?: boolean; /** un ou deux outils : pas d'effet sur la note */ few?: boolean }
   /** salaire de l'annonce comparé à vos prétentions */
   pay?: { tone: 'below' | 'ok'; label: string; factor: number }
   /** métier ROME probable de l'annonce et sa proximité avec vos profils */
@@ -570,6 +570,9 @@ function degreeOf(text: string, mine: number, years = 0): MatchResult['degree'] 
     const n = m[1] ? Number(m[1]) : (LEVEL[m[3]] ?? 5)
     if (n > 8) continue
     const ctx = t.slice(Math.max(0, m.index! - 70), m.index! + 70)
+    // catalogue d'une école (« plus de 300 formations préparant à des diplômes du niveau CAP au Bac+5 ») : pas une exigence
+    const lead = t.slice(Math.max(0, m.index! - 200), m.index!).split(/[.!?;\n]/).pop()!
+    if (/\b(du|de) (niveau )?(cap|bep|bac)( \+ ?\d)? (au|a) $|\b(propos\w*|dispens\w*|delivr\w*)\b.*\b(formations|diplomes|cursus)\b/.test(lead) && !/\b(vous|tu|votre profil|profil recherche)\b/.test(lead)) continue
     // « ingénieur » seul est souvent un intitulé, pas un diplôme demandé
     if (m[3] === 'ingenieur' && !/diplom|ecole|formation/.test(ctx)) continue
     // « licence » : aussi une licence logicielle ; diplôme seulement dans un contexte de formation
@@ -813,7 +816,7 @@ export function techOf(i: FeedItem, text: string, tools?: Record<string, ToolEnt
     .filter(([, t]) => t.custom && t.family)
     .map(([name, t]) => ({ name, family: t.family! }))
   const found = toolsIn(i.title, text || i.description || '', custom)
-  if (found.length < 3) return undefined
+  if (!found.length) return undefined
   const lv = (n: string) => tools[n]?.level
   const list = found.map((t) => ({ ...t, level: lv(t.name) }))
   const wt = (t: { required: boolean }) => (t.required ? 1 : 0.5)
@@ -825,7 +828,9 @@ export function techOf(i: FeedItem, text: string, tools?: Record<string, ToolEnt
   const out = list.length >= 4 && known >= 3 && coverage < 0.34
   // aucun outil de l'annonce classé : pas d'information, pas d'effet sur la note
   const any = list.some((t) => t.level !== undefined)
-  return { tools: list, coverage, factor: any ? 0.55 + 0.45 * coverage : 1, out: out || undefined }
+  // un ou deux outils cités : affichés, sans effet sur la note
+  const few = list.length < 3
+  return { tools: list, coverage, factor: any && !few ? 0.55 + 0.45 * coverage : 1, out: out || undefined, few: few || undefined }
 }
 
 /** Exigences connues et les tournures qui les désignent dans une annonce (texte sans accents, en minuscules). */
@@ -875,7 +880,7 @@ const PART_REMOTE = /t[ée]l[ée]travail|remote|hybride|hybrid|[àa] distance|ho
 /** Télétravail possible : complet, partiel, ou non mentionné (undefined). */
 /** Poste itinérant : secteur à couvrir, tournées, déplacements quotidiens chez les clients. */
 // postes de terrain dont le secteur géographique compte
-const FIELD_JOB = /\b(commercial\w*|technico|secteur|terrain|itinerant\w*|vrp|attache\w* commercial\w*|delegue\w*|representant\w*|business developer|account manager|ingenieur d.affaires|charge\w* d.affaires)\b/
+const FIELD_JOB = /\b(sales|regional\w*|area manager|key account|account executive|commercial\w*|technico|secteur|terrain|itinerant\w*|vrp|attache\w* commercial\w*|delegue\w*|representant\w*|business developer|account manager|ingenieur d.affaires|charge\w* d.affaires)\b/
 const ITINERANT = /\b(itinerant\w*|secteur (commercial|geographique)|gerez un secteur|plusieurs departements|tournees?|sur (la )?route|deplacements (quotidiens|frequents) (chez|aupres))\b/
 
 export function remoteOf(i: FeedItem, text: string): 'full' | 'partial' | undefined {

@@ -52,6 +52,14 @@ const REGIONS: [RegExp, string, string[]][] = [
   [/\bcorse\b/, 'Corse', d('2A 2B')],
 ]
 
+// grandes villes, reconnues dans l'intitulé seulement (« Responsable régional (Amiens) », « (Remote, Paris) »)
+const CITY: Record<string, string> = Object.fromEntries(
+  `paris 75;marseille 13;aix en provence 13;lyon 69;villeurbanne 69;toulouse 31;nice 06;cannes 06;nantes 44;saint nazaire 44;strasbourg 67;montpellier 34;beziers 34;sete 34;bordeaux 33;lille 59;dunkerque 59;valenciennes 59;roubaix 59;rennes 35;reims 51;toulon 83;saint etienne 42;le havre 76;rouen 76;grenoble 38;dijon 21;angers 49;nimes 30;ales 30;clermont ferrand 63;le mans 72;brest 29;quimper 29;tours 37;amiens 80;limoges 87;annecy 74;perpignan 66;metz 57;besancon 25;orleans 45;mulhouse 68;colmar 68;caen 14;nancy 54;avignon 84;poitiers 86;versailles 78;la rochelle 17;pau 64;bayonne 64;biarritz 64;calais 62;arras 62;lens 62;troyes 10;lorient 56;vannes 56;chambery 73;niort 79;narbonne 11;carcassonne 11;valence 26;bourges 18;angouleme 16;chartres 28;evreux 27;beauvais 60;compiegne 60;saint quentin 02;laval 53;cholet 49;albi 81;castres 81;tarbes 65;agen 47;rodez 12;perigueux 24;brive 19;ajaccio 2A;bastia 2B;belfort 90;epinal 88;charleville mezieres 08;nevers 58;auxerre 89;chalon sur saone 71;macon 71;bourg en bresse 01;la roche sur yon 85;saint brieuc 22;cherbourg 50;la defense 92;nanterre 92;boulogne billancourt 92`
+    .split(';')
+    .map((x) => [x.replace(/ \S+$/, ''), x.replace(/^.* /, '')]),
+)
+const CITY_RE = new RegExp(`\\b(${Object.keys(CITY).join('|')})\\b`, 'g')
+
 const norm = (s: string) =>
   ` ${s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[-–'’_]/g, ' ').replace(/[ \t]+/g, ' ')} `
 // une phrase qui parle du territoire à couvrir
@@ -65,7 +73,14 @@ export function territoryOf(title: string, text: string): { label: string; depts
   const parts = [title, ...text.split(/[.;!?\n•]+/)].map(norm).filter((p, k) => k === 0 || (ZONE.test(p) && !COMPANY.test(p)))
   const labels: string[] = []
   const depts = new Set<string>()
-  for (const p of parts) {
+  // une ville ou une région dans l'intitulé situe le poste : le texte ne la contredit pas
+  for (const [k, p] of parts.entries()) {
+    if (k === 1 && depts.size) break
+    if (k === 0)
+      for (const m of p.matchAll(CITY_RE)) {
+        depts.add(CITY[m[1]])
+        labels.push(m[1].replace(/(^| )(?!(?:en|sur) )[a-z]/g, (c) => c.toUpperCase()))
+      }
     for (const [re, label, ds] of REGIONS)
       if (re.test(p) && !labels.includes(label)) {
         labels.push(label)

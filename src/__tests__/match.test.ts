@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FeedItem } from '../types'
-import { contractsOf, sectorOf, experienceOf, levelScore, matchBest, matchItem, payOf, pickCommune, placeName, applyLearning, lacksOf, resolveProfile, setGeoForTest } from '../lib/match'
+import { contractsOf, sectorOf, experienceOf, levelScore, matchBest, matchItem, payOf, pickCommune, placeName, applyLearning, lacksOf, resolveProfile, setGeoForTest, techOf } from '../lib/match'
 import { trackYears } from '../lib/tracks'
 import type { RomeIndex } from '../lib/rome'
 import type { RomeNear } from '../lib/romeNear'
@@ -521,5 +521,29 @@ describe('années demandées dans un domaine ou avec une équipe hors de votre p
     const m = matchItem(item({ title: 'Directeur Service Delivery', fullText: `${fill} Vous justifiez d'une expérience d'au moins 10 ans dans le management et la direction d'organisations opérationnelles de 50 collaborateurs ou plus.` }), pp)
     expect(m.level.gap).toMatch(/50 personnes/)
     expect(matchItem(item({ title: 'Manager', fullText: `${fill} Rejoignez notre groupe de 3000 collaborateurs. Vous avez 5 ans d’expérience en management.` }), pp).level.gap).toBeUndefined()
+  })
+})
+
+describe('retours du 23 décembre', () => {
+  const home = { lat: 43.51, lon: 3.86, nom: 'Villeneuve-lès-Maguelone' }
+  const pp = { ...p, home, maxKm: 50 }
+  const long = (s: string) => `${s}\n${'Vous développez le portefeuille clients et assurez le suivi des offres. '.repeat(14)}`
+  const li = (title: string, text = '') => matchItem(item({ location: 'France', worktime: 'À distance', title, fullText: long(text) }), pp).out
+  it('la ville ou la région de l’intitulé situe un poste commercial à distance', () => {
+    expect(li('SALES MANAGER pour le marché français (region Parisienne).')).toMatch(/Île-de-France/)
+    expect(li('Responsable Régional·e (Amiens)')).toMatch(/Amiens/)
+    expect(li('Regional Sales Manager, New Accounts (Remote, Paris)')).toMatch(/Paris/)
+    expect(li('Regional Sales Manager (Remote, Montpellier)', 'Vous couvrez aussi la région Bretagne.')).toBeUndefined()
+    expect(li('Regional Sales Manager - France')).toBeUndefined()
+  })
+  it('le catalogue d’une école n’est pas un diplôme exigé', () => {
+    const studi = "Studi propose plus de 300 formations préparant à des diplômes reconnus par l’État du niveau CAP au BAC+5 et forme plus de 59 000 apprenants."
+    expect(matchItem(item({ title: 'Chargé de suivi', fullText: long(`${studi}\nVous êtes issu(e) d'une formation de niveau Bac+2 (BTS) en relation client.`) }), pp).degree).toBeUndefined()
+    expect(matchItem(item({ title: 'Chargé de suivi', fullText: long(`${studi}\nVotre profil : de formation Bac+5 en gestion.`) }), pp).degree?.required).toBe(5)
+  })
+  it('un seul outil cité est affiché, sans changer la note', () => {
+    const m = techOf(item({ title: 'Responsable de projets' }), "La maîtrise d'AutoCAD est appréciée.", { Jira: { level: 2, at: 0 } })
+    expect(m).toMatchObject({ few: true, factor: 1 })
+    expect(m?.tools[0].name).toBe('AutoCAD')
   })
 })

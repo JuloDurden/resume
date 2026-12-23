@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { commuteOf, inMetro } from '../lib/commute'
-import { geocodeCacheForTests } from '../lib/match'
+import { geocodeCacheForTests, setGeoForTest } from '../lib/match'
 import type { MatchProfile, Offer } from '../types'
 
 const profile = { targets: [], degree: 2, commuteFrom: { nom: 'Villeneuve-lès-Maguelone', lat: 43.532, lon: 3.862 }, fuel: 'gazole', conso: 6.5 } as unknown as MatchProfile
@@ -36,4 +36,11 @@ describe('trajet domicile-travail', () => {
     expect(inMetro('Villeneuve-lès-Maguelone')).toBe(true)
     expect(inMetro('Mauguio')).toBe(false)
   })
+})
+
+it('lieu à plusieurs centaines de km : pas de trajet quotidien déduit du salaire', () => {
+  setGeoForTest('Brouqueyran', { lat: 44.47, lon: -0.2 } as never)
+  const from = { nom: 'Villeneuve-lès-Maguelone', lat: 43.51, lon: 3.86 }
+  expect(commuteOf({ id: 'o', location: 'Brouqueyran' } as never, { commuteFrom: from } as never, undefined)).toBeUndefined()
+  expect(commuteOf({ id: 'o', location: 'Brouqueyran', commute: { mode: 'car', days: 1 } } as never, { commuteFrom: from } as never, undefined)?.days).toBe(1)
 })

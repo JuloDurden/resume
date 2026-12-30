@@ -207,6 +207,14 @@ describe('commune abrégée', () => {
     expect(pickCommune('Castelnau', list, { lat: 43.53, lon: 3.86 })?.nom).toBe('Castelnau-le-Lez')
     expect(pickCommune('Castelnaudary', list)?.nom).toBe('Castelnaudary')
   })
+  it('« Saint-Jean » désigne Saint-Jean-de-Védas, sauf département contraire ou grande ville du même nom', () => {
+    const c = (nom: string, codeDepartement: string, population: number, lon: number, lat: number) => ({ nom, codeDepartement, population, centre: { coordinates: [lon, lat] as [number, number] } })
+    const home = { lat: 43.53, lon: 3.86 }
+    const list = [c('Saint-Jean', '31', 11261, 1.5, 43.66), c('Saint-Jean-de-Braye', '45', 23147, 1.97, 47.91), c('Saint-Jean-de-Védas', '34', 13000, 3.83, 43.57)]
+    expect(pickCommune('Saint-Jean', list, home)?.nom).toBe('Saint-Jean-de-Védas')
+    expect(pickCommune('Saint-Jean', list, home, '31')?.nom).toBe('Saint-Jean')
+    expect(pickCommune('Saint-Étienne', [c('Saint-Étienne', '42', 173000, 4.39, 45.44), c('Saint-Étienne-de-Gourgas', '34', 500, 3.4, 43.78)], home)?.nom).toBe('Saint-Étienne')
+  })
 })
 
 describe('expérience et domaine', () => {

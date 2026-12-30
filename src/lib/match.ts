@@ -191,10 +191,11 @@ export function contractsOf(i: FeedItem): string[] {
 
 /* ---------- géolocalisation (geo.api.gouv.fr, mise en cache) ---------- */
 
-const GEO_KEY = 'resume-geo-2'
+const GEO_KEY = 'resume-geo-3' // 3 : communes abrégées relues (« Saint-Jean »)
 export type GeoPoint = { lat: number; lon: number; reg?: string }
 let geoCache: Record<string, GeoPoint | null> = {}
 try {
+  localStorage.removeItem('resume-geo-2')
   geoCache = JSON.parse(localStorage.getItem(GEO_KEY) ?? '{}')
   // les lieux restés introuvables sont recherchés à nouveau une fois (recherche des lieux nommés ajoutée)
   if (!localStorage.getItem('resume-geo-poi')) {
@@ -264,9 +265,12 @@ export function locationOf(i: FeedItem): { loc?: string; fromText: boolean } {
   return t ? { loc: t, fromText: true } : { loc: i.location, fromText: false }
 }
 
+/** clé de cache : le département, quand il est donné, distingue les homonymes (« Saint-Jean (31) ») */
+const geoKey = (name: string, dept?: string) => strip(name) + (dept ? ` (${dept.toLowerCase()})` : '')
+
 export function geoOf(loc?: string): GeoPoint | null | undefined {
   const k = placeName(loc)
-  const byName = k ? geoCache[strip(k)] : null
+  const byName = k ? (geoCache[geoKey(k, deptOf(loc))] ?? geoCache[strip(k)]) : null
   if (byName) return byName
   // commune inconnue (« La Défense ») : centre de la principale commune du département
   const d = deptOf(loc)
@@ -274,44 +278,57 @@ export function geoOf(loc?: string): GeoPoint | null | undefined {
   return k ? byName : null
 }
 
-type Commune = { nom?: string; centre?: { coordinates: [number, number] }; codeRegion?: string; population?: number; _score?: number }
+type Commune = { nom?: string; centre?: { coordinates: [number, number] }; codeRegion?: string; codeDepartement?: string; population?: number; _score?: number }
 
 /**
- * Commune désignée par un nom d'annonce : le nom exact d'abord ; sinon un nom abrégé (« Castelnau » pour Castelnau-le-Lez,
+ * Commune désignée par un nom d'annonce : le nom exact d'abord, sauf s'il s'agit d'une petite commune lointaine alors qu'une
+ * commune proche commence par ce nom (« Saint-Jean » : Saint-Jean-de-Védas, pas Saint-Jean en Haute-Garonne) ; sinon un nom abrégé (« Castelnau » pour Castelnau-le-Lez,
  * « Saint-Jean » pour Saint-Jean-de-Védas) désigne en général la commune la plus proche de chez vous, les alertes étant locales.
  */
-export function pickCommune(name: string, list: Commune[], near?: { lat: number; lon: number }): Commune | undefined {
+export function pickCommune(name: string, list: Commune[], near?: { lat: number; lon: number }, dept?: string): Commune | undefined {
+  // département donné par l'annonce : il tranche
+  const inDept = dept ? list.filter((c) => c.codeDepartement?.toUpperCase() === dept) : []
+  if (inDept.length) list = inDept
   const key = (s?: string) => strip(s ?? '').replace(/[^a-z0-9]+/g, ' ').trim()
   const q = key(name)
   const exact = list.filter((c) => key(c.nom) === q && c.centre)
-  if (exact.length) return exact.sort((a, b) => (b.population ?? 0) - (a.population ?? 0))[0]
+  exact.sort((a, b) => (b.population ?? 0) - (a.population ?? 0))
   const prefixed = list.filter((c) => key(c.nom).startsWith(`${q} `) && c.centre)
-  if (prefixed.length && near) {
+  if (exact.length && (!near || inDept.length || (exact[0].population ?? 0) >= 20000)) return exact[0]
+  if (near) {
     const d = (c: Commune) => km(near, { lat: c.centre!.coordinates[1], lon: c.centre!.coordinates[0] })
+    const here = exact.find((c) => d(c) <= 60)
+    if (here) return here
     const close = prefixed.filter((c) => d(c) <= 60).sort((a, b) => d(a) - d(b))[0]
     if (close) return close
   }
+  if (exact.length) return exact[0]
   return prefixed.sort((a, b) => (b.population ?? 0) - (a.population ?? 0))[0] ?? list[0]
 }
 
 /** Géolocalise les lieux inconnus ; appelle onDone quand de nouvelles positions sont connues. */
 export function geocode(locs: (string | undefined)[], onDone: () => void, near?: { lat: number; lon: number }) {
-  const names = [...new Set(locs.map(placeName).filter((x): x is string => !!x))].filter((k) => !(strip(k) in geoCache) && !pending.has(strip(k)) && !failed.has(strip(k)))
+  const places = new Map<string, { name: string; dept?: string }>()
+  for (const l of locs) {
+    const name = placeName(l)
+    if (name) places.set(geoKey(name, deptOf(l)), { name, dept: deptOf(l) })
+  }
+  const names = [...places].filter(([k]) => !(k in geoCache) && !pending.has(k) && !failed.has(k))
   const depts = [...new Set(locs.map(deptOf).filter((x): x is string => !!x))].filter((d) => !(`dep:${d}` in geoCache) && !pending.has(`dep:${d}`) && !failed.has(`dep:${d}`))
   const todo: [string, () => Promise<void>][] = [
-    ...names.slice(0, 40).map((name): [string, () => Promise<void>] => [
-      strip(name),
+    ...names.slice(0, 40).map(([key, { name, dept }]): [string, () => Promise<void>] => [
+      key,
       async () => {
-        const r = await fetch(`https://geo.api.gouv.fr/communes?nom=${encodeURIComponent(name)}&fields=centre,codeRegion,population&boost=population&limit=15`)
-        const c = pickCommune(name, (await r.json()) as Commune[], near)
+        const r = await fetch(`https://geo.api.gouv.fr/communes?nom=${encodeURIComponent(name)}&fields=nom,centre,codeRegion,codeDepartement,population&boost=population&limit=300`)
+        const c = pickCommune(name, (await r.json()) as Commune[], near, dept)
         if (c?.centre) {
-          geoCache[strip(name)] = { lon: c.centre.coordinates[0], lat: c.centre.coordinates[1], reg: c.codeRegion }
+          geoCache[key] = { lon: c.centre.coordinates[0], lat: c.centre.coordinates[1], reg: c.codeRegion }
           return
         }
         // pas une commune (« Saint-Quentin-en-Yvelines », « Sophia Antipolis », « Marne-la-Vallée ») : lieux nommés de l'IGN
         const g = await fetch(`https://data.geopf.fr/geocodage/search?index=poi&limit=1&q=${encodeURIComponent(name)}`)
         const f = ((await g.json()) as { features?: { geometry: { coordinates: [number, number] } }[] }).features?.[0]
-        geoCache[strip(name)] = f ? { lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] } : null
+        geoCache[key] = f ? { lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] } : null
       },
     ]),
     ...depts.slice(0, 20).map((d): [string, () => Promise<void>] => [

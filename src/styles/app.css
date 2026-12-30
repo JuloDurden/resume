@@ -9258,3 +9258,24 @@ svg.filled { animation: star-pop var(--bounce-ms) var(--bounce); }
 .kw.ats-rome-add { text-align: left; border-style: dashed; border-color: var(--line); background: transparent; color: var(--ink); }
 .kw.ats-rome-add:hover, .kw.ats-rome-all:hover { text-decoration: none; border-color: var(--accent); }
 .kw.ats-rome-all { border-color: var(--accent); color: var(--accent); background: transparent; font-weight: 600; }
+/* Mes outils : phrase de l'annonce, recherche Google, annonce complète */
+.mo-qh { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mo-qh b { min-width: 0; overflow-wrap: anywhere; }
+.mo-g { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--ink-2); transition: color 0.2s, border-color 0.2s, transform 0.25s var(--mo-sp); }
+.mo-g:hover { color: var(--accent); border-color: var(--accent); }
+.mo-g:active { transform: scale(0.92); }
+.mo-own { justify-self: start; display: inline-flex; align-items: center; gap: 5px; margin-top: 4px; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--warn); font-size: 11.5px; font-weight: 600; }
+.mo-x { display: block; width: 100%; margin-top: 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink-2); font: inherit; font-size: 12.5px; line-height: 1.5; text-align: left; overflow-wrap: anywhere; cursor: pointer; transition: border-color 0.2s; }
+.mo-x:hover { border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+.mo-xt { display: block; margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.mo-xs { display: flex; gap: 6px; font-size: 11.5px; transition: color 0.2s; }
+.mo-xs svg { flex: none; margin-top: 3px; }
+.mo-x:hover .mo-xs { color: var(--accent); }
+.mo-srch { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-bottom: 10px; font-size: 13px; }
+.mo-srch a { display: inline-flex; align-items: center; gap: 5px; color: var(--accent); }
+.mo-nav { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.mo-nav button { display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg-2); color: var(--ink); cursor: pointer; }
+.mo-nav button:disabled { opacity: 0.4; cursor: default; }
+.mo-srct { max-height: 60vh; overflow: auto; white-space: pre-line; font-size: 13.5px; line-height: 1.6; color: var(--ink-2); animation: mo-fade 0.3s ease both; }
+@keyframes mo-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .mo-srct { animation: none; } }

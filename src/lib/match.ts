@@ -1,5 +1,5 @@
 import { territoryKm, territoryOf } from './territory'
-import { LEVEL_WEIGHT, toolsIn, type FoundTool, type ToolEntry, type ToolLevel } from './tools'
+import { LEVEL_WEIGHT, NORMS, toolsIn, type FoundTool, type ToolEntry, type ToolLevel } from './tools'
 // Indice de correspondance entre une annonce et le profil (CV de référence + métiers visés).
 // Calcul local, sans service externe : intitulé, compétences, niveau du poste, distance, diplôme demandé.
 import type { Alert, FeedItem, MatchProfile, ResumeDoc } from '../types'
@@ -816,9 +816,10 @@ export function techOf(i: FeedItem, text: string, tools?: Record<string, ToolEnt
     .filter(([, t]) => t.custom && t.family)
     .map(([name, t]) => ({ name, family: t.family! }))
   const found = toolsIn(i.title, text || i.description || '', custom)
-  if (!found.length) return undefined
   const lv = (n: string) => tools[n]?.level
-  const list = found.map((t) => ({ ...t, level: lv(t.name) }))
+  // une norme ou une méthode ne compte qu'une fois classée : ce n'est pas un outil à maîtriser
+  const list = found.map((t) => ({ ...t, level: lv(t.name) })).filter((t) => t.family !== NORMS || t.level !== undefined)
+  if (!list.length) return undefined
   const wt = (t: { required: boolean }) => (t.required ? 1 : 0.5)
   const total = list.reduce((a, t) => a + wt(t), 0)
   const got = list.reduce((a, t) => a + wt(t) * (t.level === undefined ? 0.5 : LEVEL_WEIGHT[t.level]), 0)

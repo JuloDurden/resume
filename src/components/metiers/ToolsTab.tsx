@@ -1,13 +1,114 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronRight, Plus } from 'lucide-react'
+import { Building2, ChevronLeft, ChevronRight, ExternalLink, FileText, Plus, Search } from 'lucide-react'
 import { useDocs } from '../../store/documents'
 import { useFeed } from '../../store/feed'
-import { FAMILIES, LEVELS, candidatesIn, familyOf, toolOf, toolsIn, type ToolEntry, type ToolLevel } from '../../lib/tools'
-import { toast } from '../ui'
+import { FAMILIES, LEVELS, candidatesIn, excerptOf, familyOf, toolOf, toolsIn, type ToolEntry, type ToolLevel } from '../../lib/tools'
+import { Highlighted } from '../Highlighted'
+import { Modal, toast } from '../ui'
 
 const ORDER: ToolLevel[] = [3, 2, 1, 0]
 const COLOR = ['var(--mo-l0)', 'var(--mo-l1)', 'var(--mo-l2)', 'var(--mo-l3)']
 const DIVERS = 'Divers'
+
+/** annonce qui cite un outil */
+interface Source {
+  id: string
+  title: string
+  company?: string
+  text: string
+  url?: string
+}
+
+/** Recherche Google de l'outil ; « logiciel » écarte les homonymes (Aramis, Gold...). */
+const googleUrl = (name: string) => `https://www.google.com/search?q=${encodeURIComponent(`"${name}" logiciel`)}`
+
+/** Nom de l'outil, recherche Google, et phrase de l'annonce qui le cite ; un clic ouvre l'annonce complète. */
+function ToolContext({ name, meta, sources, hint, onRead }: { name: string; meta: string; sources: Source[]; /** signaler un possible produit de l'entreprise */ hint?: boolean; onRead: () => void }) {
+  const first = sources[0]
+  const ex = useMemo(() => (first ? excerptOf(name, first.text, first.company) : undefined), [name, first])
+  return (
+    <>
+      <div className="mo-qh">
+        <b>{name}</b>
+        <a className="mo-g" href={googleUrl(name)} target="_blank" rel="noreferrer" title={`Chercher « ${name} logiciel » sur Google`} aria-label={`Chercher « ${name} logiciel » sur Google`}>
+          <Search size={13} />
+        </a>
+      </div>
+      <em>{meta}</em>
+      {hint && ex?.own && (
+        <span className="mo-own" title="La phrase parle de l'entreprise elle-même : c'est peut-être son propre produit, à vérifier">
+          <Building2 size={12} /> Produit de {first?.company || "l'entreprise"} ?
+        </span>
+      )}
+      {first && (
+        <button type="button" className="mo-x" onClick={onRead} title="Lire l'annonce complète">
+          {ex && (
+            <span className="mo-xt">
+              {ex.before}
+              <mark className="jc-hl">{ex.hit}</mark>
+              {ex.after}
+            </span>
+          )}
+          <span className="mo-xs">
+            <FileText size={12} />
+            <span>
+              {ex ? '' : "Cité dans l'intitulé : "}
+              {first.title}
+              {first.company ? `, ${first.company}` : ''}
+              {sources.length > 1 ? `\u00a0(+\u00a0${sources.length - 1})` : ''}
+            </span>
+          </span>
+        </button>
+      )}
+    </>
+  )
+}
+
+/** Annonce complète, l'outil surligné et amené à l'écran ; flèches s'il est cité dans plusieurs annonces. */
+function SourceModal({ name, sources, onClose }: { name: string; sources: Source[]; onClose: () => void }) {
+  const [k, setK] = useState(0)
+  const box = useRef<HTMLDivElement>(null)
+  const s = sources[Math.min(k, sources.length - 1)]
+  const hit = useMemo(() => (s ? excerptOf(name, s.text)?.hit : undefined), [name, s])
+  useEffect(() => {
+    // le texte défile dans son cadre, sans bouger la page
+    const t = setTimeout(() => {
+      const b = box.current
+      const m = b?.querySelector('mark')
+      if (b && m) b.scrollTo({ top: m.getBoundingClientRect().top - b.getBoundingClientRect().top + b.scrollTop - b.clientHeight / 3, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+    }, 260)
+    return () => clearTimeout(t)
+  }, [s])
+  if (!s) return null
+  return (
+    <Modal open wide onClose={onClose} title={s.title}>
+      <div className="mo-src">
+        <div className="mo-srch">
+          <span className="muted">{s.company}</span>
+          {s.url && (
+            <a href={s.url} target="_blank" rel="noreferrer">
+              <ExternalLink size={13} /> Voir sur le site
+            </a>
+          )}
+          {sources.length > 1 && (
+            <span className="mo-nav">
+              <button type="button" aria-label="Annonce précédente" disabled={k === 0} onClick={() => setK(k - 1)}>
+                <ChevronLeft size={15} />
+              </button>
+              {k + 1} / {sources.length}
+              <button type="button" aria-label="Annonce suivante" disabled={k >= sources.length - 1} onClick={() => setK(k + 1)}>
+                <ChevronRight size={15} />
+              </button>
+            </span>
+          )}
+        </div>
+        <div key={s.id} ref={box} className="mo-srct">
+          <Highlighted text={s.text || "Le texte de cette annonce n'est pas disponible."} terms={hit ? [hit] : [name]} />
+        </div>
+      </div>
+    </Modal>
+  )
+}
 
 /**
  * Mes outils : niveau de maîtrise par outil technique (Expert, Intermédiaire, Débutant, Non).
@@ -38,29 +139,38 @@ export function ToolsTab() {
     setProfile({ ...profile, tools: seed })
   }, [profile, setProfile])
 
+  // annonces de la veille et ajoutées à la main (hors supprimées), avec vos corrections
+  const ads = useMemo<Source[]>(
+    () =>
+      [...(feed?.items ?? []), ...(watch.manual ?? [])]
+        .filter((i) => watch.marks[i.id]?.s !== 'deleted')
+        .map((i) => {
+          const e = watch.edits?.[i.id]
+          return { id: i.id, title: e?.title || i.title, company: e?.company || i.company, text: watch.texts?.[i.id] ?? i.fullText ?? i.description ?? '', url: e?.url || i.url }
+        }),
+    [feed, watch.manual, watch.marks, watch.texts, watch.edits],
+  )
+  const [reading, setReading] = useState<{ name: string; sources: Source[] } | null>(null)
+
   // outils cités dans les annonces de la veille (hors annonces supprimées), avec le nombre d'annonces
   const seen = useMemo(() => {
     const custom = Object.entries(tools)
       .filter(([, t]) => t.custom && t.family)
       .map(([name, t]) => ({ name, family: t.family! }))
-    const items = [...(feed?.items ?? []), ...(watch.manual ?? [])].filter((i) => watch.marks[i.id]?.s !== 'deleted')
-    const n: Record<string, number> = {}
-    const texts = watch.texts ?? {}
-    for (const i of items) for (const t of toolsIn(i.title, texts[i.id] ?? i.fullText ?? i.description ?? '', custom)) n[t.name] = (n[t.name] ?? 0) + 1
+    const n: Record<string, Source[]> = {}
+    for (const i of ads) for (const t of toolsIn(i.title, i.text, custom)) (n[t.name] ??= []).push(i)
     return n
-  }, [feed, watch.manual, watch.marks, watch.texts, tools])
+  }, [ads, tools])
 
   // noms d'outils hors référentiel repérés dans les annonces (à confirmer : « ce n'est pas un outil » les écarte)
   const ignored = useMemo(() => new Set((profile?.toolsIgnored ?? []).map((x) => x.toLowerCase())), [profile?.toolsIgnored])
   const found = useMemo(() => {
-    const items = [...(feed?.items ?? []), ...(watch.manual ?? [])].filter((i) => watch.marks[i.id]?.s !== 'deleted')
-    const texts = watch.texts ?? {}
-    const n: Record<string, number> = {}
-    for (const i of items) for (const c of candidatesIn(i.title, texts[i.id] ?? i.fullText ?? '', i.company)) n[c] = (n[c] ?? 0) + 1
+    const n: Record<string, Source[]> = {}
+    for (const i of ads) for (const c of candidatesIn(i.title, i.text, i.company)) (n[c] ??= []).push(i)
     return Object.entries(n)
       .filter(([c]) => !tools[c] && !ignored.has(c.toLowerCase()))
-      .sort((a, b) => b[1] - a[1])
-  }, [feed, watch.manual, watch.marks, watch.texts, tools, ignored])
+      .sort((a, b) => b[1].length - a[1].length)
+  }, [ads, tools, ignored])
   const adopt = (name: string, level: ToolLevel | null) => {
     if (!profile) return
     if (level === null) setProfile({ ...profile, toolsIgnored: [...(profile.toolsIgnored ?? []), name] })
@@ -82,7 +192,7 @@ export function ToolsTab() {
     const perso = [...extra.entries()].sort(([a], [b]) => (a === DIVERS ? 1 : b === DIVERS ? -1 : a.localeCompare(b)))
     return [...base, ...perso]
   }, [tools])
-  const persoFams = new Set(families.filter(([, ns]) => ns.some((n) => tools[n]?.custom)).map(([f]) => f))
+  const persoFams = new Set(families.filter(([, ns]) => ns.some((n) => tools[n]?.custom && !toolOf(n))).map(([f]) => f))
 
   const [onlySeen, setOnlySeen] = useState(false)
   const [open, setOpen] = useState<Set<string>>(new Set())
@@ -93,7 +203,7 @@ export function ToolsTab() {
   const classed = all.filter((n) => tools[n]?.level !== undefined).length
   const todo = Object.keys(seen)
     .filter((n) => tools[n]?.level === undefined)
-    .sort((a, b) => seen[b] - seen[a])
+    .sort((a, b) => seen[b].length - seen[a].length)
 
   // ajout manuel, famille suggérée d'après le nom
   const [adding, setAdding] = useState(false)
@@ -256,10 +366,10 @@ export function ToolsTab() {
                             ))}
                           </span>
                         ) : (
-                          <button key={n} type="button" className="mo-t" data-l={tools[n]?.level ?? ''} style={{ animationDelay: `${Math.min(j, 20) * 15}ms` }} onClick={() => setPicking(n)} title={`${tools[n]?.level === undefined ? 'Non classé' : LEVELS[tools[n]!.level!]}${seen[n] ? ` · cité dans ${seen[n]} annonce${seen[n] > 1 ? 's' : ''}` : ''}`}>
+                          <button key={n} type="button" className="mo-t" data-l={tools[n]?.level ?? ''} style={{ animationDelay: `${Math.min(j, 20) * 15}ms` }} onClick={() => setPicking(n)} title={`${tools[n]?.level === undefined ? 'Non classé' : LEVELS[tools[n]!.level!]}${seen[n] ? ` · cité dans ${seen[n].length} annonce${seen[n].length > 1 ? 's' : ''}` : ''}`}>
                             <i />
                             {n}
-                            {seen[n] ? <sup>{seen[n]}</sup> : null}
+                            {seen[n] ? <sup>{seen[n].length}</sup> : null}
                           </button>
                         ),
                       )}
@@ -283,10 +393,7 @@ export function ToolsTab() {
         {todo.length === 0 && <p className="muted small">Tout est classé.</p>}
         {todo.slice(0, more ? 12 : 3).map((n, j) => (
           <div key={n} className={`mo-q${gone === n ? ' gone' : ''}`} style={{ animationDelay: `${j * 50}ms` }}>
-            <b>{n}</b>
-            <em>
-              {seen[n]} annonce{seen[n] > 1 ? 's' : ''} · {toolOf(n)?.[1] ?? tools[n]?.family ?? DIVERS}
-            </em>
+            <ToolContext name={n} meta={`${seen[n].length} annonce${seen[n].length > 1 ? 's' : ''} · ${toolOf(n)?.[1] ?? tools[n]?.family ?? DIVERS}`} sources={seen[n]} onRead={() => setReading({ name: n, sources: seen[n] })} />
             <div className="mo-qlv">
               {ORDER.map((k) => (
                 <button
@@ -321,10 +428,7 @@ export function ToolsTab() {
             <p className="muted small">Noms absents du référentiel, cités dans tes annonces près de « outils », « logiciels », « maîtrise de »... À confirmer.</p>
             {found.slice(0, 4).map(([c, k], j) => (
               <div key={c} className={`mo-q${gone === c ? ' gone' : ''}`} style={{ animationDelay: `${j * 50}ms` }}>
-                <b>{c}</b>
-                <em>
-                  {k} annonce{k > 1 ? 's' : ''} · {familyOf(c)?.family ?? DIVERS}
-                </em>
+                <ToolContext name={c} meta={`${k.length} annonce${k.length > 1 ? 's' : ''} · ${familyOf(c)?.family ?? DIVERS}`} sources={k} hint onRead={() => setReading({ name: c, sources: k })} />
                 <div className="mo-qlv">
                   {ORDER.map((lv) => (
                     <button
@@ -362,6 +466,7 @@ export function ToolsTab() {
         )}
         <p className="muted small mo-note">Chaque niveau recalcule la « Technicité » des annonces : Expert compte 100 %, Intermédiaire 75 %, Débutant 40 %, Non 0. Une annonce qui exige surtout des outils que tu ne pratiques pas passe en Hors critères.</p>
       </aside>
+      {reading && <SourceModal name={reading.name} sources={reading.sources} onClose={() => setReading(null)} />}
     </div>
   )
 }

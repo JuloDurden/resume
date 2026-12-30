@@ -586,7 +586,7 @@ function LinkPicker({ offers, item, onPick, icon }: { offers: Offer[]; item: Fee
 }
 
 /** Coller le texte d'une annonce que le site ne fournit pas (France Travail, Glassdoor...) : la note est recalculée. */
-function PasteText({ item }: { item: FeedItem & { pasted?: boolean } }) {
+function PasteText({ item }: { item: FeedItem }) {
   const setText = useDocs((s) => s.setText)
   const [open, setOpen] = useState(false)
   const [v, setV] = useState('')

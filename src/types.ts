@@ -671,6 +671,8 @@ export interface FeedItem {
   /** texte complet de l'annonce, récupéré par la veille */
   fullText?: string
   textTried?: boolean
+  /** texte collé par l'utilisateur : c'est tout ce que dit l'annonce, même s'il est court */
+  pasted?: boolean
   facts?: { education?: string; experience?: string; skills?: string; level?: string; summaryOnly?: boolean }
   url: string
   source: string

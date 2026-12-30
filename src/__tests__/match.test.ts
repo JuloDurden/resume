@@ -116,6 +116,10 @@ describe('annonce sans texte', () => {
     expect(m.provisional).toBe(true)
     const full = matchItem(item({ title: 'Product Owner junior', fullText: 'Vous gérez le backlog dans Jira, animez les rituels Scrum et le recueil des besoins. Première expérience acceptée. '.repeat(8) }), p, 'junior')
     expect(full.provisional).toBeUndefined()
+    // texte court mais collé à la main : l'annonce n'en dit pas plus
+    const short = { title: 'Chef de secteur', fullText: 'Gérer le rayon, passer les commandes. CDI temps plein.' }
+    expect(matchItem(item(short), p).provisional).toBe(true)
+    expect(matchItem(item({ ...short, pasted: true }), p).provisional).toBeUndefined()
   })
 })
 

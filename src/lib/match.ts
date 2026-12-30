@@ -818,7 +818,9 @@ export function matchItem(i: FeedItem, p: ProfileData, pref: LevelPref = 'any'):
   // diplôme exigé (« Bac+5 obligatoire ») au-dessus de ce que l'expérience compense : candidature impossible, rang D
   if (!out && degree?.strict) score = Math.min(score, 25)
   // sans le texte complet, ni l'expérience ni le diplôme demandés ne sont connus : la note est provisoire (affichée comme telle)
-  const provisional = (i.fullText?.length ?? 0) <= 600 || !!i.facts?.summaryOnly
+  // un texte collé ou ajouté à la main est l'annonce entière, même courte : la note est définitive
+  const given = !!i.fullText?.trim() && (i.pasted || /\(ajout manuel\)$/.test(i.source ?? ''))
+  const provisional = !given && ((i.fullText?.length ?? 0) <= 600 || !!i.facts?.summaryOnly)
   return { score, title, skills, level, place, degree, out, provisional: provisional || undefined, rome: romeRes, pay, lacks, tech }
 }
 
